@@ -176,6 +176,8 @@ execucao. Uma mudanca neste texto nao cria uma capacidade no AXON.
 - [14.64 Campanhas JSON, Docker e CI](#development-operations)
 - [14.66 Representacao afim e avaliacao final independente](#representation-audit-20261128)
 - [14.67 Representacao quadratica e retencao](#nonlinear-retention-20261128)
+- [14.68 Representacao cubica, base ortogonal e replay seletivo](#cubic-replay-20261128)
+- [14.69 Auditoria pesada: diversidade, interferencia e extrapolacao](#synaptic-stress-20261128)
 - [15. Pesquisa e referencias](#pesquisa)
 - [16. Manutencao desta fonte de verdade](#manutencao)
 - [17. Consolidacao, recuperacao e limites](#consolidacao)
@@ -10535,6 +10537,218 @@ MSE 0,23508098 -> 0,0000001434, exit 0; recibo em
 Suite de integracao completa nao reexecutada nesta rodada.
 Proximo: comparacao com regressao fechada, generalizacao fora da classe
 quadratica e replay seletivo com custo de recuperacao contabilizado.
+
+<a id="cubic-replay-20261128"></a>
+### 14.68 Representacao cubica, base ortogonal e replay seletivo (2026-11-28)
+
+Duas regras opt-in: `cubic-delta` (todos os monomios de grau total <=3)
+e `legendre-delta` (produtos de P0=1, P1=x, P2=(3x^2-1)/2,
+P3=(5x^3-3x)/2 de grau total <=3). Ambas exigem largura
+>= (d+1)(d+2)(d+3)/6, e preservam o contrato NLMS, genes/estado e
+AXSB0001/AXSS0001. Legendre tem ortogonalidade no dominio continuo
+[-1,1] com peso uniforme; nao garantimos ortogonalidade da amostra
+discreta, nem extrapolacao arbitraria. Norma de chave nao finita
+agora e recusada antes de consolidar o estado.
+
+O metodo `Model::select_replay` recebe de 1 a 64 pares chave/alvo
+verificados pelo chamador, avalia MSE atual e escolhe o maior (empate:
+primeira entrada). Nao escreve, nao le o journal por conta propria,
+nao valida proveniencia de um alvo fornecido pelo host. Cota de trabalho
+acumulada inclui as consultas e calculo do erro. A janela e o momento
+de replay ainda sao definidos pelo chamador; nao e revisao autonoma
+integrada ao ciclo de desenvolvimento.
+
+Referencias: Strohmer/Vershynin (https://arxiv.org/abs/math/0702226);
+Kaczmarz-Motzkin (https://doi.org/10.1137/19M1307044);
+Aljundi et al. (https://arxiv.org/abs/1908.04742); NIST DLMF 18.3 e
+18.5 (https://dlmf.nist.gov/18.3, https://dlmf.nist.gov/18.5).
+Selecao por erro atual nao e reproducao de MIR (que usa interferencia
+prevista). A representacao e prior fornecido, nao descoberta autonoma.
+
+**Diagnostico:** `cubic_replay_audit`: cinco variacoes deterministicas
+de coeficientes, duas classes (cubica e cubica + termo a^2 b^2),
+tres regras e tres politicas. 90 campanhas, 144.000 atualizacoes
+(segunda bateria inclui repeticao dos controles das 60 primeiras).
+4 dimensoes, 40 neuronios, eta=0,5; contexto explicito -1/+1.
+A e B tem 25 pares cada; fase A 800 escritas; fase B 800 escritas,
+sem replay ou 400 B + 400 revisoes A intercaladas. Seletiva compara
+quatro candidatos antigos em janela ciclica, nao a reserva; custo
+de 1.600 consultas extras por campanha. Seis pares novos por tarefa
+incluem extrapolacao curta. MSE <=1e-4; avaliacoes nunca controlam
+o treino. Mesmas cotas e atualizacoes, nao mesma exposicao B
+entre no-replay e replay, nem mesmo trabalho entre politicas.
+
+| Classe | Regra | Replay | A antes | A depois | B depois |
+| --- | --- | --- | ---: | ---: | ---: |
+| Cubica | Quadratica | nenhum | 0/30 | 0/30 | 0/30 |
+| Cubica | Quadratica | ciclico | 0/30 | 0/30 | 2/30 |
+| Cubica | Quadratica | seletivo4 | 0/30 | 2/30 | 0/30 |
+| Cubica | Cubica | nenhum | 10/30 | 4/30 | 25/30 |
+| Cubica | Cubica | ciclico | 10/30 | 22/30 | 22/30 |
+| Cubica | Cubica | seletivo4 | 10/30 | 23/30 | 25/30 |
+| Cubica | Legendre | nenhum | 30/30 | 8/30 | 30/30 |
+| Cubica | Legendre | ciclico | 30/30 | 30/30 | 30/30 |
+| Cubica | Legendre | seletivo4 | 30/30 | 30/30 | 30/30 |
+| Quarta | Quadratica | nenhum/ciclico/seletivo4 | 0/30 cada | 1/1/3 | 0/2/0 |
+| Quarta | Cubica | nenhum/ciclico/seletivo4 | 0/30 cada | 3/0/0 | 0/0/6 |
+| Quarta | Legendre | nenhum/ciclico/seletivo4 | 5/30 cada | 3/0/5 | 5/0/2 |
+
+MSE Legendre A apos B: nenhum 7,77914e-3; ciclico 3,50604e-7;
+seletivo4 2,66441e-10. B: 5,51216e-9, 3,04159e-7, 1,11141e-9.
+Trabalho medio cubico ciclico 1.091.520; seletivo4 1.519.104
+(1.102.656 escrita + 416.448 selecao); Legendre ciclico 1.376.960;
+seletivo4 1.987.801,6 (1.376.537,6 escrita + 611.264 selecao).
+Logo Legendre ciclico e o candidato preferido para a tolerancia
+testada (100% por menor trabalho), seletivo reduz erro mas nao melhora
+acertos nesta base. Pico interno estimado 2.419 B, checkpoint 773 B
+para cubica/Legendre, modelos 837/840 B na primeira seed. Cota interna
+nao inclui banco de experiencias: 25 pares de quatro dimensoes de
+entrada/saida = 800 B de payload, mais alocacoes e metadados.
+Contador nao mede FLOPs, latencia de producao ou energia.
+
+**Referencia independente:** `scripts/audit-cubic-baseline.py`
+(NumPy float64 lstsq, treino conjunto sobre os 50 pares unicos).
+Matriz reconstruida dos dados registrados, sem chamadas ao nucleo Rust.
+Classe cubica: graus 2/3/4 = 5/60, 60/60, 60/60; classe quarta:
+2/60, 10/60, 60/60. Grau 3 usa 35 features, posto 16 e payload de
+matriz+alvos 15.600 B, pesos 1.120 B; grau 4 posto 25 e payload 29.600 B.
+Nao e comparacao equivalente de latencia/memoria total: referencia
+offline ve A e B conjuntamente e usa float64. O empate de acertos
+na classe cubica nao implica superioridade ao baseline. A classe
+quarta revela limite da representacao; aumentar replay nao o resolve.
+
+Logs locais: `.axon-memory/cubic-replay-audit-20261128.log`,
+`.axon-memory/legendre-audit-20261128.log`,
+`.axon-memory/cubic-baseline-20261128.json`.
+262/262 testes unitarios da biblioteca, 11 contratos sinapticos,
+Clippy all-targets/all-features e check sem features aprovados.
+Fixture conjunto `evals/fixtures/development-legendre-v2.json`
+permite repetir o treino conjunto no laboratorio JSON v2, distinto
+do diagnostico sequencial. Execucao pela TUI aprovada: 12/12,
+32 passagens, 1.600 escritas, MSE 0,16545156 -> 3,84935e-14,
+exit 0, recibo `.axon-memory/tui/runs/1795872075796-94404-0`.
+Sem suite integral de integracao,
+sem promocao do M1. Proximo: selecao de representacao usando apenas
+validacao de treino, comparacoes com custo pareado e avaliacao externa
+de linguagem, sem aumentar indefinidamente a ordem polinomial.
+
+<a id="synaptic-stress-20261128"></a>
+### 14.69 Auditoria pesada: diversidade, interferencia e extrapolacao (2026-11-28)
+
+**Arquitetura.** Novas regras opt-in: `quartic-delta` completa a base
+Legendre de grau total <=4, com largura minima C(d+4,4);
+`fourier-delta` combina a base cubica e pares seno/cosseno de
+projecoes quantizadas da seed, com bandas 0,5/1/2/4. A inspiracao
+e Rahimi/Recht (https://papers.neurips.cc/paper_files/paper/2007/hash/013a006f03dbc5392effeb8f18fda755-Abstract.html).
+Nao afirmamos reproduzir o kernel RBF ou suas garantias: a distribuicao
+de frequencias e propria. O estimador de trabalho contabiliza
+transcendentais com peso fixo, nao FLOPs fisicos.
+
+**Protocolo congelado.** `src/structural_synaptic_stress_tests.rs`:
+oito familias (linear, quadratica, cubica, quarta, periodica,
+racional, por partes e composicao tanh/seno); cinco mundos de
+coeficientes diferentes por familia, quatro fases com contextos
+explicitos e tres entradas numericas, quatro alvos com coeficientes
+proprios. 96 exemplos de treino, 24 de validacao, 32 IID e 32 OOD
+por fase. PRNG independente por split; as chaves sao verificadas
+por bits para impedir sobreposicao. OOD desloca todos os eixos
+numericos para magnitudes de 1,05 a 1,8, fora de [-1,1].
+Mundos 0/1 piloto limpo; 2 avaliacao limpa; 3 ruido uniforme
+de ate 0,03 por alvo de treino; 4 outliers de ate 0,5 em cada
+11a amostra. Avaliacao sempre limpa. 384 escritas por fase;
+sem replay, ciclico, e seletivo4 (576 revisoes em tres fases,
+mesmo total de escritas mas menos exposicao a dados novos;
+seletivo4 consulta quatro candidatos por revisao). Buffer de
+24 pares por fase anterior (maximo 72, 2.304 B de payload).
+Checkpoint restaurado a cada fase; seed permanece imutavel.
+Seis regras, 96 neuronios e quatro dimensoes, eta=0,5.
+720 campanhas, 1.105.920 escritas, 40 mundos e 10.240 chaves
+finais distintas; 184.320 consultas finais repetidas entre
+candidatos. O sucesso do teste Rust significa conclusao da
+campanha/contratos, nao acertos universais.
+
+`scripts/audit-synaptic-stress.py` carrega os dados registrados e
+compara 240 controles offline independentes: media, regressao
+graus 1..4 (NumPy float64) e kernel RBF (sigma 0,8, ridge 0,01).
+Veem todos os 384 exemplos conjuntamente, portanto nao sao
+controle pareado de memoria ou latencia. A selecao por familia
+usa apenas MSE de validacao dos mundos 0/1; mundos 2..4 ficam
+fora da selecao. E uma politica experimental do analisador,
+nao um seletor autonomo do motor. Custo de toda a busca registrado.
+
+Resultados mundos 2..4 (3.072 casos por split/candidato):
+
+| Regra / replay | MSE IID | Acertos IID <=1e-4 | IID <=1e-2 | MSE OOD | OOD <=1e-2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| affine nenhum | .0604872 | 45 | 1118 | .8569063 | 263 |
+| quadratic ciclico | .0165810 | 439 | 2111 | .8043534 | 561 |
+| cubic ciclico | .0139179 | 235 | 2309 | 1.1788201 | 128 |
+| legendre ciclico | .0132890 | 547 | 2363 | 1.4554768 | 418 |
+| fourier ciclico | .0124641 | 234 | 2372 | .9062411 | 84 |
+| quartic ciclico | .0087848 | 357 | 2574 | 8.2339897 | 57 |
+| lote grau 2 | .0107647 | 699 | 2384 | .6035063 | 757 |
+| lote grau 3 | .0083992 | 1050 | 2581 | .8150848 | 824 |
+| lote grau 4 | .0044946 | 1241 | 2852 | 6.0056162 | 693 |
+| lote RBF | .0045936 | 1036 | 2826 | .7721647 | 89 |
+
+Selecao IID nos pilotos: 805/3072 estritos, 2432/3072 aproximados,
+MSE .00986019 IID; OOD 708/3072 aproximados e MSE 8.0080643.
+Prioridade4 nao venceu ciclico em MSE IID global das regras
+nao lineares e adicionou consultas; a escolha por IID pode
+selecionar arquitetura catastrofica fora da distribuicao.
+O baseline ainda vence em precisao IID. Nao promover por
+uma unica metrica ou confundir tolerancia com resposta exata.
+
+**Experimento prospectivo:** nova regra `bounded-quartic-delta` limita
+somente as features nao lineares a [-1,1], mantendo [1,x] bruto.
+E um prior de dominio programado (nao inferido); evita explosao
+polinomial, mas pode impedir extrapolacao de polinomios corretos.
+Hipotese definida depois da primeira campanha. Mundos 5/6/7
+novos (limpo/ruido/outliers), oito familias, quatro regras,
+replay ciclico fixo: 96 campanhas, 147.456 escritas, 24 mundos.
+
+| Regra | MSE IID | IID <=1e-2 | MSE OOD | OOD <=1e-2 | Pior MSE OOD |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| legendre | .01374528 | 2485 | 1.27288720 | 451 | 51.9310 |
+| quartic | .00959662 | 2562 | 7.75660880 | 81 | 546.1407 |
+| fourier | .01242150 | 2493 | .80599409 | 127 | 29.7989 |
+| bounded quartic | .00959662 | 2562 | .47766966 | 406 | 10.5724 |
+
+Quarta limitada manteve exatamente os resultados IID da quarta
+bruta (439/3072 estritos) e reduziu MSE OOD em ~93,8%, mas ainda
+tem apenas 5/3072 estritos e 406/3072 aproximados OOD; nao vence
+Legendre na contagem aproximada OOD. Mesmo pico local estimado
+5.313 B; trabalho por campanha 4.078.080 -> 4.090.368 (+0,30%);
+checkpoint 1.667 B e modelo 1.735 -> 1.743 B na primeira seed.
+Estimativa local exclui buffer, modelo carregado, alocacoes do
+harness e IO. Dados sinteticos nao substituem linguagem M1.
+Retencao de vetores, selecao de arquitetura e memoria devem ser
+investigadas em corpus externo, contexto nao fornecido e custos
+pareados. A regra limitada permanece opcional.
+
+**Reproducao:** com Rust e NumPy local:
+
+```text
+cargo test --all-features --lib stress_tests::diverse_continual_stress -- --ignored --nocapture
+cargo test --all-features --lib stress_tests::bounded_extrapolation_prospective -- --ignored --nocapture
+python scripts/audit-synaptic-stress.py <log-principal> <novo-relatorio.json>
+```
+
+Logs preservados em `.axon-memory/`:
+- `stress-20261128.log` SHA-256 4315ece5120a89987c950777feda571e5fa6120ac79ee83e8e79eb5c7861806d
+- `stress-report-20261128.json` SHA-256 071384162e6b4b699a694607ba0bd2bcb749b6cabd23f500071a59b20c289d1d
+- `stress-bounded-prospective-20261128.log` SHA-256 e0bf29b7513bc270c2419230ba8a018f44e2ce3c2589c635b72e05bb1c24b332
+
+Total das duas baterias: 816 campanhas, 1.253.376 escritas,
+64 mundos. Ambas as baterias e contrato de largura, codec, seed,
+rollback, overflow e clipping executados com sucesso. Suite de
+biblioteca: 263/263 testes regulares (repetidos apos correcao de lint),
+Clippy all-features/all-targets -D warnings e check sem features
+aprovados; dois testes pesados ignorados
+por default mas executados explicitamente. A tentativa de suite
+integral foi interrompida apos mais de cinco minutos de compilacao
+sem chegar aos testes no Windows; nao ha resultado integral.
+Sem promocao de M1, sem alegacao de AGI.
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

@@ -33,6 +33,16 @@ pub enum Rule {
     AffineDelta,
     /// Complete degree-two features, if the hereditary width can hold them.
     QuadraticDelta,
+    /// Complete degree-three features under the same bounded plasticity rule.
+    CubicDelta,
+    /// Total-degree three Legendre basis (orthogonal on [-1, 1]).
+    LegendreDelta,
+    /// Complete total-degree four Legendre basis.
+    QuarticDelta,
+    /// Quartic residual features clamped to [-1,1]; raw affine channel retained.
+    BoundedQuarticDelta,
+    /// Cubic Legendre basis plus seeded multiscale sinusoidal projections.
+    FourierDelta,
     /// Affine and diagonal terms plus seeded quadratic projections.
     ProjectedDelta,
 }
@@ -40,7 +50,14 @@ impl Rule {
     fn normalized_delta(self) -> bool {
         matches!(
             self,
-            Self::AffineDelta | Self::QuadraticDelta | Self::ProjectedDelta
+            Self::AffineDelta
+                | Self::QuadraticDelta
+                | Self::CubicDelta
+                | Self::LegendreDelta
+                | Self::QuarticDelta
+                | Self::BoundedQuarticDelta
+                | Self::FourierDelta
+                | Self::ProjectedDelta
         )
     }
 }
@@ -71,6 +88,21 @@ impl Genes {
             || (self.rule.normalized_delta() && self.neurons <= self.dimensions)
             || (self.rule == Rule::QuadraticDelta
                 && self.neurons < 1 + self.dimensions + self.dimensions * (self.dimensions + 1) / 2)
+            || (matches!(
+                self.rule,
+                Rule::CubicDelta | Rule::LegendreDelta | Rule::FourierDelta
+            ) && self.neurons
+                < (self.dimensions + 1) * (self.dimensions + 2) * (self.dimensions + 3) / 6)
+            || (matches!(self.rule, Rule::QuarticDelta | Rule::BoundedQuarticDelta)
+                && self.neurons
+                    < (self.dimensions + 1)
+                        * (self.dimensions + 2)
+                        * (self.dimensions + 3)
+                        * (self.dimensions + 4)
+                        / 24)
+            || (self.rule == Rule::FourierDelta
+                && self.neurons
+                    < 2 + (self.dimensions + 1) * (self.dimensions + 2) * (self.dimensions + 3) / 6)
             || (self.rule == Rule::ProjectedDelta && self.neurons <= 2 * self.dimensions)
             || !(1..=4).contains(&self.layers)
             || !self.decay.is_finite()
@@ -125,6 +157,14 @@ pub struct Transition {
     pub work: usize,
     pub live_bytes: usize,
     pub state_bytes: usize,
+}
+/// A read-only decision over caller-supplied, previously verified experiences.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct ReplayChoice {
+    pub index: usize,
+    pub mse: f64,
+    pub work: usize,
+    pub candidates: usize,
 }
 fn vector(v: &[f32], d: usize) -> Result<(), Error> {
     if v.len() != d || v.iter().any(|x| !x.is_finite() || x.abs() > 1e6) {
@@ -435,13 +475,125 @@ impl Model {
             *work += key.len() + input.len();
             let d = input.len();
             match self.genes.rule {
-                Rule::QuadraticDelta => {
+                Rule::QuadraticDelta
+                | Rule::CubicDelta
+                | Rule::LegendreDelta
+                | Rule::QuarticDelta
+                | Rule::BoundedQuarticDelta
+                | Rule::FourierDelta => {
+                    let orthogonal = matches!(
+                        self.genes.rule,
+                        Rule::LegendreDelta
+                            | Rule::QuarticDelta
+                            | Rule::BoundedQuarticDelta
+                            | Rule::FourierDelta
+                    );
+                    // Keep the raw affine coordinates above. Only nonlinear
+                    // residual features use the declared bounded domain.
+                    let bounded;
+                    let input = if self.genes.rule == Rule::BoundedQuarticDelta {
+                        bounded = input.iter().map(|x| x.clamp(-1.0, 1.0)).collect::<Vec<_>>();
+                        *work += 2 * d;
+                        bounded.as_slice()
+                    } else {
+                        input
+                    };
+                    let p2 = |x: f32| (3.0 * x * x - 1.0) * 0.5;
+                    let p3 = |x: f32| (5.0 * x * x * x - 3.0 * x) * 0.5;
                     let mut at = d + 1;
                     for (i, &x) in input.iter().enumerate() {
-                        for &y in &input[i..] {
-                            key[at] = x * y;
+                        for (j, &y) in input.iter().enumerate().skip(i) {
+                            key[at] = if orthogonal && i == j {
+                                *work += 3;
+                                p2(x)
+                            } else {
+                                x * y
+                            };
                             at += 1;
                             *work += 2;
+                        }
+                    }
+                    if self.genes.rule != Rule::QuadraticDelta {
+                        for (i, &x) in input.iter().enumerate() {
+                            for (j, &y) in input.iter().enumerate().skip(i) {
+                                let xy = x * y;
+                                *work += 1;
+                                for (k, &z) in input.iter().enumerate().skip(j) {
+                                    key[at] = if orthogonal && i == k {
+                                        *work += 6;
+                                        p3(x)
+                                    } else if orthogonal && i == j {
+                                        *work += 4;
+                                        p2(x) * z
+                                    } else if orthogonal && j == k {
+                                        *work += 4;
+                                        x * p2(y)
+                                    } else {
+                                        xy * z
+                                    };
+                                    at += 1;
+                                    *work += 2;
+                                }
+                            }
+                        }
+                    }
+                    if matches!(
+                        self.genes.rule,
+                        Rule::QuarticDelta | Rule::BoundedQuarticDelta
+                    ) {
+                        let p4 = |x: f32| ((35.0 * x * x - 30.0) * x * x + 3.0) * 0.125;
+                        for (i, &x) in input.iter().enumerate() {
+                            for (j, &y) in input.iter().enumerate().skip(i) {
+                                for (k, &z) in input.iter().enumerate().skip(j) {
+                                    for (l, &v) in input.iter().enumerate().skip(k) {
+                                        key[at] = if i == l {
+                                            p4(x)
+                                        } else if i == k {
+                                            p3(x) * v
+                                        } else if j == l {
+                                            x * p3(y)
+                                        } else if i == j && k == l {
+                                            p2(x) * p2(z)
+                                        } else if i == j {
+                                            p2(x) * z * v
+                                        } else if j == k {
+                                            x * p2(y) * v
+                                        } else if k == l {
+                                            x * y * p2(z)
+                                        } else {
+                                            x * y * z * v
+                                        };
+                                        at += 1;
+                                        *work += 12;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if self.genes.rule == Rule::FourierDelta {
+                        let n = key.len();
+                        let mut band = 0;
+                        while at + 1 < n {
+                            let mut dot = 0.0_f32;
+                            let mut norm = 0.0_f32;
+                            for (i, &x) in input.iter().enumerate() {
+                                let a = f32::from(self.encoder.values[i * n + at])
+                                    * self.encoder.scales[i];
+                                dot += a * x;
+                                norm += a * a;
+                                *work += 5;
+                            }
+                            if norm > 0.0 {
+                                let phase = dot / norm.sqrt() * [0.5, 1.0, 2.0, 4.0][band % 4];
+                                let (sin, cos) = phase.sin_cos();
+                                key[at] = sin * 0.5;
+                                key[at + 1] = cos * 0.5;
+                            }
+                            // Transcendental calls counted as a fixed estimate,
+                            // not measured FLOPs; release timing reported separately.
+                            *work += 20;
+                            at += 2;
+                            band += 1;
                         }
                     }
                 }
@@ -514,6 +666,49 @@ impl Model {
             state_bytes: state.retained_bytes(),
         })
     }
+    /// Select the largest current prediction error from a bounded candidate
+    /// window. Does not change the model/state or train on unverified targets.
+    /// The caller owns candidate provenance and chooses whether to rehearse.
+    pub fn select_replay(
+        &self,
+        state: &State,
+        candidates: &[(&[f32], &[f32])],
+        max_work: usize,
+        max_live: usize,
+    ) -> Result<ReplayChoice, Error> {
+        if candidates.is_empty() || candidates.len() > 64 {
+            return Err(Error::Invalid("replay candidates"));
+        }
+        let mut best: Option<ReplayChoice> = None;
+        let mut work = 0usize;
+        for (index, &(key, target)) in candidates.iter().enumerate() {
+            vector(target, self.genes.dimensions)?;
+            let remaining = max_work.checked_sub(work).ok_or(Error::Budget)?;
+            let prediction = self.query(state, key, remaining, max_live)?;
+            work += prediction.work + 4 * target.len() + 1;
+            if work > max_work {
+                return Err(Error::Budget);
+            }
+            let mse = prediction
+                .output
+                .iter()
+                .zip(target)
+                .map(|(&a, &b)| (f64::from(a) - f64::from(b)).powi(2))
+                .sum::<f64>()
+                / target.len() as f64;
+            if best.is_none_or(|b| mse > b.mse) {
+                best = Some(ReplayChoice {
+                    index,
+                    mse,
+                    work: 0,
+                    candidates: candidates.len(),
+                });
+            }
+        }
+        let mut choice = best.ok_or(Error::Invalid("replay candidates"))?;
+        choice.work = work;
+        Ok(choice)
+    }
     pub fn associate(
         &self,
         state: &mut State,
@@ -556,7 +751,11 @@ impl Model {
             // NLMS: the same-key error shrinks by (1 - learning_rate).
             // The bias makes the squared norm at least one.
             work += 2 * k.len() + 1;
-            self.genes.learning_rate / k.iter().map(|x| x * x).sum::<f32>()
+            let norm = k.iter().map(|x| x * x).sum::<f32>();
+            if !norm.is_finite() || norm <= 0.0 {
+                return Err(Error::Invalid("synaptic key norm"));
+            }
+            self.genes.learning_rate / norm
         } else {
             self.genes.learning_rate
         };
@@ -665,3 +864,7 @@ impl Model {
 #[cfg(test)]
 #[path = "structural_synaptic_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "structural_synaptic_stress_tests.rs"]
+mod stress_tests;

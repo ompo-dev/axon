@@ -342,6 +342,174 @@ fn nonlinear_keys_are_bounded_and_seeded_features_are_reproducible() {
 }
 
 #[test]
+fn cubic_replay_audit() {
+    let axis = [-1.0_f32, -0.5, 0.0, 0.5, 1.0];
+    let train: Vec<_> = axis
+        .iter()
+        .flat_map(|&a| axis.iter().map(move |&b| (a, b)))
+        .collect();
+    let heldout = [
+        (-0.75, 0.25),
+        (0.25, -0.75),
+        (0.75, 0.75),
+        (-0.25, -0.25),
+        (1.25, -0.75),
+        (-1.25, 1.25),
+    ];
+    let mut rows = Vec::new();
+    let mut datasets = Vec::new();
+    for world in 0..5 {
+        for quartic in [false, true] {
+            let sample = |task: usize, (a, b): (f32, f32)| {
+                let c = if task == 0 { -1.0 } else { 1.0 };
+                let k = world as f32;
+                let t = 0.1 + (0.6 + k * 0.1) * a * a * a - (0.3 + k * 0.05) * a * b * b
+                    + (0.2 + k * 0.02) * b * b * b
+                    + 0.4 * a * b
+                    + c * (0.15 * a * a - 0.2 * b + 0.1)
+                    + if quartic { 0.6 * a * a * b * b } else { 0.0 };
+                (vec![a, b, c, 0.0], vec![t, -t, 0.5 * t, -0.5 * t])
+            };
+            let a_train: Vec<_> = train.iter().map(|&p| sample(0, p)).collect();
+            let b_train: Vec<_> = train.iter().map(|&p| sample(1, p)).collect();
+            let a_test: Vec<_> = heldout.iter().map(|&p| sample(0, p)).collect();
+            let b_test: Vec<_> = heldout.iter().map(|&p| sample(1, p)).collect();
+            datasets.push(serde_json::json!({"world":world,"quartic":quartic,"train":[a_train,b_train],"test":[a_test,b_test]}));
+            for rule in [Rule::QuadraticDelta, Rule::CubicDelta, Rule::LegendreDelta] {
+                for policy in ["none", "cyclic", "priority4"] {
+                    let mut g = genes(rule, Position::None);
+                    g.seed = 907 + world as u64;
+                    g.dimensions = 4;
+                    g.neurons = 40;
+                    g.learning_rate = 0.5;
+                    let model = Model::new(g).unwrap();
+                    let mut state = model.begin("cubic-audit", Mode::Association).unwrap();
+                    let mut update_work = 0;
+                    let mut selection_work = 0;
+                    let mut max_live = 0;
+                    let mut replay = 0;
+                    let mut before = None;
+                    let score = |s: &State, data: &[(Vec<f32>, Vec<f32>)]| {
+                        let errors: Vec<_> = data
+                            .iter()
+                            .map(|(x, y)| {
+                                let r = model.query(s, x, 200_000, 262_144).unwrap();
+                                r.output
+                                    .iter()
+                                    .zip(y)
+                                    .map(|(a, b)| (f64::from(*a) - f64::from(*b)).powi(2))
+                                    .sum::<f64>()
+                                    / 4.0
+                            })
+                            .collect();
+                        serde_json::json!({"correct":errors.iter().filter(|&&e| e<=1e-4).count(),"mse":errors.iter().sum::<f64>()/errors.len() as f64,"errors":errors})
+                    };
+                    let start = std::time::Instant::now();
+                    for phase in 0..2 {
+                        for step in 0..800 {
+                            let item = if phase == 0 {
+                                &a_train[step % 25]
+                            } else if policy != "none" && step % 2 == 1 {
+                                let index = if policy == "priority4" {
+                                    let ids =
+                                        std::array::from_fn::<_, 4, _>(|i| (replay * 4 + i) % 25);
+                                    let window = ids.map(|i| {
+                                        (a_train[i].0.as_slice(), a_train[i].1.as_slice())
+                                    });
+                                    let choice = model
+                                        .select_replay(&state, &window, 200_000, 262_144)
+                                        .unwrap();
+                                    selection_work += choice.work;
+                                    ids[choice.index]
+                                } else {
+                                    replay % 25
+                                };
+                                replay += 1;
+                                &a_train[index]
+                            } else {
+                                let i = if policy == "none" { step } else { step / 2 };
+                                &b_train[i % 25]
+                            };
+                            let r = model
+                                .associate(&mut state, &item.0, &item.1, 200_000, 262_144)
+                                .unwrap();
+                            update_work += r.work;
+                            max_live = max_live.max(r.live_bytes);
+                        }
+                        if phase == 0 {
+                            before = Some(score(&state, &a_test));
+                        }
+                    }
+                    let ns = start.elapsed().as_nanos();
+                    assert_eq!(state.position(), 1600);
+                    let state_bytes = model.snapshot(&state).unwrap();
+                    let packed = model.to_bytes().unwrap();
+                    let decoded = Model::from_bytes(&packed).unwrap();
+                    let restored = decoded
+                        .restore("cubic-audit", Mode::Association, &state_bytes)
+                        .unwrap();
+                    assert_eq!(state_bytes, decoded.snapshot(&restored).unwrap());
+                    rows.push(serde_json::json!({"world":world,"quartic":quartic,"rule":rule,"policy":policy,"before_a":before,"after_a":score(&state,&a_test),"after_b":score(&state,&b_test),"updates":1600,"replays":replay,"update_work":update_work,"selection_work":selection_work,"max_live":max_live,"model_bytes":packed.len(),"checkpoint_bytes":state_bytes.len(),"elapsed_ns":ns,"candidate_payload_bytes":if policy=="none" {0} else {25*8*4}}));
+                }
+            }
+        }
+    }
+    assert_eq!(rows.len(), 90);
+    println!("AXON_CUBIC_AUDIT {}", serde_json::to_string(&rows).unwrap());
+    println!(
+        "AXON_CUBIC_DATASETS {}",
+        serde_json::to_string(&datasets).unwrap()
+    );
+}
+
+#[test]
+fn replay_selection_is_read_only_and_bounded_and_cubic_keys_fit() {
+    let mut g = genes(Rule::CubicDelta, Position::None);
+    g.dimensions = 4;
+    assert!(Model::new(g).is_err());
+    g.neurons = 40;
+    let model = Model::new(g).unwrap();
+    let x = [2.0, -1.0, 0.5, 0.0];
+    let key = model.key(&x, &mut 0).unwrap();
+    assert_eq!(key.len(), 40);
+    assert_eq!(key[15], 8.0);
+    assert_eq!(key[16], -4.0);
+    let mut state = model.begin("replay", Mode::Association).unwrap();
+    let z = [0.0; 4];
+    let y = [1.0; 4];
+    let other = [2.0; 4];
+    let candidates = [
+        (x.as_slice(), y.as_slice()),
+        (z.as_slice(), other.as_slice()),
+    ];
+    let before = model.snapshot(&state).unwrap();
+    let choice = model
+        .select_replay(&state, &candidates, 200_000, 262_144)
+        .unwrap();
+    assert_eq!(choice.index, 1);
+    assert_eq!(model.snapshot(&state).unwrap(), before);
+    assert!(
+        model
+            .select_replay(&state, &candidates, choice.work - 1, 262_144)
+            .is_err()
+    );
+    assert!(model.select_replay(&state, &[], 200_000, 262_144).is_err());
+    assert!(
+        model
+            .select_replay(&state, &[candidates[0]; 65], 200_000, 262_144)
+            .is_err()
+    );
+    assert_eq!(model.snapshot(&state).unwrap(), before);
+    model
+        .associate(&mut state, &x, &y, 200_000, 262_144)
+        .unwrap();
+    close(
+        &model.query(&state, &x, 200_000, 262_144).unwrap().output,
+        &y,
+    );
+}
+
+#[test]
 fn affine_rule_preserves_signed_magnitude_and_accepts_zero() {
     let model = Model::new(genes(Rule::AffineDelta, Position::None)).unwrap();
     let mut state = model.begin("affine", Mode::Association).unwrap();
@@ -397,9 +565,15 @@ fn plasticity_changes_state_not_genes_and_delta_corrects_repeated_associations()
         match rule {
             Rule::Frozen => assert_eq!(answer.output, vec![0.0; 8]),
             Rule::Hebbian => assert!(answer.output[2] > answer.output[5]),
-            Rule::Delta | Rule::AffineDelta | Rule::QuadraticDelta | Rule::ProjectedDelta => {
-                close(&answer.output, &new)
-            }
+            Rule::Delta
+            | Rule::AffineDelta
+            | Rule::QuadraticDelta
+            | Rule::CubicDelta
+            | Rule::LegendreDelta
+            | Rule::QuarticDelta
+            | Rule::BoundedQuarticDelta
+            | Rule::FourierDelta
+            | Rule::ProjectedDelta => close(&answer.output, &new),
         }
         assert_eq!(model.to_bytes().unwrap(), original);
         let fresh = model.begin("private-owner", Mode::Association).unwrap();
