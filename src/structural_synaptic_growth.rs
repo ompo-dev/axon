@@ -4,6 +4,12 @@
 use super::{Error, random, vector};
 use serde::Serialize;
 
+#[path = "structural_synaptic_growth_action.rs"]
+mod action;
+#[path = "structural_synaptic_growth_codec.rs"]
+mod codec;
+pub use action::{ActionBudget, ActionPlan, ExperimentChoice};
+
 const MAX_NODES: usize = 32;
 const MAX_SAMPLES: usize = 512;
 
@@ -28,6 +34,40 @@ pub struct GrowthGenes {
     pub dimensions: usize,
     pub max_links: usize,
     pub proposals: usize,
+}
+
+/// Explicitly consolidated topology, not private observations or readout.
+/// The caller decides whether the acquired structure may be inherited.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Structure {
+    dimensions: usize,
+    links: Vec<Link>,
+}
+
+impl Structure {
+    pub fn new(dimensions: usize, links: Vec<Link>) -> Result<Self, Error> {
+        if !(2..=8).contains(&dimensions) || links.len() > MAX_NODES - dimensions - 1 {
+            return Err(Error::Invalid("growth structure shape"));
+        }
+        for (i, link) in links.iter().enumerate() {
+            let width = dimensions + 1 + i;
+            if link.left >= width
+                || link.right >= width
+                || (link.op == Op::Softsign && link.left != link.right)
+                || (link.op != Op::Softsign && link.left > link.right)
+                || links[..i].contains(link)
+            {
+                return Err(Error::Invalid("growth structure link"));
+            }
+        }
+        Ok(Self { dimensions, links })
+    }
+    pub fn links(&self) -> &[Link] {
+        &self.links
+    }
+    pub fn dimensions(&self) -> usize {
+        self.dimensions
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,6 +166,24 @@ impl Graph {
         &self.links
     }
 
+    /// Export a topology only after the caller has selected and approved
+    /// the consolidation. No sample, learned coefficient or range crosses.
+    pub fn structure(&self) -> Structure {
+        Structure {
+            dimensions: self.genes.dimensions,
+            links: self.links.clone(),
+        }
+    }
+
+    pub fn birth_from_structure(genes: GrowthGenes, structure: &Structure) -> Result<Self, Error> {
+        let mut child = Self::birth(genes)?;
+        if genes.dimensions != structure.dimensions || structure.links.len() > genes.max_links {
+            return Err(Error::Invalid("growth inheritance shape"));
+        }
+        child.links = structure.links.clone();
+        Ok(child)
+    }
+
     fn raw(&self, x: &[f32]) -> Result<Vec<f64>, Error> {
         self.raw_with(x, false)
     }
@@ -159,13 +217,9 @@ impl Graph {
         self.predict_with(x, true)
     }
 
-    fn predict_with(&self, x: &[f32], regulated: bool) -> Result<Vec<f64>, Error> {
+    fn coordinates(&self, x: &[f32], regulated: bool) -> Result<Vec<f64>, Error> {
         let raw = self.raw_with(x, regulated)?;
         let mut q = Vec::with_capacity(raw.len());
-        let mut out = vec![0.0; self.genes.dimensions];
-        if self.basis.is_empty() {
-            return Ok(out);
-        }
         for (i, &v) in raw.iter().enumerate() {
             let mut h = if self.norm[i] > 1e-7 {
                 (v - dot(&self.basis[i], &q)) / self.norm[i]
@@ -176,7 +230,22 @@ impl Graph {
                 let (lo, hi) = self.basis_ranges[i];
                 h = h.clamp(lo, hi);
             }
+            if !h.is_finite() {
+                return Err(Error::Invalid("growth coordinate"));
+            }
             q.push(h);
+        }
+        Ok(q)
+    }
+
+    fn predict_with(&self, x: &[f32], regulated: bool) -> Result<Vec<f64>, Error> {
+        vector(x, self.genes.dimensions)?;
+        if self.basis.is_empty() {
+            return Ok(vec![0.0; self.genes.dimensions]);
+        }
+        let q = self.coordinates(x, regulated)?;
+        let mut out = vec![0.0; self.genes.dimensions];
+        for (i, &h) in q.iter().enumerate() {
             for (y, w) in out.iter_mut().zip(&self.weights[i]) {
                 *y += h * w;
             }

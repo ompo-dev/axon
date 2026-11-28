@@ -2,6 +2,12 @@
 use super::*;
 use std::time::Instant;
 
+#[path = "structural_synaptic_interaction_tests.rs"]
+mod interaction;
+
+#[path = "structural_synaptic_sensor_tests.rs"]
+mod sensors;
+
 const FAMILIES: [&str; 8] = [
     "linear",
     "quadratic",

@@ -182,6 +182,7 @@ execucao. Uma mudanca neste texto nao cria uma capacidade no AXON.
 - [14.71 Monitor sequencial de deriva com feedback parcial](#sequential-drift-20261128)
 - [14.72 Selecao de representacao com orcamento pareado](#budgeted-selection-20261128)
 - [14.73 Crescimento estrutural a partir de experiencia](#structural-growth-20261128)
+- [14.74 Heranca estrutural, modelos de mundo e sensores reais](#growth-life-20261128)
 - [15. Pesquisa e referencias](#pesquisa)
 - [16. Manutencao desta fonte de verdade](#manutencao)
 - [17. Consolidacao, recuperacao e limites](#consolidacao)
@@ -11136,6 +11137,190 @@ cargo test --all-features --lib stress_tests::regulated_growth_prospective -- --
 ignored por padrao, duas novas executadas explicitamente.
 Clippy all-features/all-targets -D warnings e check sem features
 aprovados. Suite integral de integracao nao repetida.
+
+<a id="growth-life-20261128"></a>
+### 14.74 Heranca estrutural, modelos de mundo e sensores reais (2026-11-28)
+
+**Continuidade e heranca.** Dois formatos binarios independentes,
+`AXGI0001` (checkpoint individual) e `AXGS0001` (estrutura).
+O primeiro preserva genes, RNG, topologia, transformacoes, readout
+e limites aprendidos, com numeros f64 preservados por bits.
+O segundo carrega somente dimensoes e operacoes/indices de conexoes;
+nao carrega observacoes, pesos, normalizacao ou intervalos aprendidos.
+Nao e a seed autocontida AXGN0001 nem um codec de journal.
+Exportacao e consolidacao sao explicitas pelo chamador, nao selecao
+hereditaria autonoma. Topologia tambem pode revelar padroes do
+treino; a separacao nao garante privacidade/anonymizacao.
+Recusa magic, checksum, comprimento, grafo ciclico/duplicado,
+opcodes invalidos, formato misturado e valores nao finitos/fora
+dos limites. Checksum existente nao autentica origem. O contrato
+compara checkpoint byte por byte, previsao e desenvolvimento
+subsequente apos retomada; filho nasce com readout vazio.
+
+**Interacao.** `Graph::plan` avalia sequencias de acoes permitidas
+ate horizonte 3, usando somente o modelo de mundo aprendido.
+Objetivo e acoes sao fornecidos pelo ambiente/chamador;
+criterio de escolha (menor distancia quadratica prevista em
+qualquer passo ate horizonte) e algoritmo de busca sao primitivas
+impostas, nao estrategias descobertas autonomamente. Sem chamadas
+ao ambiente durante simulacao, sem mutacao; so age no harness.
+Cotas de consultas e trabalho verificadas antes da busca.
+Inspiracao: Ball et al., Ready Policy One
+(https://proceedings.mlr.press/v119/ball20a.html),
+e literatura de modelos de mundo e transferencia estrutural.
+Nao e reproducao desses trabalhos nem RL de proposito geral.
+
+**Heranca prospectiva:** 24 mundos, seis familias de dinamicas
+(acoplada, bilinear, quadratica, cubica, saturacao e oscilatoria),
+quatro variacoes cada. O agente ve somente estado 2D, acao 2D e
+estado seguinte medido no simulador; nunca lei/transicao exata
+exceto controle oracular. Progenitor tem 192 observacoes em
+trajetorias com resets e acoes aleatorias, cresce ate oito canais.
+Descendente enfrenta coeficientes diferentes, recebe 24/48/96
+observacoes, com cinco politicas: afim, crescimento a frio,
+heranca aprendida relevante, heranca aleatoria, heranca aprendida
+de outra familia. Sem transferencia de pesos. 360 avaliacoes,
+128 transicoes reservadas por mundo (3.072 por politica/cota),
+disjuntas das 96 transicoes de treino por chave. 12 objetivos
+alcancaveis por mundo (288 por politica), definidos apos treino,
+ate oito acoes reais por objetivo, planejamento horizonte 2
+(90 consultas por decisao). Avaliacao de objetivos em 48/96
+experiencias; sem aprender durante prova. Oraculo usa a mesma
+busca de dois passos com dinamica real, nao otimo global.
+
+| Experiencias | Politica | MSE em sensores de estado | Trabalho estimado de adaptacao | Objetivos /288 |
+| ---: | --- | ---: | ---: | ---: |
+| 24 | afim | .01396102 | 19680 | n/a |
+| 24 | frio | .00450173 | 3087072 | n/a |
+| 24 | heranca | .00419147 | 83084 | n/a |
+| 24 | aleatoria herdada | .01494694 | 101088 | n/a |
+| 24 | outra familia herdada | .01637744 | 83648 | n/a |
+| 48 | afim | .01116530 | 39360 | 238 |
+| 48 | frio | .00272829 | 6174144 | 272 |
+| 48 | heranca | .00259330 | 166168 | 266 |
+| 48 | aleatoria herdada | .01074441 | 202176 | 231 |
+| 48 | outra familia herdada | .01126242 | 167296 | 235 |
+| 96 | afim | .01000336 | 78720 | 241 |
+| 96 | frio | .00182838 | 12348288 | 276 |
+| 96 | heranca | .00196753 | 332336 | 272 |
+| 96 | aleatoria herdada | .00861403 | 404352 | 248 |
+| 96 | outra familia herdada | .00882752 | 334592 | 246 |
+
+Controle aleatorio 51/288; oraculo 285/288, ambos mesmos
+objetivos em todas as cotas. Heranca relevante 37,16x menor
+trabalho estimado marginal em 48 observacoes, 5% menor MSE;
+mediana debug de fit 5,846 ms vs 0,269 ms (~21,7x).
+Nao e aceleracao total: progenitor custa em media 16.799.456
+unidades estimadas, mais 192 observacoes de origem; amortizacao
+teorica do custo de fit ocorre a partir de tres filhos em 48
+observacoes (mesma distribuicao de custo, exclui IO/codec,
+busca, planejamento e coleta). Em 96 observacoes heranca
+tem MSE ~7,6% maior que frio e quatro objetivos a menos,
+mas menor trabalho de adaptacao. Topologia ate 42 B,
+checkpoint ate 1.621 B; sem tamanho total de processo.
+Resultados demonstram transferencia estreita entre dinamicas
+relacionadas, nao aceleracao exponencial geral.
+
+**Teste externo de sensores reais.** Lopes & Camarinha-Matos,
+Robot Execution Failures, UCI Machine Learning Repository,
+https://doi.org/10.24432/C5M89N, CC BY 4.0.
+Fontes originais `https://archive.ics.uci.edu/ml/machine-learning-databases/robotfailure-mld/lp{1..5}.data`.
+`scripts/prepare-robot-observations.py` verifica SHA-256 de cada
+arquivo, le 463 gravacoes de 15 amostras de seis canais.
+Deduplicacao de series inteiras: LP1 88 unicas; LP2 46 de 47;
+LP3 zero novas (mesmas 46); LP4 116 de 117; LP5 apenas uma nova
+entre 162 unicas. Exclui LP3/LP5 para nao confundir copias com
+transferencia. Tres dominios, 250 episodios unicos, 187
+candidatos de treino, 63 reserva (882 transicoes); divisao
+por hash de episodio, sem classe ou proximos valores no treino.
+Cotas 4/16 episodios (56/224 transicoes); centro e escala
+por canal estimados apenas nesses dados, compartilhados pelos
+controles. Learner preve seis sinais seguintes; nao detecta
+falhas nem controla o robo fisico. 42 avaliacoes (incluindo
+seis pares direcionados de heranca por cota e controles de
+crescimento aleatorio), e 24 referencias independentes
+NumPy float64 (persistencia, ridge graus 1,2,3 com penalidade
+0,01 fixa); dados publicos, mas nao certificacao M1.
+
+| Politica | MSE relativo a persistencia, 4 episodios | 16 episodios |
+| --- | ---: | ---: |
+| Persistencia (ultimo sinal) | 1 | 1 |
+| Afim | 8,01019 | 2,07418 |
+| Crescimento frio | 7,97411 | 2,67803 |
+| Crescimento aleatorio | 8,12634 | 3,07393 |
+| Heranca aprendida | 7,53537 | 2,17399 |
+| Heranca aleatoria | 8,12634 | 3,07393 |
+| Ridge grau 1 | 3,98233 | 2,00979 |
+| Ridge grau 2 | 21,11212 | 3,98153 |
+| Ridge grau 3 | 337,22126 | 35,83955 |
+
+Media de razoes por dominio/par, valores >1 piores que
+persistencia; nao comparar MSE absoluto entre normalizacoes.
+Heranca diminui custo e melhora frio, mas perde para
+persistencia em LP1/LP4; LP2 melhora (~.21-.28 da MSE de
+persistencia nos pares herdados). Controles aleatorios com
+mesma seed formaram topologias identicas nos tres dominios,
+nao replicacoes independentes. Dominio pequeno, uma divisao,
+sem afirmacao universal. Nenhum ajuste usando a reserva.
+Resultado negativo central: modelo aprendido nao supera
+persistencia global em sensores reais; proxima investigacao
+deve usar novas series e avaliacao prequential, sem promover
+com base apenas no simulador.
+
+**Aquisicao ativa:** `Graph::experiment` escolhe entre entradas
+admissiveis pela norma quadratica nas coordenadas adquiridas
+ortogonalizadas e reguladas (heuristica de leverage, nao
+probabilidade calibrada). Nao recebe objetivo, label ou lei.
+24 mundos novos (IDs 4..7, mesmas seis familias), 48
+trajetorias, 96 avaliacoes em dois pontos da vida (48/96
+observacoes). As primeiras 16 acoes sao aleatorias, depois
+leverage ou controle aleatorio; mesmos resets exogenos,
+refit a cada oito observacoes e ate dois canais a cada 24.
+Toda observacao e consequencia da acao real no simulador.
+Reserva de 128 transicoes gerada independentemente; filtro
+por chaves ja observadas pode alterar quais 128 entram por
+politica. Objetivos pareados, identicos, nao usados na
+exploracao. Custo estimado de todas as escolhas incluido.
+
+| Observacoes | Exploracao | MSE | Trabalho estimado total | Objetivos /288 |
+| ---: | --- | ---: | ---: | ---: |
+| 48 | aleatoria | .00400240 | 1805824 | 266 |
+| 48 | leverage | .00559897 | 1984384 | 254 |
+| 96 | aleatoria | .00229321 | 7656916 | 275 |
+| 96 | leverage | .00245147 | 8676096 | 267 |
+
+Leverage isolado perdeu globalmente, nao promover. A escolha
+de acoes se baseia em modelo adquirido, mas curiosidade e
+agenda de desenvolvimento sao propostas pelo engenheiro,
+nao objetivos emergentes. Proximo: aprendizagem prequential,
+exploracao que mede progresso real, poda/reorganizacao,
+heranca com mutacao e populacoes, avaliacao externa de
+linguagem; continuar separando heranca/experiencia/motor.
+
+**Validacao e evidencias.** 271/271 testes regulares de biblioteca,
+dez campanhas pesadas ignoradas por padrao. Os tres novos
+contratos de crescimento/codec/planejamento passaram; tres
+novas baterias pesadas executadas explicitamente. Reteste das
+360 avaliacoes herdadas e 42 de sensores teve metricas de
+predicao e sucessos de controle identicos (mesmos dados, nao
+replicacoes independentes adicionais). Clippy
+all-features/all-targets -D warnings e check sem features
+aprovados. Suite integral de integracao nao executada nesta
+rodada. M1 aberto. Logs em `.axon-memory/`:
+`inherited-worlds-20261128.log`, `inherited-worlds-retest-20261128.log`,
+`external-robot-20261128.log`, `external-robot-retest-20261128.log`,
+`active-experience-20261128.log`, `growth-life-lib-20261128.log`.
+Fixture e controles em `uci-robotfailure-20261128/`,
+protocol.json SHA-256 efba8ae65bb67ec97d50dfa07f1c2f6579ba713df85659e99fbfefc2bda2bfc0,
+baselines.json SHA-256 685fe3e4e5ef11ca475c07a80d43eb6ab70456d3247f05f6e5cd788e8d880807.
+Reproducao:
+```text
+cargo test --all-features --lib interaction::inherited_world_models -- --ignored --nocapture
+cargo test --all-features --lib interaction::active_experience_acquisition -- --ignored --nocapture
+python scripts/prepare-robot-observations.py <raw-dir> <novo-fixture> <novo-baseline>
+# AXON_ROBOT_FIXTURE=<fixture preparado>
+cargo test --all-features --lib sensors::external_robot_sensor_transfer -- --ignored --nocapture
+```
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
