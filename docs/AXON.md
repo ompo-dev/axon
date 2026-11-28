@@ -185,6 +185,7 @@ execucao. Uma mudanca neste texto nao cria uma capacidade no AXON.
 - [14.74 Heranca estrutural, modelos de mundo e sensores reais](#growth-life-20261128)
 - [14.75 Evolucao cumulativa e recrutamento hereditario](#growth-evolution-20261128)
 - [14.76 Plasticidade incremental, estabilidade e sensores cronologicos](#growth-online-20261128)
+- [14.77 Memoria de regimes e crescimento estrutural online](#growth-regimes-20261128)
 - [15. Pesquisa e referencias](#pesquisa)
 - [16. Manutencao desta fonte de verdade](#manutencao)
 - [17. Consolidacao, recuperacao e limites](#consolidacao)
@@ -11632,6 +11633,175 @@ memoria de regimes recorrentes sem duplicar toda computacao,
 calibracao adaptativa e avaliar outras fontes/corpus M1.
 Nao demonstramos vida, consciencia, AGI ou aceleracao
 exponencial. M1 aberto.
+
+<a id="growth-regimes-20261128"></a>
+### 14.77 Memoria de regimes e crescimento estrutural online (2026-11-28)
+
+**Memoria de regimes:** `RegimeMemory` diagnostico, com
+blocos de feedback de oito observacoes e readouts separados.
+Predicoes de todo o bloco feitas antes das escritas do bloco.
+Surpresa compara erro medio limitado com erro tipico do
+readout; procura traces dormentes apenas na surpresa.
+Reativa melhor ou cria novo estado, com capacidade e LRU.
+Uma unica capacidade e controle de reset; nao ha ID de
+regime nem acesso a lei do ambiente. Somente readout escolhido
+aprende. O limite de erro e parametros de selecao sao
+primitivas propostas pelo engenheiro, nao comportamento
+emergente demonstrado. Guarda modelos completos em RAM,
+nao descarrega para disco. Custos de copia, alocador, IO e
+proveniencia nao sao medicoes de FLOPs/RSS.
+
+Primeiro diagnostico: 24 mundos novos, seis familias, quatro
+variacoes, metade com contaminacao esparsa, 1.536 observacoes
+por politica, seis fases de 256 (ABCABC ou AAAAAA).
+192 avaliacoes. Mesma topologia ancestral e fluxo para todas
+as politicas dentro de um mundo. Erro comparado com verdade
+limpa antes de assimilar label possivelmente corrompido.
+Controles readout incremental imediato, mesmo atraso em
+bloco e reset. Memoria de quatro traces gerou 105 alocacoes
+e 49 recalls em recorrentes, 59 alocacoes e nove recalls
+nos estaveis. Pior MSE global que online simples, apesar
+de mais acertos estritos em recorrentes. Nao promover.
+
+**Correcao nao destrutiva:** `ArchiveMemory` nao reseta
+o aprendiz na surpresa; preserva snapshots de readouts
+maduros que demonstram vantagem sobre o arquivo, sondados
+periodicamente ou por surpresa. Recall exige duas janelas
+consecutivas de vantagem do mesmo candidato. Predicao
+reportada continua anterior ao feedback; o recall so altera
+as proximas predicoes. Arquivo de ate quatro snapshots mais
+readout ativo; somente ativo atualizado. Checkpoint privado
+`AXGA0001` inclui readouts, relogio, limite, scores, cursor
+de confirmacao e tempos de uso; verifica checksum,
+identidade dos substratos e limites. Nao e exportacao
+hereditaria nem journal duravel. Criterio de snapshot pode
+capturar variacoes transitorias; nao garante identificar
+regimes verdadeiros. Consultas de arquivo e atualizacoes
+de todos os modelos usados cobradas.
+
+**Prospectivo corrigido:** outros 24 mundos, 240 avaliacoes
+(cinco politicas, dois cenarios), parametros maturidade
+64, surpresa 3x, piso .001, melhora .65, cap .1, sondagem
+a cada oito blocos, duas confirmacoes. Atraso de oito
+observacoes pareado; 36.864 observacoes por politica/cenario.
+Reserva temporal prequential, nao separada para ajuste
+posterior; nenhuma selecao a partir das metricas futuras.
+
+| Fase recorrente | Online imediato | Online atrasado | Reset | Dormente inicial | Arquivo |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | .0071894 | .0107310 | .0166717 | .0166717 | .0107310 |
+| B | .0117749 | .0123173 | .0131476 | .0132128 | .0123173 |
+| C | .0094456 | .0097301 | .0127499 | .0121733 | .0097301 |
+| A retorno | .0063827 | .0067780 | .0074395 | .0066394 | .0054013 |
+| B retorno | .0118611 | .0123586 | .0170639 | .0142246 | .0108117 |
+| C retorno | .0096583 | .0100322 | .0120814 | .0114016 | .0095290 |
+
+Arquivo reduz MSE medio dos tres retornos 11,7% frente
+ao atraso pareado; custo medio 6.527.645 vs 5.994.496
+unidades (~8,9% adicional), pico estimado 44.072 B vs
+7.552 B. 37 recalls em fluxos recorrentes e um em estaveis,
+154 snapshots recorrentes (65 evicoes) e 43 estaveis
+(zero evicoes). Snapshots nao sao resets; 77 alocacoes/
+6 recalls do controle dormente no mesmo grupo estavel.
+Em estavel, MSE por fase do arquivo praticamente igual
+ao online atrasado, 16066 vs 16068 acertos estritos.
+Reteste 240/240 com predicoes e eventos identicos
+apos restauracao de AXGA0001 a cada 64 blocos
+(144 restauracoes em 48 campanhas de arquivo).
+Nao afirmar que todos os recalls representam regimes
+realmente distintos. Capacidade pequena e probes
+lineares; nao medir como RAM fisica ou custo de energia.
+
+**Crescimento durante a vida:** `OnlineGraph::develop_connection`
+em `src/structural_synaptic_growth_online_development.rs`.
+Recebe 16..128 experiencias anteriores, gera operacoes
+elementares sobre canais existentes, estima uma correcao
+residual escalar por saida na primeira metade, verifica
+ganho na segunda. A segunda metade e validacao local de
+propostas, nao holdout independente do ajuste anterior do
+readout; teste futuro prequential permanece separado.
+Escolhe ganho relativo suficiente, sem familia/grau alvo.
+Ao adicionar conexao, R' = diag(R,sqrt(ridge)), Z'=[Z;0],
+mantem pesos anteriores e contagem; novas estatisticas
+cruzadas com historico sao desconhecidas (zero de
+informacao, nao reconstruidas). O peso novo nasce zero:
+predicoes preservadas antes de assimilar novas observacoes.
+Aprende o novo canal somente com feedback futuro; nao
+replay de todo o historico. Se estabilizado, preserva
+calibracao antiga e estima faixa apenas da nova conexao
+com entradas anteriores. A cota valida antes de mutar.
+Ainda nao remove/reordena canais online, nao inventa
+operacoes primitivas, nao une arquivo de regimes com
+crescimento em um individuo unico nesta rodada.
+
+**Prospectivo:** 36 mundos novos (nove dinamicas, tres
+composicoes, quatro variantes cada), primeiro regime
+afim 256 observacoes, depois dinamica oculta por 1280;
+contaminacao esparsa na metade. 144 avaliacoes, 221.184
+observacoes processadas. Estrutura afim, crescimento
+aleatorio, crescimento por experiencia e heranca de
+estrutura desenvolvida em mundo relacionado distinto.
+Mesma sequencia por mundo. QR incremental, retencao .99,
+ridge .01, clipping .15 nos contaminados. Propostas
+avaliadas a cada 64 observacoes, 48 tentativas, ganho .1,
+uma conexao por chamada, maximo oito, janela descartada
+apos cada chamada. Nenhuma amostra bruta retida fora
+da janela pelo individuo (harness guarda fluxo).
+Teste anterior/posterior de predicao identica a cada
+expansao e checkpoint AXGO0002 a cada 512 observacoes.
+
+| Politica | MSE fase inicial | Fase 2 | Fase 3 | Fase 4 | Fase 5 | Fase final | Estritos /55296 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Afim | .0024715 | .0123468 | .0098298 | .0102003 | .0101432 | .0100374 | 13939 |
+| Aleatorio | .0025124 | .0120721 | .0085733 | .0085665 | .0086691 | .0085787 | 13962 |
+| Experiencia | .0024715 | .0095475 | .0047796 | .0043548 | .0040726 | .0037809 | 20838 |
+| Herdado | .0039697 | .0068765 | .0028089 | .0028845 | .0028141 | .0029616 | 23211 |
+
+Experiencia 174 novas conexoes vs 288 aleatorias; na ultima
+fase 62,3% menos MSE que afim e 55,9% menos que aleatorio.
+Composicoes nas duas fases finais: .0067859 experiencia,
+.0108155 afim, .0096501 aleatorio, .0049868 herdado.
+Herdado ainda melhor MSE, custo ancestral 12.348.288
+unidades estimadas e 96 experiencias adicionais.
+Experiencia de custo inicial alto (18.211.032).
+Deduplicacao evita reavaliar a mesma proposta; elimina
+custo ficticio de busca quando limite de canais atingido.
+Reteste 144/144 topologias e predicoes identicas.
+
+| Politica | Trabalho estimado apos correcao | Parcela crescimento | Mediana debug ms |
+| --- | ---: | ---: | ---: |
+| afim | 1449984 | 0 | 6.33 |
+| aleatorio | 8651392 | 3453568 | 18.97 |
+| experiencia | 11968480 | 8876028 | 18.19 |
+| herdado | 5492736 | 0 | 18.12 |
+
+Experiencia: 37.296 propostas, 23.014 examinadas apos
+deduplicacao e eliminacao de canais existentes. Custo
+estimado caiu 34,3%, nao velocidade fisica equivalente;
+ainda ~8,25x trabalho afim, custo de descoberta importa.
+Maximo 1560 B de matrizes numericas persistentes, pico
+estimado 38.144 B com janela/desenvolvimento na primeira
+bateria. Nao RSS. Estimativas excluem alocador, IO e
+proveniencia. Preflight conservador, conta busca
+duplicada separadamente, nenhum resultado inventado.
+
+**Evidencias:** `.axon-memory/dormant-memory-20261128.log`,
+`.axon-memory/archive-memory-20261128.log`,
+`.axon-memory/archive-memory-retest-20261128.log`,
+`.axon-memory/online-development-20261128.log`,
+`.axon-memory/online-development-retest-20261128.log`,
+`.axon-memory/regime-development-final-lib-20261128.log`.
+576 avaliacoes iniciais (884.736 observacoes processadas),
+384 avaliacoes repetidas; nao somar retestes como novos
+mundos. 278/278 testes regulares de biblioteca aprovados,
+18 campanhas pesadas ignoradas por default, tres novas
+executadas explicitamente. Clippy all-features/all-targets
+-D warnings e check sem features aprovados; suite integral
+de integracao nao executada. Proximos limites: integrar
+memoria e crescimento, calibracao adaptativa, poda online,
+validar em sensores novos e corpus M1. Dados desta rodada
+sinteticos, M1 aberto. Sem alegacao de salto exponencial,
+vida, consciencia ou AGI.
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

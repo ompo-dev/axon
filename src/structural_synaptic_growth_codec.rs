@@ -16,7 +16,15 @@ pub(super) fn pack(magic: &[u8; 8], payload: &[u8]) -> Vec<u8> {
 }
 
 pub(super) fn unpack<'a>(bytes: &'a [u8], magic: &[u8; 8]) -> Result<&'a [u8], Error> {
-    if bytes.len() < 16 || bytes.len() > MAX_BYTES || &bytes[..8] != magic {
+    unpack_limited(bytes, magic, MAX_BYTES)
+}
+
+pub(super) fn unpack_limited<'a>(
+    bytes: &'a [u8],
+    magic: &[u8; 8],
+    limit: usize,
+) -> Result<&'a [u8], Error> {
+    if bytes.len() < 16 || bytes.len() > limit || &bytes[..8] != magic {
         return Err(Error::Invalid("growth wire header"));
     }
     let end = bytes.len() - 8;

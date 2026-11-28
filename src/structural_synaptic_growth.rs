@@ -12,9 +12,14 @@ mod codec;
 mod evolution;
 #[path = "structural_synaptic_growth_online.rs"]
 mod online;
+#[path = "structural_synaptic_growth_regimes.rs"]
+mod regimes;
 pub use action::{ActionBudget, ActionPlan, ExperimentChoice};
 pub use evolution::{EvolutionBudget, EvolutionReceipt, ExperienceWindow, evolve_generation};
-pub use online::{OnlineGenes, OnlineGraph, OnlineReceipt, PredictionCompetition};
+pub use online::{
+    OnlineDevelopment, OnlineGenes, OnlineGraph, OnlineReceipt, PredictionCompetition,
+};
+pub use regimes::{ArchiveMemory, RegimeGenes, RegimeMemory, RegimeReceipt};
 
 const MAX_NODES: usize = 32;
 const MAX_SAMPLES: usize = 512;

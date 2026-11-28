@@ -6,6 +6,10 @@ use super::{Error, Graph, GrowthGenes, Structure, vector};
 use serde::Serialize;
 const MAGIC: &[u8; 8] = b"AXGO0002";
 
+#[path = "structural_synaptic_growth_online_development.rs"]
+mod development;
+pub use development::OnlineDevelopment;
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct OnlineGenes {
     pub ridge: f64,
@@ -145,6 +149,24 @@ impl OnlineGraph {
     }
     pub fn observations(&self) -> u64 {
         self.observations
+    }
+    /// New readout with the same structural and calibration substrate,
+    /// but no accumulated information, observations or learned weights.
+    pub(super) fn fresh(&self) -> Result<Self, Error> {
+        let mut next = Self::birth(self.substrate.genes(), &self.structure(), self.config)?;
+        next.ranges.clone_from(&self.ranges);
+        Ok(next)
+    }
+    pub(super) fn dimensions(&self) -> usize {
+        self.shape().1
+    }
+    pub fn prediction_work(&self) -> usize {
+        let (n, d) = self.shape();
+        8 * n * d + 16 * n + 64
+    }
+    pub(super) fn maximum_update_work(&self) -> usize {
+        let (n, d) = self.shape();
+        self.work_bound() + n * (8 * n * n + 8 * n * d + 32 * n + 64)
     }
     pub fn payload_bytes(&self) -> usize {
         (self.r.len() + self.z.len() + self.weights.len() + 2 * self.ranges.len()) * 8
