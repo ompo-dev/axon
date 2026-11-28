@@ -19,21 +19,30 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("development plan byte budget".into());
     }
     let plan: DevelopmentPlan = serde_json::from_slice(&bytes)?;
+    plan.validate()?;
+    // Reserve the output before mutating the journal, with no overwrite race.
+    let mut output = args
+        .get(2)
+        .map(|path| {
+            fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(path)
+        })
+        .transpose()?;
     let run = run_plan(&plan, &journal)?;
     let report = serde_json::json!({
         "schema": "axon-development-report/v1",
+        "plan_schema": plan.schema,
         "scope": plan.scope,
         "context": plan.context,
         "training_tasks": plan.training.len(),
         "reserve_tasks": plan.reserve.len(),
         "report": run.report(),
     });
-    if let Some(path) = args.get(2) {
-        let output = PathBuf::from(path);
-        if output.exists() {
-            return Err("report output already exists".into());
-        }
-        fs::write(&output, serde_json::to_vec_pretty(&report)?)?;
+    if let Some(file) = &mut output {
+        serde_json::to_writer_pretty(&mut *file, &report)?;
+        file.sync_all()?;
     }
     let r = run.report();
     println!(

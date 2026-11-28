@@ -174,6 +174,8 @@ execucao. Uma mudanca neste texto nao cria uma capacidade no AXON.
 - [14.62 Ciclo cognitivo causal: experiencia e plasticidade](#cognitive-cycle)
 - [14.63 Controlador de desenvolvimento e campanhas independentes](#development-controller)
 - [14.64 Campanhas JSON, Docker e CI](#development-operations)
+- [14.66 Representacao afim e avaliacao final independente](#representation-audit-20261128)
+- [14.67 Representacao quadratica e retencao](#nonlinear-retention-20261128)
 - [15. Pesquisa e referencias](#pesquisa)
 - [16. Manutencao desta fonte de verdade](#manutencao)
 - [17. Consolidacao, recuperacao e limites](#consolidacao)
@@ -10385,6 +10387,154 @@ adicionados para tornar o repositorio distribuivel.
 
 Isso melhora reproducibilidade e engenharia, nao cria AGI. O platô relacional
 119/124 continua vigente e M1 permanece aberto.
+
+<a id="representation-audit-20261128"></a>
+### 14.66 Representacao afim e avaliacao final independente (2026-11-28)
+
+Hipotese: a normalizacao centrada seguida de chave unitaria elimina magnitude
+e translacao. A nova regra opt-in `affine-delta` usa k=(1,x,0...), sem
+normalizar a leitura. Para memoria W, y=W^T k; a escrita usa
+W <- W + eta k (v-y)^T / (k^T k). A coordenada constante evita norma zero.
+O erro na mesma chave contrai por (1-eta) em aritmetica exata, sem decaimento.
+Isto e NLMS com features afins, nao uma nova prova de inteligencia.
+Inspiracao: Schlag/Irie/Schmidhuber (https://arxiv.org/abs/2102.11174),
+DeltaNet (https://arxiv.org/abs/2406.06484) e literatura NLMS
+(https://pubmed.ncbi.nlm.nih.gov/18255724/).
+
+A regra antiga permanece default nos modelos existentes; a variante exige
+neurons > dimensions e modo de associacao. Os pesos quantizados e formato
+anteriores continuam presentes; nesta variante a projecao aleatoria nao
+participa da chave. Nao interpretar cinco seeds como cinco aprendizes afins
+independentes, pois a chave afim nao depende da seed. O estado privado permanece
+separado dos genes.
+
+**Campanha fixa**: `affine_representation_fixed_budget_campaign`, em
+`src/structural_synaptic_tests.rs`. Cinco seeds 907/911/919/929/937, tres
+regras, quatro familias, 24 passagens de seis exemplos, 144 atualizacoes
+por campanha, 60 campanhas/8.640 transicoes. Tres exemplos de avaliacao por
+campanha, lidos somente depois da ultima atualizacao. MSE <= 0,0001.
+Os dados sao sinteticos, nao uma reserva independente de linguagem M1.
+
+| Familia | Frozen | Delta anterior | Affine-delta | MSE anterior -> afim |
+| --- | ---: | ---: | ---: | --- |
+| Invariancia | 0/15 | 15/15 | 15/15 | ~0 -> 0,00000464 |
+| Magnitude | 0/15 | 0/15 | 15/15 | 0,03551701 -> 0,00000033 |
+| Translacao | 0/15 | 0/15 | 15/15 | 0,06314133 -> ~0 |
+| Nao linear | 0/15 | 0/15 | 0/15 | 0,20164608 -> 0,01515452 |
+
+Media do contador de operacoes de escrita por campanha: 245.785 no delta
+anterior e 95.047,5 no afim (~61,3% menos); mesma estimativa de pico local
+de 3.148 bytes, 32 neuronios e oito dimensoes. Modelo serializado 1.119 ->
+1.126 bytes; checkpoint 1.166 -> 1.165 bytes. O contador nao e FLOPs
+medidos, pico RSS ou energia. Latencias debug foram registradas mas nao sao
+benchmark release. O ganho afim deriva de um prior programado e nao comprova
+descoberta espontanea da representacao. A tarefa nao linear continua reprovada.
+
+Sete contratos sinapticos passaram, incluindo codec, identidade, rollback,
+paridade sequencial e a nova regra com zero e magnitudes negativas. Logs
+locais: `.axon-memory/representation-audit-20261128.log`.
+
+**Engenharia de desenvolvimento:** schema `axon-development/v2` fixa a
+quantidade de passagens e so calcula baseline/reserva depois do treino.
+V1 mantem a parada adaptativa por compatibilidade, logo sua reserva e
+validacao. IDs, vetores e sobreposicao por zero com sinal sao validados
+antes da criacao do journal. O CLI reserva o relatorio com create_new antes
+do treino. Um journal nao vazio e recusado em run_plan: isso evita a falsa
+retomada; ainda nao implementa retomada vinculada a plano/checkpoint.
+O protocolo reproducivel `evals/fixtures/development-affine-v2.json`
+pode ser selecionado na TUI em Plasticidade / plano JSON (tecla p).
+
+Validacao final: sete contratos sinapticos, seis contratos do ciclo
+cognitivo e sete do controlador passaram; Clippy all-features/all-targets
+com warnings como erros passou. O fixture v2 executou pelo axon-tui:
+3/3 acertos, 24 passagens, 144 atualizacoes, seis consultas de avaliacao
+(baseline e final), MSE 0,1078198155 -> 0,0000003566. Recibo e journal em
+`.axon-memory/tui/runs/1795871046716-100804-0`. Suite integral nao
+reexecutada.
+
+Proximo gate: representacoes nao lineares sob cotas iguais, interferencia
+e retencao em familias distintas, comparacao com baseline simples e corpus
+publico independente. Nao promover a regra ou o M1 com esta bateria.
+
+<a id="nonlinear-retention-20261128"></a>
+### 14.67 Representacao quadratica e retencao (2026-11-28)
+
+Duas variantes opt-in de NLMS: `quadratic-delta` usa [1,x,xi*xj, i<=j]
+e exige largura >= 1+d+d(d+1)/2. `projected-delta` usa [1,x,xi^2,
+(a_j^T x)^2 / ||a_j||^2], com colunas do encoder quantizado herdavel,
+e exige largura >= 2d+1. A leitura permanece nao normalizada e a
+atualizacao usa a norma quadratica da chave, como em 14.66.
+O mapa completo e um prior polinomial explicito, nao descoberta de
+operadores; a variante projetada efetivamente depende da seed.
+Formatos AXSB0001/AXSS0001, separacao de estado e cotas permanecem.
+Modelos antigos mantem sua regra; leitores antigos nao conhecem as novas.
+
+Fontes: Kar/Karnick, Random Feature Maps for Dot Product Kernels
+(https://proceedings.mlr.press/v22/kar12.html); Nonlinear recurrent
+kernel normalized LMS (https://pubmed.ncbi.nlm.nih.gov/39532591/);
+Farajtabar et al., Orthogonal Gradient Descent for Continual Learning
+(https://proceedings.mlr.press/v108/farajtabar20a.html).
+As fontes motivam o diagnostico; nao afirmamos reproduzir esses artigos.
+
+**Protocolo:** `nonlinear_retention_fixed_budget_campaign`, 60 campanhas
+(2 geometrias x 3 regras x 5 seeds x 2 schedules), 46.080 atualizacoes.
+Quatro dimensoes, 32 neuronios, eta 0,5; duas fases de 24 x 16 exemplos
+cada, 768 atualizacoes por campanha. A primeira fase treina A; a segunda
+treina B ou alterna passagens A/B, usando 192 revisoes e 192 exemplos B
+no lugar de 384 exemplos B. O total de atualizacoes e igual; exposicao a B
+nao e igual. Avaliacao de seis pares novos por tarefa, incluindo extrapolacao
+curta; leitura intermediaria nao interfere no schedule. MSE <= 1e-4.
+Coordenadas distintas usam duas funcoes quadráticas diferentes; coordenadas
+compartilhadas usam a mesma parte quadratica com interceptos e termos
+lineares diferentes, contexto -1/+1 explicitamente fornecido.
+
+| Geometria | Regra | Replay | A antes | A depois | B depois |
+| --- | --- | --- | ---: | ---: | ---: |
+| Distinta | affine | nao | 0/30 | 0/30 | 5/30 |
+| Distinta | affine | sim | 0/30 | 0/30 | 5/30 |
+| Distinta | quadratic | nao | 30/30 | 30/30 | 30/30 |
+| Distinta | quadratic | sim | 30/30 | 30/30 | 30/30 |
+| Distinta | projected | nao | 30/30 | 6/30 | 30/30 |
+| Distinta | projected | sim | 30/30 | 29/30 | 30/30 |
+| Compartilhada | affine | nao | 0/30 | 0/30 | 0/30 |
+| Compartilhada | affine | sim | 0/30 | 0/30 | 5/30 |
+| Compartilhada | quadratic | nao | 30/30 | 0/30 | 30/30 |
+| Compartilhada | quadratic | sim | 30/30 | 30/30 | 30/30 |
+| Compartilhada | projected | nao | 24/30 | 3/30 | 29/30 |
+| Compartilhada | projected | sim | 24/30 | 26/30 | 28/30 |
+
+Em coordenadas compartilhadas, MSE A apos B no quadratic: 0,00254337
+sem replay -> ~0,00000003 com replay. MSE B ~0,00000003 -> ~0,00000002.
+Pico local estimado 2.011 bytes em todas as variantes, checkpoints
+653 bytes (affine/quadratic) e 652 (projected). Modelo 710 -> 713 bytes
+na primeira seed; contagem de trabalho por campanha distinta: 225.024
+affine, 286.464 quadratic (+27,3%), media 1.021.373 projected.
+Compartilhada: 240.384, 347.904 (+44,7%), media 1.052.160.
+Custos do mapa projetado e interferencia justificam manter o quadratico
+como candidato preferido neste escopo. Nao extrapolar para dimensoes
+grandes: o mapa completo cresce quadraticamente; o projetado pode
+comprimir mas nao venceu esta bateria.
+
+Os cinco resultados de affine/quadratic repetem uma chave deterministica,
+nao sao cinco aprendizes independentes. Replay foi imposto pelo harness
+com exemplos antigos disponiveis; ainda nao e selecao autonoma de memorias
+nem custo total de journal/retencao. Sem controles de regressao fechada,
+sem descoberta simbolica nova, sem corpus publico M1. Nao ha promocao
+global. Logs: `.axon-memory/nonlinear-audit-20261128.log` (primeira
+geometria) e `.axon-memory/nonlinear-overlap-audit-20261128.log` (duas
+geometrias, 60 campanhas, recibos de erros por caso).
+
+Novo fixture `evals/fixtures/development-quadratic-v2.json`: 16 exemplos
+de A e seis novos, protocolo fixo executavel no laboratorio de plasticidade.
+Testes: nove contratos sinapticos e suite de biblioteca 260/260;
+Clippy all-features/all-targets -D warnings e check sem features
+aprovados apos correcao de lint no harness. Build do development-lab
+aprovado. Execucao pelo axon-tui: 6/6, 384 atualizacoes, 24 passagens,
+MSE 0,23508098 -> 0,0000001434, exit 0; recibo em
+`.axon-memory/tui/runs/1795871685778-100920-0`.
+Suite de integracao completa nao reexecutada nesta rodada.
+Proximo: comparacao com regressao fechada, generalizacao fora da classe
+quadratica e replay seletivo com custo de recuperacao contabilizado.
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

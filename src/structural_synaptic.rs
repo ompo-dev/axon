@@ -29,6 +29,20 @@ pub enum Rule {
     Frozen,
     Hebbian,
     Delta,
+    /// Experimental affine features; normalized update, unnormalized read.
+    AffineDelta,
+    /// Complete degree-two features, if the hereditary width can hold them.
+    QuadraticDelta,
+    /// Affine and diagonal terms plus seeded quadratic projections.
+    ProjectedDelta,
+}
+impl Rule {
+    fn normalized_delta(self) -> bool {
+        matches!(
+            self,
+            Self::AffineDelta | Self::QuadraticDelta | Self::ProjectedDelta
+        )
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -54,6 +68,10 @@ impl Genes {
             || !(4..=32).contains(&self.dimensions)
             || !(16..=256).contains(&self.neurons)
             || !self.neurons.is_multiple_of(2)
+            || (self.rule.normalized_delta() && self.neurons <= self.dimensions)
+            || (self.rule == Rule::QuadraticDelta
+                && self.neurons < 1 + self.dimensions + self.dimensions * (self.dimensions + 1) / 2)
+            || (self.rule == Rule::ProjectedDelta && self.neurons <= 2 * self.dimensions)
             || !(1..=4).contains(&self.layers)
             || !self.decay.is_finite()
             || !(0.0 < self.decay && self.decay <= 1.0)
@@ -408,6 +426,51 @@ impl Model {
     }
     fn key(&self, input: &[f32], work: &mut usize) -> Result<Vec<f32>, Error> {
         vector(input, self.genes.dimensions)?;
+        if self.genes.rule.normalized_delta() {
+            // A constant coordinate makes the key affine rather than homogeneous.
+            // Do not normalize the read: it would erase the magnitude again.
+            let mut key = vec![0.0; self.genes.neurons];
+            key[0] = 1.0;
+            key[1..=input.len()].copy_from_slice(input);
+            *work += key.len() + input.len();
+            let d = input.len();
+            match self.genes.rule {
+                Rule::QuadraticDelta => {
+                    let mut at = d + 1;
+                    for (i, &x) in input.iter().enumerate() {
+                        for &y in &input[i..] {
+                            key[at] = x * y;
+                            at += 1;
+                            *work += 2;
+                        }
+                    }
+                }
+                Rule::ProjectedDelta => {
+                    for (i, &x) in input.iter().enumerate() {
+                        key[d + 1 + i] = x * x;
+                        *work += 2;
+                    }
+                    // Reuse the actual hereditary encoder. Normalizing each
+                    // column, not each input, preserves sign and magnitude.
+                    let n = key.len();
+                    for (j, feature) in key.iter_mut().enumerate().skip(2 * d + 1) {
+                        let mut dot = 0.0_f32;
+                        let mut norm = 0.0_f32;
+                        for (i, &x) in input.iter().enumerate() {
+                            let a =
+                                f32::from(self.encoder.values[i * n + j]) * self.encoder.scales[i];
+                            dot += a * x;
+                            norm += a * a;
+                            *work += 5;
+                        }
+                        *feature = if norm > 0.0 { dot * dot / norm } else { 0.0 };
+                        *work += 3;
+                    }
+                }
+                _ => (),
+            }
+            return Ok(key);
+        }
         let mut x = input.to_vec();
         normalize(&mut x, work);
         let mut key = project(&x, &self.encoder, self.genes.neurons, work);
@@ -476,7 +539,8 @@ impl Model {
             }
         }
         let output = read(&pending, &k, self.genes.dimensions, &mut work);
-        let update = if self.genes.rule == Rule::Delta {
+        let delta = self.genes.rule == Rule::Delta || self.genes.rule.normalized_delta();
+        let update = if delta {
             value
                 .iter()
                 .zip(&output)
@@ -485,19 +549,21 @@ impl Model {
         } else {
             value.to_vec()
         };
-        if self.genes.rule == Rule::Delta {
+        if delta {
             work += update.len();
         }
+        let rate = if self.genes.rule.normalized_delta() {
+            // NLMS: the same-key error shrinks by (1 - learning_rate).
+            // The bias makes the squared norm at least one.
+            work += 2 * k.len() + 1;
+            self.genes.learning_rate / k.iter().map(|x| x * x).sum::<f32>()
+        } else {
+            self.genes.learning_rate
+        };
         let written = if self.genes.rule == Rule::Frozen {
             0
         } else {
-            write(
-                &mut pending,
-                &k,
-                &update,
-                self.genes.learning_rate,
-                &mut work,
-            )
+            write(&mut pending, &k, &update, rate, &mut work)
         };
         finite(&pending)?;
         finite(&output)?;

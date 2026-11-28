@@ -194,3 +194,85 @@ fn json_plan_keeps_genes_and_reserve_boundary_explicit() {
     assert_eq!(run.report().final_reserve_correct, 1);
     cleanup(&file);
 }
+
+#[test]
+fn fixed_budget_final_evaluation_cannot_change_the_learned_state() {
+    let first = path("fixed-first");
+    let second = path("fixed-second");
+    let mut plan = DevelopmentPlan {
+        schema: "axon-development/v2".into(),
+        scope: "fixed-scope".into(),
+        context: "development/fixed".into(),
+        genes: model().genes(),
+        budget: DevelopmentBudget {
+            max_passes: 8,
+            ..DevelopmentBudget::default()
+        },
+        training: vec![task("train", 1.0, 0.8)],
+        reserve: vec![task("unseen", 3.0, 0.0)],
+    };
+    let zero = run_plan(&plan, &first).unwrap();
+    plan.reserve = vec![task("unseen", 3.0, 0.8)];
+    let nonzero = run_plan(&plan, &second).unwrap();
+    assert_eq!(zero.report().training_steps, 8);
+    assert_eq!(nonzero.report().training_steps, 8);
+    assert_eq!(zero.report().reserve_checks, 2);
+    assert_eq!(nonzero.report().reserve_checks, 2);
+    assert_eq!(
+        zero.cycle().state_snapshot().unwrap(),
+        nonzero.cycle().state_snapshot().unwrap()
+    );
+    let before = fs::read(&first).unwrap();
+    assert!(run_plan(&plan, &first).is_err());
+    assert_eq!(fs::read(&first).unwrap(), before);
+    cleanup(&first);
+    cleanup(&second);
+}
+
+#[test]
+fn json_validation_rejects_bad_ids_values_and_signed_zero_aliases_before_journal() {
+    let plan = DevelopmentPlan {
+        schema: "axon-development/v2".into(),
+        scope: "fixed-scope".into(),
+        context: "development/fixed".into(),
+        genes: model().genes(),
+        budget: DevelopmentBudget::default(),
+        training: vec![task("train", 1.0, 0.8)],
+        reserve: vec![task("unseen", 3.0, 0.8)],
+    };
+    let original = serde_json::to_value(plan).unwrap();
+    for kind in 0..3 {
+        let mut raw = original.clone();
+        match kind {
+            0 => raw["training"][0]["id"] = serde_json::json!(""),
+            1 => raw["reserve"][0]["value"][0] = serde_json::json!(10_000_000),
+            _ => {
+                raw["training"][0]["key"] = serde_json::json!(vec![0.0; 8]);
+                raw["reserve"][0]["key"] = serde_json::json!(vec![-0.0; 8]);
+            }
+        }
+        let file = path("malformed");
+        let bad: DevelopmentPlan = serde_json::from_value(raw).unwrap();
+        assert!(run_plan(&bad, &file).is_err());
+        assert!(!file.exists());
+    }
+}
+
+#[test]
+fn report_conflict_is_rejected_before_journal_creation() {
+    let file = path("report-conflict");
+    let report = file.with_extension("json");
+    fs::write(&report, b"existing").unwrap();
+    let plan =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("evals/fixtures/development-scale-v1.json");
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_axon-uic-development-lab"))
+        .arg(plan)
+        .arg(&file)
+        .arg(&report)
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    assert!(!file.exists());
+    assert_eq!(fs::read(&report).unwrap(), b"existing");
+    fs::remove_file(report).unwrap();
+}

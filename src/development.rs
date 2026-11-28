@@ -1,8 +1,9 @@
 //! Bounded developmental training over the plastic AXON core.
 //!
 //! The controller owns curriculum order and evaluation boundaries. It trains
-//! only from oracle-labelled tasks, prioritizes the largest current errors,
-//! and never consumes the reserve set as learning data.
+//! only from oracle-labelled tasks and prioritizes the largest current errors.
+//! v1 uses reserve scores for stopping; v2 defers all reserve queries until
+//! the fixed training budget is complete.
 
 use crate::structural::sequence::lexical_encoder::synaptic::Model;
 use crate::{CognitiveCycle, CognitiveCycleError, EpisodeStore};
@@ -57,14 +58,7 @@ impl DevelopmentTask {
         value: Vec<f32>,
     ) -> Result<Self, DevelopmentError> {
         let id = id.into();
-        if id.is_empty()
-            || id.len() > MAX_ID_BYTES
-            || !id
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || b"_-./".contains(&byte))
-        {
-            return Err(DevelopmentError::Invalid("task id"));
-        }
+        validate_id(&id)?;
         validate_vector(&key)?;
         validate_vector(&value)?;
         Ok(Self { id, key, value })
@@ -81,6 +75,18 @@ impl DevelopmentTask {
     pub fn value(&self) -> &[f32] {
         &self.value
     }
+}
+
+fn validate_id(id: &str) -> Result<(), DevelopmentError> {
+    if id.is_empty()
+        || id.len() > MAX_ID_BYTES
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"_-./".contains(&byte))
+    {
+        return Err(DevelopmentError::Invalid("task id"));
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -166,13 +172,17 @@ pub struct DevelopmentPlan {
 
 impl DevelopmentPlan {
     pub fn validate(&self) -> Result<(), DevelopmentError> {
-        if self.schema != "axon-development/v1" {
+        if !matches!(
+            self.schema.as_str(),
+            "axon-development/v1" | "axon-development/v2"
+        ) {
             return Err(DevelopmentError::Invalid("development plan schema"));
         }
         if self.scope.is_empty() || self.context.is_empty() {
             return Err(DevelopmentError::Invalid("development plan scope/context"));
         }
-        Ok(())
+        self.budget.validate()?;
+        validate_inputs(self.genes.dimensions, &self.training, &self.reserve)
     }
 }
 
@@ -211,6 +221,22 @@ pub fn run_development(
     reserve: &[DevelopmentTask],
     budget: DevelopmentBudget,
 ) -> Result<DevelopmentRun, DevelopmentError> {
+    run_development_with_policy(
+        model, scope, context, episodes, training, reserve, budget, false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_development_with_policy(
+    model: Model,
+    scope: &str,
+    context: &str,
+    episodes: &mut EpisodeStore,
+    training: &[DevelopmentTask],
+    reserve: &[DevelopmentTask],
+    budget: DevelopmentBudget,
+    fixed_budget: bool,
+) -> Result<DevelopmentRun, DevelopmentError> {
     budget.validate()?;
     if scope.is_empty()
         || context.is_empty()
@@ -221,24 +247,21 @@ pub fn run_development(
     {
         return Err(DevelopmentError::Invalid("development inputs"));
     }
-    let dimensions = model.genes().dimensions;
-    let mut ids = BTreeSet::new();
-    let mut train_keys = BTreeSet::new();
-    validate_tasks(training, dimensions, &mut ids, &mut train_keys, false)?;
-    let mut reserve_keys = BTreeSet::new();
-    validate_tasks(reserve, dimensions, &mut ids, &mut reserve_keys, true)?;
-    if train_keys.iter().any(|key| reserve_keys.contains(key)) {
-        return Err(DevelopmentError::Invalid("training/reserve key overlap"));
-    }
+    validate_inputs(model.genes().dimensions, training, reserve)?;
 
     let mut cycle = CognitiveCycle::new(model, scope, context)?;
-    let initial = score(&cycle, reserve, budget)?;
-    let mut final_score = initial;
+    let mut initial = Score::default();
+    let mut final_score = Score::default();
     let mut passes = 0;
     let mut training_steps = 0;
-    let mut reserve_checks = reserve.len();
+    let mut reserve_checks = 0;
+    if !fixed_budget {
+        initial = score(&cycle, reserve, budget)?;
+        final_score = initial;
+        reserve_checks = reserve.len();
+    }
 
-    while passes < budget.max_passes && final_score.correct < reserve.len() {
+    while passes < budget.max_passes && (fixed_budget || final_score.correct < reserve.len()) {
         let mut order = training
             .iter()
             .map(|task| -> Result<_, DevelopmentError> {
@@ -269,8 +292,20 @@ pub fn run_development(
             training_steps += 1;
         }
         passes += 1;
+        if !fixed_budget {
+            final_score = score(&cycle, reserve, budget)?;
+            reserve_checks += reserve.len();
+        }
+    }
+    if fixed_budget {
+        // Score a separate zero-state baseline and the trained individual only
+        // after the last permitted update. Evaluation cannot control stopping.
+        let baseline_model =
+            Model::new(cycle.model().genes()).map_err(CognitiveCycleError::from)?;
+        let baseline = CognitiveCycle::new(baseline_model, scope, context)?;
+        initial = score(&baseline, reserve, budget)?;
         final_score = score(&cycle, reserve, budget)?;
-        reserve_checks += reserve.len();
+        reserve_checks = 2 * reserve.len();
     }
 
     let converged = final_score.correct == reserve.len();
@@ -295,7 +330,8 @@ pub fn run_development(
     Ok(DevelopmentRun { cycle, report })
 }
 
-/// Execute a JSON campaign against a fresh or resumable episode journal.
+/// Execute a JSON campaign against a fresh episode journal.
+/// Resuming requires a plan-bound checkpoint and is deliberately refused.
 pub fn run_plan(
     plan: &DevelopmentPlan,
     journal: impl AsRef<std::path::Path>,
@@ -305,7 +341,12 @@ pub fn run_plan(
     let (mut episodes, _) = EpisodeStore::open(journal)
         .map_err(CognitiveCycleError::from)
         .map_err(DevelopmentError::Cycle)?;
-    run_development(
+    if !episodes.is_empty() {
+        return Err(DevelopmentError::Invalid(
+            "nonempty journal; resume not supported",
+        ));
+    }
+    run_development_with_policy(
         model,
         &plan.scope,
         &plan.context,
@@ -313,7 +354,31 @@ pub fn run_plan(
         &plan.training,
         &plan.reserve,
         plan.budget,
+        plan.schema == "axon-development/v2",
     )
+}
+
+fn validate_inputs(
+    dimensions: usize,
+    training: &[DevelopmentTask],
+    reserve: &[DevelopmentTask],
+) -> Result<(), DevelopmentError> {
+    if training.is_empty()
+        || reserve.is_empty()
+        || training.len() > MAX_TASKS
+        || reserve.len() > MAX_TASKS
+    {
+        return Err(DevelopmentError::Invalid("development inputs"));
+    }
+    let mut ids = BTreeSet::new();
+    let mut train_keys = BTreeSet::new();
+    validate_tasks(training, dimensions, &mut ids, &mut train_keys, false)?;
+    let mut reserve_keys = BTreeSet::new();
+    validate_tasks(reserve, dimensions, &mut ids, &mut reserve_keys, true)?;
+    if train_keys.iter().any(|key| reserve_keys.contains(key)) {
+        return Err(DevelopmentError::Invalid("training/reserve key overlap"));
+    }
+    Ok(())
 }
 
 fn validate_tasks(
@@ -324,6 +389,9 @@ fn validate_tasks(
     reserve: bool,
 ) -> Result<(), DevelopmentError> {
     for task in tasks {
+        validate_id(&task.id)?;
+        validate_vector(&task.key)?;
+        validate_vector(&task.value)?;
         if task.key.len() != dimensions || task.value.len() != dimensions {
             return Err(DevelopmentError::Invalid(if reserve {
                 "reserve task dimensions"
@@ -334,7 +402,11 @@ fn validate_tasks(
         if !ids.insert(task.id.clone()) {
             return Err(DevelopmentError::Invalid("duplicate task id"));
         }
-        let key = task.key.iter().map(|value| value.to_bits()).collect();
+        let key = task
+            .key
+            .iter()
+            .map(|value| if *value == 0.0 { 0 } else { value.to_bits() })
+            .collect();
         if !keys.insert(key) {
             return Err(DevelopmentError::Invalid("duplicate task key"));
         }

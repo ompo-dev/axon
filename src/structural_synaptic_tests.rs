@@ -93,13 +93,290 @@ fn vectors(d: usize, count: usize) -> Vec<Vec<f32>> {
 }
 
 #[test]
+fn affine_representation_fixed_budget_campaign() {
+    // This is an architectural diagnostic, not the M1 external corpus gate.
+    // No held-out targets are read until after all 144 updates.
+    let seeds = [907, 911, 919, 929, 937];
+    let train = [0.5_f32, 0.75, 1.0, 1.5, 2.0, 2.5];
+    let heldout = [0.625_f32, 1.25, 3.0];
+    let base = [0.1_f32, -0.2, 0.3, -0.4, 0.5, -0.6, 0.7, -0.8];
+    let mut all = Vec::new();
+    for family in ["invariant", "magnitude", "translation", "nonlinear"] {
+        let sample = |s: f32| {
+            let x = base
+                .iter()
+                .map(|v| {
+                    if family == "translation" {
+                        v + s - 1.5
+                    } else {
+                        v * s
+                    }
+                })
+                .collect::<Vec<_>>();
+            let t = match family {
+                "invariant" => 0.8,
+                "magnitude" => 0.3 * s,
+                "translation" => 0.4 * (s - 1.5),
+                _ => 0.2 * s * s,
+            };
+            let y = vec![t, -t, t * 0.5, -t * 0.5, t * 0.25, -t * 0.25, 0.0, 0.0];
+            (x, y)
+        };
+        for rule in [Rule::Frozen, Rule::Delta, Rule::AffineDelta] {
+            for seed in seeds {
+                let mut g = genes(rule, Position::None);
+                g.seed = seed;
+                g.learning_rate = 0.5;
+                let model = Model::new(g).unwrap();
+                let mut state = model
+                    .begin("representation-audit", Mode::Association)
+                    .unwrap();
+                let start = std::time::Instant::now();
+                let mut work = 0;
+                let mut live = 0;
+                for _ in 0..24 {
+                    for s in train {
+                        let (x, y) = sample(s);
+                        let r = model
+                            .associate(&mut state, &x, &y, 200_000, 262_144)
+                            .unwrap();
+                        work += r.work;
+                        live = live.max(r.live_bytes);
+                    }
+                }
+                let train_ns = start.elapsed().as_nanos();
+                let mut correct = 0;
+                let mut mse = 0.0_f64;
+                let mut errors = Vec::new();
+                for s in heldout {
+                    let (x, y) = sample(s);
+                    let r = model.query(&state, &x, 200_000, 262_144).unwrap();
+                    let e = r
+                        .output
+                        .iter()
+                        .zip(y)
+                        .map(|(a, b)| (f64::from(*a) - f64::from(b)).powi(2))
+                        .sum::<f64>()
+                        / 8.0;
+                    correct += usize::from(e <= 1e-4);
+                    mse += e / 3.0;
+                    errors.push(e);
+                }
+                assert_eq!(state.position(), 144);
+                let packed = model.to_bytes().unwrap();
+                let state_bytes = model.snapshot(&state).unwrap();
+                let decoded = Model::from_bytes(&packed).unwrap();
+                let restored = decoded
+                    .restore("representation-audit", Mode::Association, &state_bytes)
+                    .unwrap();
+                assert_eq!(state_bytes, decoded.snapshot(&restored).unwrap());
+                all.push(serde_json::json!({"family":family,"rule":rule,"seed":seed,"correct":correct,"cases":3,"mse":mse,"errors":errors,"updates":144,"work":work,"train_ns":train_ns,"max_live_bytes":live,"model_bytes":packed.len(),"checkpoint_bytes":state_bytes.len()}));
+            }
+        }
+    }
+    println!(
+        "AXON_REPRESENTATION_AUDIT {}",
+        serde_json::to_string(&all).unwrap()
+    );
+    assert_eq!(all.len(), 60);
+}
+
+#[test]
+fn nonlinear_retention_fixed_budget_campaign() {
+    for shared in [false, true] {
+        nonlinear_retention_campaign(shared);
+    }
+}
+
+fn nonlinear_retention_campaign(shared: bool) {
+    // Fixed synthetic diagnostic. Labels for evaluation are not used by the
+    // learner or scheduler. A and B occupy different coordinates but share W.
+    let seeds = [907, 911, 919, 929, 937];
+    let axis = [-1.0_f32, -0.5, 0.5, 1.0];
+    let train: Vec<_> = axis
+        .iter()
+        .flat_map(|&a| axis.iter().map(move |&b| (a, b)))
+        .collect();
+    let heldout = [
+        (-0.75, 0.25),
+        (0.25, -0.75),
+        (0.75, 0.75),
+        (-0.25, -0.25),
+        (1.25, -0.75),
+        (-1.25, 1.25),
+    ];
+    let sample = |task: usize, (a, b): (f32, f32)| {
+        let x = if shared {
+            vec![a, b, if task == 0 { -1.0 } else { 1.0 }, 0.0]
+        } else if task == 0 {
+            vec![a, b, 0.0, 0.0]
+        } else {
+            vec![0.0, 0.0, a, b]
+        };
+        let t = if shared && task == 1 {
+            -0.15 + a * b + 0.5 * a * a - 0.25 * b * b - 0.2 * a + 0.3 * b
+        } else if task == 0 {
+            0.15 + a * b + 0.5 * a * a - 0.25 * b * b + 0.1 * a
+        } else {
+            0.15 - 0.7 * a * b - 0.4 * a * a + 0.6 * b * b - 0.2 * b
+        };
+        (x, vec![t, -t, 0.5 * t, -0.5 * t])
+    };
+    let mut rows = Vec::new();
+    for rule in [
+        Rule::AffineDelta,
+        Rule::QuadraticDelta,
+        Rule::ProjectedDelta,
+    ] {
+        for seed in seeds {
+            for replay in [false, true] {
+                let mut g = genes(rule, Position::None);
+                g.seed = seed;
+                g.dimensions = 4;
+                g.learning_rate = 0.5;
+                let model = Model::new(g).unwrap();
+                let mut state = model
+                    .begin("nonlinear-retention", Mode::Association)
+                    .unwrap();
+                let score = |state: &State, task: usize| {
+                    let errors: Vec<_> = heldout
+                        .iter()
+                        .map(|&pair| {
+                            let (x, y) = sample(task, pair);
+                            let r = model.query(state, &x, 200_000, 262_144).unwrap();
+                            r.output
+                                .iter()
+                                .zip(y)
+                                .map(|(a, b)| (f64::from(*a) - f64::from(b)).powi(2))
+                                .sum::<f64>()
+                                / 4.0
+                        })
+                        .collect();
+                    let correct = errors.iter().filter(|&&e| e <= 1e-4).count();
+                    let mse = errors.iter().sum::<f64>() / errors.len() as f64;
+                    serde_json::json!({"correct":correct,"mse":mse,"errors":errors})
+                };
+                let mut work = 0;
+                let mut live = 0;
+                let mut durations = [0_u128; 2];
+                let mut before = None;
+                for (phase, duration) in durations.iter_mut().enumerate() {
+                    let start = std::time::Instant::now();
+                    for pass in 0..24 {
+                        let task = if phase == 1 && replay && pass % 2 == 0 {
+                            0
+                        } else {
+                            phase
+                        };
+                        for &pair in &train {
+                            let (x, y) = sample(task, pair);
+                            let r = model
+                                .associate(&mut state, &x, &y, 200_000, 262_144)
+                                .unwrap();
+                            work += r.work;
+                            live = live.max(r.live_bytes);
+                        }
+                    }
+                    *duration = start.elapsed().as_nanos();
+                    if phase == 0 {
+                        // Read-only measurement; phase 2 never branches on it.
+                        before = Some(score(&state, 0));
+                    }
+                }
+                let a = score(&state, 0);
+                let b = score(&state, 1);
+                let snapshot = model.snapshot(&state).unwrap();
+                let packed = model.to_bytes().unwrap();
+                let decoded = Model::from_bytes(&packed).unwrap();
+                let restored = decoded
+                    .restore("nonlinear-retention", Mode::Association, &snapshot)
+                    .unwrap();
+                assert_eq!(snapshot, decoded.snapshot(&restored).unwrap());
+                assert_eq!(state.position(), 768);
+                rows.push(serde_json::json!({"shared_coordinates":shared,"rule":rule,"seed":seed,"replay":replay,"before_a":before,"after_a":a,"after_b":b,"updates":768,"work":work,"max_live_bytes":live,"model_bytes":packed.len(),"checkpoint_bytes":snapshot.len(),"phase_ns":durations}));
+            }
+        }
+    }
+    assert_eq!(rows.len(), 30);
+    println!(
+        "AXON_NONLINEAR_AUDIT {}",
+        serde_json::to_string(&rows).unwrap()
+    );
+}
+
+#[test]
+fn nonlinear_keys_are_bounded_and_seeded_features_are_reproducible() {
+    let mut g = genes(Rule::QuadraticDelta, Position::None);
+    assert!(Model::new(g).is_err()); // 45 features do not fit 32 slots.
+    g.dimensions = 4;
+    for rule in [Rule::QuadraticDelta, Rule::ProjectedDelta] {
+        g.rule = rule;
+        let model = Model::new(g).unwrap();
+        let clone = Model::from_bytes(&model.to_bytes().unwrap()).unwrap();
+        let x = [-1.0, 0.5, 0.25, 2.0];
+        let mut work = 0;
+        let k = model.key(&x, &mut work).unwrap();
+        assert_eq!(k, clone.key(&x, &mut 0).unwrap());
+        assert_eq!(&k[..5], &[1.0, -1.0, 0.5, 0.25, 2.0]);
+        let mut state = model.begin("nonlinear", Mode::Association).unwrap();
+        model
+            .associate(&mut state, &x, &[1.0, -1.0, 0.5, -0.5], 200_000, 262_144)
+            .unwrap();
+        close(
+            &model.query(&state, &x, 200_000, 262_144).unwrap().output,
+            &[1.0, -1.0, 0.5, -0.5],
+        );
+        let before = model.snapshot(&state).unwrap();
+        assert!(
+            model
+                .associate(&mut state, &x, &[1.0; 4], 1, 262_144)
+                .is_err()
+        );
+        assert_eq!(before, model.snapshot(&state).unwrap());
+        g.seed += 1;
+        let other = Model::new(g).unwrap();
+        if rule == Rule::ProjectedDelta {
+            assert_ne!(k, other.key(&x, &mut 0).unwrap());
+        }
+    }
+}
+
+#[test]
+fn affine_rule_preserves_signed_magnitude_and_accepts_zero() {
+    let model = Model::new(genes(Rule::AffineDelta, Position::None)).unwrap();
+    let mut state = model.begin("affine", Mode::Association).unwrap();
+    let mut x = vec![0.0; 8];
+    for i in 0..128 {
+        x[0] = (i % 3) as f32 - 1.0;
+        let y = vec![2.0 * x[0] + 0.25; 8];
+        model
+            .associate(&mut state, &x, &y, 200_000, 262_144)
+            .unwrap();
+    }
+    for v in [-3.0, 0.0, 2.0] {
+        x[0] = v;
+        close(
+            &model.query(&state, &x, 200_000, 262_144).unwrap().output,
+            &[2.0 * v + 0.25; 8],
+        );
+    }
+    let before = model.snapshot(&state).unwrap();
+    assert!(
+        model
+            .associate(&mut state, &x, &[1.0; 8], 1, 262_144)
+            .is_err()
+    );
+    assert_eq!(before, model.snapshot(&state).unwrap());
+}
+
+#[test]
 fn plasticity_changes_state_not_genes_and_delta_corrects_repeated_associations() {
     let key = vectors(8, 1).remove(0);
     let mut old = vec![0.0; 8];
     old[2] = 1.0;
     let mut new = vec![0.0; 8];
     new[5] = 1.0;
-    for rule in [Rule::Frozen, Rule::Hebbian, Rule::Delta] {
+    for rule in [Rule::Frozen, Rule::Hebbian, Rule::Delta, Rule::AffineDelta] {
         let model = Model::new(genes(rule, Position::None)).unwrap();
         let original = model.to_bytes().unwrap();
         let mut state = model.begin("private-owner", Mode::Association).unwrap();
@@ -120,7 +397,9 @@ fn plasticity_changes_state_not_genes_and_delta_corrects_repeated_associations()
         match rule {
             Rule::Frozen => assert_eq!(answer.output, vec![0.0; 8]),
             Rule::Hebbian => assert!(answer.output[2] > answer.output[5]),
-            Rule::Delta => close(&answer.output, &new),
+            Rule::Delta | Rule::AffineDelta | Rule::QuadraticDelta | Rule::ProjectedDelta => {
+                close(&answer.output, &new)
+            }
         }
         assert_eq!(model.to_bytes().unwrap(), original);
         let fresh = model.begin("private-owner", Mode::Association).unwrap();
