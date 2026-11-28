@@ -7,7 +7,7 @@ const STRUCTURE_MAGIC: &[u8; 8] = b"AXGS0001";
 const INDIVIDUAL_MAGIC: &[u8; 8] = b"AXGI0001";
 const MAX_BYTES: usize = 16_384;
 
-fn pack(magic: &[u8; 8], payload: &[u8]) -> Vec<u8> {
+pub(super) fn pack(magic: &[u8; 8], payload: &[u8]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(16 + payload.len());
     bytes.extend(magic);
     bytes.extend(payload);
@@ -15,7 +15,7 @@ fn pack(magic: &[u8; 8], payload: &[u8]) -> Vec<u8> {
     bytes
 }
 
-fn unpack<'a>(bytes: &'a [u8], magic: &[u8; 8]) -> Result<&'a [u8], Error> {
+pub(super) fn unpack<'a>(bytes: &'a [u8], magic: &[u8; 8]) -> Result<&'a [u8], Error> {
     if bytes.len() < 16 || bytes.len() > MAX_BYTES || &bytes[..8] != magic {
         return Err(Error::Invalid("growth wire header"));
     }
@@ -26,7 +26,7 @@ fn unpack<'a>(bytes: &'a [u8], magic: &[u8; 8]) -> Result<&'a [u8], Error> {
     Ok(&bytes[8..end])
 }
 
-fn take<const N: usize>(input: &mut &[u8]) -> Result<[u8; N], Error> {
+pub(super) fn take<const N: usize>(input: &mut &[u8]) -> Result<[u8; N], Error> {
     let (head, tail) = input
         .split_at_checked(N)
         .ok_or(Error::Invalid("growth wire length"))?;
@@ -73,7 +73,7 @@ fn get_links(input: &mut &[u8]) -> Result<Structure, Error> {
     Structure::new(d as usize, links)
 }
 
-fn read_real(input: &mut &[u8]) -> Result<f64, Error> {
+pub(super) fn read_real(input: &mut &[u8]) -> Result<f64, Error> {
     let v = f64::from_le_bytes(take(input)?);
     if !v.is_finite() {
         return Err(Error::Invalid("growth wire real"));

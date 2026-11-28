@@ -183,6 +183,8 @@ execucao. Uma mudanca neste texto nao cria uma capacidade no AXON.
 - [14.72 Selecao de representacao com orcamento pareado](#budgeted-selection-20261128)
 - [14.73 Crescimento estrutural a partir de experiencia](#structural-growth-20261128)
 - [14.74 Heranca estrutural, modelos de mundo e sensores reais](#growth-life-20261128)
+- [14.75 Evolucao cumulativa e recrutamento hereditario](#growth-evolution-20261128)
+- [14.76 Plasticidade incremental, estabilidade e sensores cronologicos](#growth-online-20261128)
 - [15. Pesquisa e referencias](#pesquisa)
 - [16. Manutencao desta fonte de verdade](#manutencao)
 - [17. Consolidacao, recuperacao e limites](#consolidacao)
@@ -11321,6 +11323,315 @@ python scripts/prepare-robot-observations.py <raw-dir> <novo-fixture> <novo-base
 # AXON_ROBOT_FIXTURE=<fixture preparado>
 cargo test --all-features --lib sensors::external_robot_sensor_transfer -- --ignored --nocapture
 ```
+
+<a id="growth-evolution-20261128"></a>
+### 14.75 Evolucao cumulativa e recrutamento hereditario (2026-11-28)
+
+**Mecanismos.** `Structure::prune` elimina uma conexao e seus
+dependentes, preservando/remapeando as independentes.
+`recombine` combina fragmentos de dois pais com fechamento de
+dependencias e deduplicacao; `mutate` pode remover/adicionar
+conexoes elementares. Limites de largura e codec continuam
+validados. Nenhum readout ou observacao do pai e copiado.
+`evolve_generation` avalia ate 16 estruturas em ate oito
+janelas treino/verificacao. Nasce um readout por janela;
+seleciona menor MSE medio + preco de complexidade fornecido
+pelo chamador; custo de todos os candidatos, fits e consultas
+de verificacao contabilizado por estimativa conservadora.
+Valida disjuncao de chaves (inclui zero com sinal) dentro da
+janela. Nao aceita reserva final, nao decide autonomamente
+objetivos, reproducao ou calendario. Construcoes, verificacao
+de proveniencia, IO e alocador excluidos do contador de trabalho.
+Inspiracao: Stanley/Miikkulainen, NEAT (2002),
+https://pubmed.ncbi.nlm.nih.gov/12180173/; nao reproduz NEAT.
+
+**Experimento cumulativo:** 24 linhagens (seis familias de
+dinamicas x quatro), dois ancestrais de familias adjacentes
+com 96 experiencias cada. Oito geracoes, oito candidatos
+(dois pais, dois recombinantes, quatro mutantes), duas
+janelas independentes por geracao, 32 observacoes para
+aprender e 48 para verificar cada janela. Dois melhores
+distintos sao mantidos quando disponiveis. Controle
+reset-search volta aos ancestrais em cada geracao e usa
+mesmas janelas e propostas; mesmo numero de candidatos, nao
+igualdade de custo por estrutura. 6.144 fits de selecao,
+mais formacao ancestral. So apos todas as decisoes,
+avaliar campeoes historicos em tres novos mundos por
+linhagem (dois relacionados, terceira familia ausente da
+selecao), 24 observacoes para adaptar e 128 reservadas.
+1.440 avaliacoes, incluindo controles afim e frio.
+9.216 casos por politica/geracao, 864 objetivos nos extremos.
+
+| Geracao | MSE cumulativa | MSE reset |
+| ---: | ---: | ---: |
+| 0 | .01161959 | .01161959 |
+| 1 | .00713853 | .00713853 |
+| 2 | .00727624 | .00695614 |
+| 3 | .00719006 | .00734412 |
+| 4 | .00695224 | .00713171 |
+| 5 | .00736620 | .00702744 |
+| 6 | .00693920 | .00684309 |
+| 7 | .00727256 | .00689598 |
+| 8 | .00746593 | .00708840 |
+
+G8 cumulativa: 3412/9216 estritos, 7849/9216 aproximados,
+736/864 objetivos vs 709/864 G0 e 739/864 reset G8.
+MSE afim .01288885, frio .00492741 (770/864 objetivos).
+MSE cumulativa G8 relacionado .00432977 vs .01053750 G0;
+familia ausente .01373826 vs .01378376 G0. Platou apos
+primeira geracao, nao vence reset final nem frio em MSE.
+Custo ancestral acumulado medio 53.386.368 vs 51.005.269
+reset G8; adaptacao G8 95.548 vs frio 4.324.320 (preflight).
+Ganho na adaptacao nao recupera automaticamente custo de
+selecao; nao ha evidencia de evolucao exponencial.
+
+**Repertorio:** `Graph::develop_repertoire` parte de grafo
+minimo, nao copia todos os canais. Reutiliza o mecanismo
+de crescimento: mapeia indices dos pais para o individuo,
+propoe apenas conexoes com dependencias ja presentes,
+deduplica, seleciona pela reducao de residuo e pode combinar
+com propostas aleatorias de inovacao. Ate oito estruturas,
+128 conexoes no repertorio; grafo individual continua
+limitado. Pode perder fragmentos cujo intermediario nao
+reduz erro imediato. Nao inventa novas primitivas.
+Heranca de um banco ainda e autorizada pelo chamador.
+
+**Prospectivo independente:** quatro linhagens, seis
+progenitores por banco (um de cada familia, 96 observacoes,
+ate oito conexoes), banco aprendido ou aleatorio. Nove
+dinamicas de destino por linhagem: seis familias novas
+instancias e tres composicoes reservadas (misturas de
+dinamicas ou aplicacao sequencial). Nenhum progenitor
+observou essas composicoes. 36 mundos, 24/48 observacoes
+por descendente, cinco politicas; 360 avaliacoes e
+4608 casos por politica/cota; 432 objetivos em 48
+observacoes. Reserva disjunta por chave do treino.
+Nao se fornece identificador da familia ao motor.
+
+`GrowthReceipt::work_bound` permanece o limite preflight
+baseado no maximo de propostas solicitado, preservando
+semantica anterior. Novo `charged_work_bound` usa propostas
+efetivamente tentadas, mesma estimativa para todos,
+acrescida de custo de busca no banco. Nao e FLOPs medidos.
+Reteste apos uniformizacao; mesma topologia e metricas
+de predicao para todas as 1.800 avaliacoes originais.
+
+| Observacoes | Politica | MSE | Estritos /4608 | Aproximados /4608 | MSE composicoes | Trabalho estimado por tentativas | Objetivos /432 |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 24 | afim | .012530658 | 677 | 3290 | .013920655 | 19680 | n/a |
+| 24 | frio | .008506632 | 1560 | 3913 | .011602614 | 3753568 | n/a |
+| 24 | banco aleatorio | .011294196 | 903 | 3528 | .014066337 | 536419 | n/a |
+| 24 | banco aprendido | .007500082 | 1495 | 3989 | .011991411 | 1005501 | n/a |
+| 24 | aprendido + inovacao | .007096727 | 1636 | 3979 | .011743328 | 1565333 | n/a |
+| 48 | afim | .010769882 | 700 | 3311 | .012707233 | 39360 | 319 |
+| 48 | frio | .004862518 | 2249 | 4238 | .010235412 | 7530432 | 393 |
+| 48 | banco aleatorio | .008386912 | 996 | 3727 | .010856725 | 805536 | 346 |
+| 48 | banco aprendido | .005141869 | 1834 | 4076 | .009369491 | 1809941 | 386 |
+| 48 | aprendido + inovacao | .004911260 | 1990 | 4129 | .009466594 | 2959211 | 386 |
+
+24 observacoes: aprendido + inovacao, ~16,6% menor MSE
+e 2,40x menor trabalho marginal vs frio. 48 observacoes:
+banco aprendido 4,16x menor trabalho, ~5,7% maior MSE
+global, ~8,5% menor MSE nas composicoes reservadas, sete
+objetivos a menos. Mediana debug no reteste 1,764 ms
+vs 7,934 ms frio (nao tempo de release). Banco aprendido
+ate 243 B somados dos seis pacotes topologicos; nao inclui
+metadados, readout, grafo ativo ou processo. Custo ancestral
+preflight 74.089.728; amortizacao ilustrativa em 48 exemplos
+apos ~13 descendentes (mesma distribuicao de custos, sem
+IO/coleta/planejamento), nao garantia de ganho total.
+Banco aleatorio tem menor custo e pior MSE, mostrando
+valor das estruturas adquiridas, mas nao superioridade
+universal. A formacao dos bancos desta bateria e de
+ancestrais independentes, nao dos campeoes da primeira
+bateria; nao confundir recrutamento com evolucao cumulativa.
+
+**Evidencias:** `.axon-memory/cumulative-evolution-20261128.log`,
+`.axon-memory/cumulative-evolution-retest-20261128.log`,
+`.axon-memory/repertoire-recruitment-20261128.log`,
+`.axon-memory/repertoire-recruitment-retest-20261128.log`,
+`.axon-memory/cumulative-evolution-final-lib-20261128.log`.
+273/273 testes regulares de biblioteca aprovados; 12
+pesados ignorados por default, duas novas baterias
+executadas explicitamente e repetidas. Clippy
+all-features/all-targets -D warnings e check sem features
+aprovados; suite integral de integracao nao executada.
+Reproducao:
+
+```text
+cargo test --all-features --lib evolution::cumulative_evolution_prospective -- --ignored --nocapture
+cargo test --all-features --lib evolution::repertoire_recruitment_prospective -- --ignored --nocapture
+```
+
+Proximo: diversidade mantida em linhagens, plasticidade
+online sem refit completo, selecao de aprendizagem pela
+experiencia e avaliacao independente em dados externos.
+M1 aberto; sem alegacao de AGI ou vida/consciencia.
+
+<a id="growth-online-20261128"></a>
+### 14.76 Plasticidade incremental, estabilidade e sensores cronologicos (2026-11-28)
+
+**Mecanismo:** `OnlineGraph` em
+`src/structural_synaptic_growth_online.rs`, opt-in sobre topologia
+desenvolvida/herdada, sem readout herdado. Fator triangular R e
+lado direito Z atualizados por rotacoes de Givens, com resolucao
+triangular; estatisticas suficientes em vez de replay das amostras.
+R^T R representa matriz de informacao. Ridge inicial, fator de
+retencao [0,9;1], clipping opcional da magnitude RMS do residuo.
+Observe devolve predicao anterior a escrita e assimila label
+verificado pelo chamador; recusas de cota/dados deixam estado
+inalterado. Topologia fixa durante esta plasticidade, nao nasce
+nova conexao online. Limite 1.000.000 observacoes por checkpoint
+individual; continuidade indefinida nao demonstrada. Memoria
+numerica O(w^2+w*d) independente de quantidade de observacoes.
+Trabalho normal quadratico para d limitado, mais recondicionamento
+ocasional. Operacoes estimadas, nao FLOPs medidos; exclui alocador,
+IO e verificacao externa. Inspiracao QRD-RLS, literatura de
+rotacoes Givens e avaliacao prequential (Gama et al.,
+https://doi.org/10.1007/s10994-012-5320-9).
+
+**Prospectivo sintetico:** 24 mundos novos, seis familias,
+1.536 observacoes por politica (512 original, 512 alterada,
+512 retorno), metade dos mundos com contaminacao esparsa.
+Mesmas entradas, consequencias e estrutura ancestral em todas
+as politicas de um mundo, erro medido na consequencia limpa
+ANTES de aprender label possivelmente corrompido. 120 campanhas
+184.320 observacoes processadas. Controles reajuste a cada 8
+observacoes em janelas de 512 e 64 (label historico batch-all
+significa janela 512, nao historico ilimitado). Online ridge
+.01, retencao 1/.99, clipping .1 no robusto.
+
+| Politica | MSE inicial | MSE alteracao | MSE retorno | Estritos /36864 | Trabalho medio | Pico local B | Mediana debug ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| lote512 | .00574177 | .01447018 | .00845047 | 6599 | 266935040 | 403824 | 697.60 |
+| lote64 | .00728753 | .01211470 | .00500805 | 8796 | 39187893 | 66928 | 124.51 |
+| online retencao | .00466681 | .01749187 | .00475462 | 6583 | 4835328 | 7552 | 34.40 |
+| online esquecimento | .00488912 | .01051086 | .00411628 | 8720 | 4835328 | 7552 | 28.68 |
+| online robusto | .00692568 | .01069122 | .00426186 | 10801 | 4835328 | 7552 | 34.54 |
+
+55,2x e 8,1x reducao no trabalho estimado vs lote512/64.
+Online retencao integral e mais lento para adaptar ao regime novo.
+Robusto melhora contagem estrita, mas piora MSE inicial;
+nao promover um vencedor universal. Maximo 1560 B das matrizes
+numericas persistentes no diagnostico (nao RSS); nao retencao
+de amostras pelo aprendiz online. Harness retém fluxo completo
+para pareamento. Treino do ancestral comum excluido do trabalho
+de adaptacao, registrado separadamente. Lote usa leitura
+regulada anterior; online bruto usa features sem clipping,
+portanto nao isola apenas o algoritmo de ajuste. Teste unitario
+com desenho ortogonal verifica ridge analitico em 1e-10.
+
+**Falha de posto:** esquecimento em canais dormentes pode
+reduzir indefinidamente a informacao. Recondicionamento
+quando diagonal cai abaixo de 1e-6: acrescenta prior fraco
+centrado nos pesos atuais, nao label ficticio contado como
+experiencia. Custo de todas as pseudo-linhas cobrado.
+Contrato 10.000 observacoes sem excitar um eixo + 200 com
+novo eixo; aprende a nova direcao, memoria constante.
+Checkpoint individual `AXGO0002` (formato experimental,
+substitui AXGO0001 local nao publicado), inclui substrato,
+configuracao, R, Z, contagem e faixas de calibracao opcionais.
+Readout reconstituido por solve. Validacao de checksum,
+comprimento, finitude, posto, identidade e cotas; checksum
+nao autentica autor. Contrato de continuidade byte a byte
+e corrupcao. Nao integra ainda journal de experiencia.
+
+**Falha externa e correcao:** Candanedo, Appliances Energy
+Prediction, UCI DOI 10.24432/C5VC8G, CC BY 4.0,
+19.735 linhas a cada 10 min. Original de
+https://archive.ics.uci.edu/static/public/374/appliances+energy+prediction.zip
+SHA-256 do CSV 2820bf712ad0275cb18b85a05250926100d8e65ebb9f4d2d016ca91ea152a25d.
+Tres grupos de seis sensores, 289 linhas iniciais para
+normalizacao e desenvolvimento estrutural, resto cronologico
+prequential (19.446 transicoes por grupo).
+Primeiro diagnostico: esquecimento de features brutas com
+colinearidade e extrapolacao explodiu; MSE relativo a
+persistencia 66,93/2,56/0,688 em energia/interior/tempo;
+retencao .95 chegou a 75.513,94 vezes persistencia em interior.
+Competicao por media ponderada propagou extremos mesmo com
+peso pequeno (2299,96 vezes persistencia em interior).
+Resultados preservados, sem promover essas variantes.
+
+`birth_stabilized` calibra faixas min/max por canal sobre
+entradas anteriores, limita somente canais nao lineares
+e escala todos por maximo absoluto observado (piso .1).
+Retencao <1: renova ridge a cada 16 escritas, com prior
+centrado em zero de intensidade ridge*(1-retencao^16),
+cobrando as pseudo-linhas. Recondicionamento de emergencia
+continua disponivel. Calibracao fixa e escolha de periodo
+fornecidos pelo motor; nao foram descobertos autonomamente.
+Clipping pode impedir extrapolacao correta, refresh custa
+trabalho e nao garante condicao numerica universal.
+`PredictionCompetition` aprende pesos por erro relativo
+descontado e softmax; mediana ponderada opcional por canal
+limita influencia de previsao extrema com menos de metade
+do peso. Nao ha garantia quando maior peso e extremo;
+pesos da competicao nao tem codec de continuidade ainda.
+
+**Reteste + fonte independente:** SML2010, UCI DOI
+10.24432/C5RS3S, CC BY 4.0; 4137 linhas, duas colecoes
+de seis canais, tres lacunas de 15 min excluidas por grupo.
+3.845 transicoes avaliadas por grupo. Mesmo protocolo
+congelado apos a falha energy: prefixo 289, calibracao e
+topologia sem reserva futura, predizer antes de observar.
+Energy e reteste diagnostico, SML e nova fonte prospectiva;
+grupos dentro de uma casa nao sao datasets independentes.
+66.028 transicoes reais por politica, 40 avaliacoes.
+Politicas estaveis usam ridge .05, retencao .99/.95,
+clipping RMS .1 no robusto. Competicao mediana usa afim,
+tres estaveis e persistencia (host fornece ultima
+observacao como candidato, nao regra especializada
+do nucleo); custos de todos os aprendizes somados.
+
+| Grupo | Afim .99 | Bruto .99 | Bruto .95 | Estavel .99 | Estavel .95 | Estavel robusto | Mediana |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| energia | .917780 | 66.931638 | 2630.116145 | .916167 | 1.140604 | .881901 | .919182 |
+| interior | 1.021083 | 2.556680 | 75513.938451 | 1.036457 | 1.724361 | .979573 | .972990 |
+| tempo | .723595 | .688260 | .906571 | .701035 | .641311 | .709642 | .648090 |
+| SML interior | .977056 | 2.848162 | 65.677908 | .956848 | .966670 | .922017 | .880952 |
+| SML exterior | .900049 | .929642 | 1.977744 | .894159 | 1.070366 | .878858 | .880701 |
+
+MSE relativo a persistencia (1), por grupo em escalas
+normalizadas pelo prefixo. Estavel robusto vence persistencia
+nos cinco e afim nos cinco; mediana vence persistencia
+nos cinco, nao e melhor em todos. Em interior energy pior
+MSE bruto .95 2.225.437,73 -> estavel .95 7,5991 ->
+estavel robusto .614954. Custo energy por grupo:
+166.863.336 estavel robusto vs 110.194.656 bruto .99,
+34.416.096 afim, 572.579.640 mediana; pico numerico/estimado
+9808 B estavel, 36528 B mediana, sem RSS. Calibracao,
+formacao estrutural, construcao e IO registrados em separado
+ou excluidos; nao custo pareado entre arquiteturas.
+Evidencia de aprendizagem de sinais, nao deteccao de
+falhas ou linguagem. Desempenho ainda depende de escala,
+arquitetura e politica; avaliacao cronologica nao e reserva
+imutavel (cada label assimilado apos pontuacao).
+
+Scripts de preparo checksum-pinned:
+`scripts/prepare-energy-stream.py`, `scripts/prepare-sml-stream.py`.
+Fixtures locais, preservadas:
+`.axon-memory/uci-energy-20261128/protocol.json` SHA-256
+e2975c58ed6ee21f755f25328c19c7071ad3834115c93e815a9fc2471b01018c;
+`.axon-memory/uci-sml2010-20261128/protocol.json` SHA-256
+c54fae256fde586b35e4940563145c27132d64d1b7c518d85c8102c994727e12.
+Logs: `.axon-memory/online-plasticity-20261128.log`,
+`.axon-memory/online-plasticity-retest-20261128.log`,
+`.axon-memory/energy-prequential-20261128.log`,
+`.axon-memory/stabilized-streams-20261128.log`,
+`.axon-memory/online-final-stabilized-lib-20261128.log`.
+Reteste sintetico 120/120 metricas identicas apos
+recondicionamento inicial; alteracao posterior estabilizada
+opt-in nao altera configuracao bruta. 276 testes regulares
+aprovados, 15 pesados ignored por default. Tres novas
+baterias pesadas executadas explicitamente. Clippy
+all-features/all-targets -D warnings e check sem features
+aprovados. Suite integral de integracao nao reexecutada.
+
+Proximos limites: crescimento online sem replay integral,
+memoria de regimes recorrentes sem duplicar toda computacao,
+calibracao adaptativa e avaliar outras fontes/corpus M1.
+Nao demonstramos vida, consciencia, AGI ou aceleracao
+exponencial. M1 aberto.
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

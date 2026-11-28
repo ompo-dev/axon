@@ -7,6 +7,11 @@ use super::super::{
 use super::{Pair, draw};
 use std::{collections::BTreeSet, time::Instant};
 
+#[path = "structural_synaptic_evolution_tests.rs"]
+mod evolution;
+#[path = "structural_synaptic_online_tests.rs"]
+mod online;
+
 const ACTIONS: [[f32; 2]; 9] = [
     [-1.0, -1.0],
     [-1.0, 0.0],
@@ -41,6 +46,22 @@ impl World {
         }
     }
     fn transition(self, state: [f32; 2], action: [f32; 2]) -> [f32; 2] {
+        // Reserved hybrid dynamics used only in the prospective repertoire
+        // experiment. The inherited library never sees these worlds.
+        if self.kind >= 6 {
+            let (a, b) = match self.kind {
+                6 => (1, 3),
+                7 => (2, 4),
+                _ => (4, 5),
+            };
+            let left = Self { kind: a, ..self }.transition(state, action);
+            let right = Self { kind: b, ..self }.transition(state, action);
+            return if self.kind == 8 {
+                Self { kind: b, ..self }.transition(left, action)
+            } else {
+                [(left[0] + right[0]) * 0.5, (left[1] + right[1]) * 0.5]
+            };
+        }
         let [x, y] = state;
         let [u, v] = action;
         let [a, b, c, d] = self.parameters;

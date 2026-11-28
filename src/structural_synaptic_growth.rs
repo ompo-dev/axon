@@ -8,7 +8,13 @@ use serde::Serialize;
 mod action;
 #[path = "structural_synaptic_growth_codec.rs"]
 mod codec;
+#[path = "structural_synaptic_growth_evolution.rs"]
+mod evolution;
+#[path = "structural_synaptic_growth_online.rs"]
+mod online;
 pub use action::{ActionBudget, ActionPlan, ExperimentChoice};
+pub use evolution::{EvolutionBudget, EvolutionReceipt, ExperienceWindow, evolve_generation};
+pub use online::{OnlineGenes, OnlineGraph, OnlineReceipt, PredictionCompetition};
 
 const MAX_NODES: usize = 32;
 const MAX_SAMPLES: usize = 512;
@@ -96,6 +102,9 @@ pub struct GrowthReceipt {
     pub links_after: usize,
     pub proposals: usize,
     pub work_bound: usize,
+    /// Conservative estimate using the number of proposals actually tried.
+    /// The preflight work_bound still charges the requested maximum.
+    pub charged_work_bound: usize,
     pub local_payload_bound: usize,
     pub training_mse: f64,
 }
@@ -189,13 +198,17 @@ impl Graph {
     }
 
     fn raw_with(&self, x: &[f32], regulated: bool) -> Result<Vec<f64>, Error> {
+        self.raw_with_ranges(x, if regulated { &self.raw_ranges } else { &[] })
+    }
+
+    fn raw_with_ranges(&self, x: &[f32], ranges: &[(f64, f64)]) -> Result<Vec<f64>, Error> {
         vector(x, self.genes.dimensions)?;
         let mut r = vec![1.0];
         r.extend(x.iter().map(|&v| f64::from(v)));
         for &link in &self.links {
             let mut v = operation(link, &r);
-            if regulated && !self.raw_ranges.is_empty() && v.is_finite() {
-                let (lo, hi) = self.raw_ranges[r.len()];
+            if !ranges.is_empty() && v.is_finite() {
+                let (lo, hi) = ranges[r.len()];
                 v = v.clamp(lo, hi);
             }
             if !v.is_finite() || v.abs() > 1e9 {
@@ -268,6 +281,50 @@ impl Graph {
         max_work: usize,
         max_live: usize,
     ) -> Result<GrowthReceipt, Error> {
+        self.develop_inner(data, births, policy, max_work, max_live, None)
+    }
+
+    /// Recruit dependency-closed channels from a hereditary repertoire.
+    /// The individual starts with its existing structure, not the whole bank.
+    /// The same experience-based growth rule selects eligible fragments;
+    /// optional random proposals allow new structural innovation.
+    pub fn develop_repertoire(
+        &mut self,
+        data: &[Sample<'_>],
+        births: usize,
+        structures: &[Structure],
+        innovations: usize,
+        max_work: usize,
+        max_live: usize,
+    ) -> Result<GrowthReceipt, Error> {
+        if !(1..=8).contains(&structures.len())
+            || innovations > 64
+            || structures
+                .iter()
+                .any(|s| s.dimensions != self.genes.dimensions)
+            || structures.iter().map(|s| s.links.len()).sum::<usize>() > 128
+        {
+            return Err(Error::Invalid("growth repertoire"));
+        }
+        self.develop_inner(
+            data,
+            births,
+            GrowthPolicy::Experience,
+            max_work,
+            max_live,
+            Some((structures, innovations)),
+        )
+    }
+
+    fn develop_inner(
+        &mut self,
+        data: &[Sample<'_>],
+        births: usize,
+        policy: GrowthPolicy,
+        max_work: usize,
+        max_live: usize,
+        repertoire: Option<(&[Structure], usize)>,
+    ) -> Result<GrowthReceipt, Error> {
         let d = self.genes.dimensions;
         if !(d + 2..=MAX_SAMPLES).contains(&data.len()) || births > MAX_NODES {
             return Err(Error::Invalid("growth observations"));
@@ -279,11 +336,21 @@ impl Graph {
         };
         let n = data.len();
         let width = d + 1 + self.links.len() + births;
-        let trials = births * self.genes.proposals;
-        let work_bound = n * (width + trials) * (20 * width + 8 * d + 32);
+        let library_size =
+            repertoire.map_or(0, |(s, _)| s.iter().map(|s| s.links.len()).sum::<usize>());
+        let proposals = repertoire.map_or(self.genes.proposals, |(_, i)| library_size + i);
+        let trials = births * proposals;
+        let discovery_work = births * library_size * (8 * width + 8 * library_size + 64);
+        let work_bound = n * (width + trials) * (20 * width + 8 * d + 32) + discovery_work;
         // Raw and orthogonalized matrices, candidate vectors, transforms
         // and readout; conservative payload estimate, not process RSS.
-        let live = 8 * (n * (4 * width + 4 * d + 18) + 6 * width * width + 6 * width * d) + 8192;
+        let live = 8 * (n * (4 * width + 4 * d + 18) + 6 * width * width + 6 * width * d)
+            + 8192
+            + if repertoire.is_some() {
+                64 * (library_size + proposals + MAX_NODES)
+            } else {
+                0
+            };
         if work_bound > max_work || live > max_live {
             return Err(Error::Budget);
         }
@@ -314,7 +381,13 @@ impl Graph {
             let size = q.len();
             let mut best = None;
             let mut best_score = 0.0;
-            for _ in 0..pending.genes.proposals {
+            let mut candidates = if let Some((structures, _)) = repertoire {
+                eligible_links(d, &pending.links, structures)
+            } else {
+                Vec::new()
+            };
+            let random_count = repertoire.map_or(pending.genes.proposals, |(_, i)| i);
+            for _ in 0..random_count {
                 let left = (random(&mut pending.rng) as usize) % size;
                 let right = (random(&mut pending.rng) as usize) % size;
                 let op = match random(&mut pending.rng) % 3 {
@@ -327,7 +400,9 @@ impl Graph {
                 } else {
                     (left.min(right), left.max(right))
                 };
-                let link = Link { op, left, right };
+                candidates.push(Link { op, left, right });
+            }
+            for link in candidates {
                 attempted += 1;
                 if pending.links.contains(&link) {
                     continue;
@@ -384,6 +459,8 @@ impl Graph {
             links_after: pending.links.len(),
             proposals: attempted,
             work_bound,
+            charged_work_bound: n * (width + attempted) * (20 * width + 8 * d + 32)
+                + discovery_work,
             local_payload_bound: live,
             training_mse: mse,
         };
@@ -423,6 +500,37 @@ fn range(values: impl Iterator<Item = f64>) -> (f64, f64) {
     values.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
         (lo.min(v), hi.max(v))
     })
+}
+
+/// A link is recruitable when each of its dependencies already exists in
+/// the individual's graph. Parent-local indices are never copied blindly.
+fn eligible_links(d: usize, current: &[Link], structures: &[Structure]) -> Vec<Link> {
+    let base = d + 1;
+    let mut candidates = Vec::new();
+    for s in structures {
+        let mut map: Vec<Option<usize>> = (0..base).map(Some).collect();
+        for l in &s.links {
+            let mapped = if let (Some(a), Some(b)) = (map[l.left], map[l.right]) {
+                let link = Link {
+                    op: l.op,
+                    left: a.min(b),
+                    right: a.max(b),
+                };
+                if let Some(i) = current.iter().position(|v| *v == link) {
+                    Some(base + i)
+                } else {
+                    if !candidates.contains(&link) {
+                        candidates.push(link);
+                    }
+                    None
+                }
+            } else {
+                None
+            };
+            map.push(mapped);
+        }
+    }
+    candidates
 }
 
 #[cfg(test)]
@@ -488,5 +596,65 @@ mod tests {
             let bounded = a.predict_regulated(x).unwrap();
             assert!(raw.iter().zip(bounded).all(|(a, b)| (a - b).abs() < 1e-6));
         }
+    }
+
+    #[test]
+    fn inherited_repertoire_recruits_dependencies_without_copying_readout() {
+        let g = GrowthGenes {
+            seed: 907,
+            dimensions: 2,
+            max_links: 8,
+            proposals: 32,
+        };
+        let bank = [Structure::new(
+            2,
+            vec![
+                Link {
+                    op: Op::Multiply,
+                    left: 1,
+                    right: 2,
+                },
+                Link {
+                    op: Op::Multiply,
+                    left: 1,
+                    right: 3,
+                },
+                Link {
+                    op: Op::Softsign,
+                    left: 2,
+                    right: 2,
+                },
+            ],
+        )
+        .unwrap()];
+        let data: Vec<_> = [-1.0_f32, -0.5, 0.0, 0.5, 1.0]
+            .into_iter()
+            .flat_map(|a| {
+                [-1.0_f32, -0.5, 0.0, 0.5, 1.0]
+                    .into_iter()
+                    .map(move |b| ([a, b], [a * b, a * a * b]))
+            })
+            .collect();
+        let refs: Vec<_> = data
+            .iter()
+            .map(|(x, y)| (x.as_slice(), y.as_slice()))
+            .collect();
+        let mut child = Graph::birth(g).unwrap();
+        let before = child.checkpoint();
+        assert!(
+            child
+                .develop_repertoire(&refs, 8, &bank, 0, 1, 1_000_000)
+                .is_err()
+        );
+        assert_eq!(before, child.checkpoint());
+        let receipt = child
+            .develop_repertoire(&refs, 8, &bank, 0, 10_000_000, 1_000_000)
+            .unwrap();
+        assert_eq!(receipt.links_after, 2);
+        assert_eq!(child.links(), &bank[0].links()[..2]);
+        assert!(receipt.training_mse < 1e-12);
+        let y = child.predict(&[0.35, -0.75]).unwrap();
+        assert!((y[0] + 0.2625).abs() < 1e-6 && (y[1] + 0.091875).abs() < 1e-6);
+        assert_eq!(child.genes(), g);
     }
 }
