@@ -2,7 +2,7 @@
 //! No environment ID enters the motor. Only verified prediction errors
 //! can cause recall or allocation. No training updates to dormant models.
 use super::codec::{pack, read_real, take, unpack_limited};
-use super::{Error, OnlineGraph, Sample, vector};
+use super::{Error, OnlineGraph, ReorganizationReceipt, Sample, Structure, vector};
 use serde::Serialize;
 const ARCHIVE_MAGIC: &[u8; 8] = b"AXGA0001";
 
@@ -315,7 +315,6 @@ impl ArchiveMemory {
         } else {
             return Err(Error::Invalid("archive pending"));
         };
-        let identity = template.checkpoint();
         for _ in 0..count {
             let typical = read_real(&mut input)?;
             let last_used = u64::from_le_bytes(take(&mut input)?);
@@ -326,7 +325,7 @@ impl ArchiveMemory {
                 || model.observations() < genes.maturity
                 || model.observations() > clock * genes.window as u64
                 || model.observations() % (genes.window as u64) != 0
-                || model.fresh()?.checkpoint() != identity
+                || !model.compatible_substrate(&template)
             {
                 return Err(Error::Invalid("archive trace"));
             }
@@ -371,6 +370,45 @@ impl ArchiveMemory {
     pub fn predict(&self, x: &[f32]) -> Result<Vec<f64>, Error> {
         self.model.predict(x)
     }
+    pub fn active_structure(&self) -> Structure {
+        self.model.structure()
+    }
+    pub fn active_observations(&self) -> u64 {
+        self.model.observations()
+    }
+    pub fn archived_structures(&self) -> Vec<Structure> {
+        self.archive.iter().map(|t| t.model.structure()).collect()
+    }
+    /// Reorganize only the active model. Archive snapshots remain immutable.
+    /// Retained archive payload is included in the preflight bound.
+    pub fn reorganize_active(
+        &mut self,
+        data: &[Sample<'_>],
+        min_gain: f64,
+        candidate_limit: usize,
+        max_work: usize,
+        max_live: usize,
+    ) -> Result<ReorganizationReceipt, Error> {
+        let overhead = self
+            .archive
+            .iter()
+            .map(|t| t.model.payload_bytes())
+            .sum::<usize>()
+            + 8192
+            + self.genes.capacity * 4096;
+        let mut r = self.model.reorganize_connection(
+            data,
+            min_gain,
+            candidate_limit,
+            max_work,
+            max_live.checked_sub(overhead).ok_or(Error::Budget)?,
+        )?;
+        r.payload_bound += overhead;
+        if r.added.is_some() {
+            self.pending = None;
+        }
+        Ok(r)
+    }
     pub fn payload_bytes(&self) -> usize {
         self.model.payload_bytes()
             + self
@@ -394,9 +432,17 @@ impl ArchiveMemory {
             vector(y, d)?;
         }
         let query = self.model.prediction_work() + 8 * d + 8;
+        let largest = self
+            .archive
+            .iter()
+            .map(|t| t.model.payload_bound() + 2 * t.model.payload_bytes())
+            .chain(std::iter::once(
+                self.model.payload_bound() + 2 * self.model.payload_bytes(),
+            ))
+            .max()
+            .unwrap();
         let live = self.payload_bytes()
-            + self.model.payload_bound()
-            + 2 * self.model.payload_bytes()
+            + largest
             + 8192
             + self.genes.capacity * 4096
             + data.len() * d * 32;
@@ -425,7 +471,8 @@ impl ArchiveMemory {
         let mut evaluated = 1;
         if probe {
             for (i, t) in self.archive.iter().enumerate() {
-                if base_work > max_work.saturating_sub(work) {
+                let probe_work = data.len() * (t.model.prediction_work() + 8 * d + 8);
+                if probe_work > max_work.saturating_sub(work) {
                     return Err(Error::Budget);
                 }
                 let mut v = 0.0;
@@ -433,7 +480,7 @@ impl ArchiveMemory {
                     v += loss(&t.model.predict(x)?, y, self.genes.loss_cap);
                 }
                 v /= data.len() as f64;
-                work += base_work;
+                work += probe_work;
                 evaluated += 1;
                 if v < best_loss {
                     best_loss = v;

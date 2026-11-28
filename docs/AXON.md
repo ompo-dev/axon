@@ -186,6 +186,7 @@ execucao. Uma mudanca neste texto nao cria uma capacidade no AXON.
 - [14.75 Evolucao cumulativa e recrutamento hereditario](#growth-evolution-20261128)
 - [14.76 Plasticidade incremental, estabilidade e sensores cronologicos](#growth-online-20261128)
 - [14.77 Memoria de regimes e crescimento estrutural online](#growth-regimes-20261128)
+- [14.78 Reorganizacao e memoria estrutural integrada](#growth-reorganization-20261128)
 - [15. Pesquisa e referencias](#pesquisa)
 - [16. Manutencao desta fonte de verdade](#manutencao)
 - [17. Consolidacao, recuperacao e limites](#consolidacao)
@@ -11802,6 +11803,169 @@ memoria e crescimento, calibracao adaptativa, poda online,
 validar em sensores novos e corpus M1. Dados desta rodada
 sinteticos, M1 aberto. Sem alegacao de salto exponencial,
 vida, consciencia ou AGI.
+
+<a id="growth-reorganization-20261128"></a>
+### 14.78 Reorganizacao e memoria estrutural integrada (2026-11-28)
+
+**Poda incremental:** `OnlineGraph::prune_connection`
+reutiliza fechamento de dependencias de `Structure::prune`
+(`prune_mapping`). Sejam K as colunas sobreviventes.
+Restringe o fator acumulado R a R[:,K], aplica rotacoes
+de Givens ao fator retangular e ao lado direito Z, extrai
+o novo fator triangular e resolve o readout. Preserva as
+estatisticas da funcao objetivo acumulada nas coordenadas
+sobreviventes, inclusive os priors e a retencao ja aplicados.
+Nao recupera estatisticas desconhecidas de canais novos,
+nao replay de dados brutos, nao promete manter as mesmas
+predicoes apos poda. Contrato: individuo de topologia
+fixa, sem clipping de inovacao, 96 observacoes, retencao
+.99, ridge .05; previsoes apos retirar dois canais
+coincidem com readout treinado desde o nascimento na
+topologia reduzida a menos de 1e-10. Rollback de cota,
+dependencias, contagem e checkpoint verificados.
+Nao estender equivalencia a trajetorias de clipping de
+residuo, calibracao diferente ou priors dependentes da
+topologia. Criterio local de poda: minimizar MSE sujeito
+a tolerancia e liberar maior quantidade de canais.
+Janela ja observada, nao reserva independente.
+
+**Primeiro diagnostico:** 24 mundos novos, seis familias,
+quatro variantes, tres regimes ABCABC (C afim), metade
+com contaminacao esparsa, seis fases de 384 experiencias.
+Tres politicas, 72 avaliacoes, 165.888 observacoes
+processadas. Maximo quatro canais desenvolvidos,
+crescimento a cada 64, poda periodica a cada 128,
+limites de erro relativo .05 e absoluto .0001.
+QR incremental, ridge .01, retencao .99, clipping .15
+apenas nas variantes contaminadas; avalia contra valor
+limpo antes de cada escrita. Predicao imediata.
+
+| Politica | MSE A | B | C | Retorno A | B | C | Estritos /55296 | Trabalho estimado |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| afim | .01189010 | .01119320 | .00078853 | .01028352 | .01105967 | .00079911 | 15768 | 2174976 |
+| crescimento | .00719008 | .00750042 | .00156212 | .00426043 | .00649210 | .00168893 | 16909 | 9712559 |
+| poda periodica | .00718937 | .00721938 | .00145955 | .00618282 | .00688568 | .00150211 | 18692 | 18348013 |
+
+Poda 1,832 vs 3,138 canais ativos em media, 351 adicoes,
+308 remocoes, 879 candidatos verificados. Tempo mediano
+debug 29,10 vs 19,67 ms, pico local estimado 32.384 B
+nos dois. Piora de MSE em retornos e aumento de custo;
+nao promover poda periodica indiscriminada.
+
+**Correcao transacional:** `reorganize_connection` cresce
+quando existe espaco; em saturacao, tenta remover fragmento
+fraco (tolerancias .01/.000025) e desenvolver um novo
+canal sobre a copia. Confirma somente se a topologia final
+e distinta e houve adicao aceita. Se a substituicao falha,
+mantem estado original, incluindo estatisticas do canal
+antigo. Custo de tentativas rejeitadas contabilizado.
+Reavaliacao de substituicoes a cada 128 observacoes no
+harness; outros crescimentos a cada 64.
+
+**Integracao:** `ArchiveMemory::reorganize_active`
+permite desenvolvimento e poda sobre o readout ativo.
+Snapshots preservam topologia, pesos, fator e calibracao
+daquele momento, sem ser modificados pela reorganizacao.
+Consulta dormante calcula trabalho pela largura de cada
+modelo, preflight de memoria inclui maior modelo possivel
+para recall e payload retido. `AXGA0001` passa a admitir
+topologias diferentes com mesmos genes, configuracao e
+calibracao sensorial base. Checkpoints antigos ainda
+aceitos, leitores antigos nao aceitam arquivos heterogeneos.
+Nao e identidade autenticada, nem journal de toda vida.
+Recall pode descartar estatisticas novas do modelo ativo;
+nao e fusao perfeita de conhecimento. Modelos dormentes
+ocupam RAM; sem descarga fisica ou medicao de RSS.
+
+**Prospectivo integrado:** 24 outros mundos (seis
+familias x quatro), 2.304 observacoes ABCABC por
+politica, quatro politicas, 96 avaliacoes, 221.184
+observacoes processadas. Feedback em blocos de oito
+para todos (nao comparar latencia com diagnostico
+imediato). Mesma sequencia/seed/cota por mundo, meio
+dos mundos contaminados. Arquivo quatro snapshots
+mais ativo, mesmas regras da secao 14.77.
+Capacidade estrutural de quatro canais ativos; arquivo
+tem recursos adicionais. Checkpoints a cada fase.
+
+| Politica | MSE global | Estritos /55296 | MSE retorno A/B/C | Trabalho | Mediana debug ms |
+| --- | ---: | ---: | --- | ---: | ---: |
+| afim | .00804701 | 15733 | .01054818/.01090535/.00086558 | 2967552 | 11.56 |
+| crescer | .00516471 | 16829 | .00471364/.00606488/.00183523 | 10314304 | 21.58 |
+| seletiva | .00545539 | 17854 | .00541268/.00732445/.00172747 | 19136563 | 31.65 |
+| integrada | .00484312 | 20199 | .00496507/.00489707/.00126870 | 19296120 | 33.96 |
+
+Integrada reduz MSE global ~6,2% e aumenta acertos
+estritos ~20,0% vs crescer; custa 1,87x trabalho estimado.
+41 recalls, 204 snapshots, 388 ocorrencias de snapshots
+com estrutura diferente do ativo nos checkpoints (podem
+repetir o mesmo snapshot). 285 adicoes e 159 remocoes;
+2,7585 canais ativos em media vs 3,1713 crescer.
+Pico estimado 68.992 B vs 30.336 B, nao recursos iguais.
+Reteste 96/96 com metricas, topologia final e recalls
+identicos apos introduzir triagem opcional.
+
+**Triagem economica:** limite de candidatos exatos
+em `reorganize_connection` e `reorganize_active`.
+Ranqueia fragmentos pela soma das normas RMS de
+contribuicao dos canais removidos, dividida pelo
+numero removido. Verifica com QR e MSE apenas os dois
+melhores no controle ranked. Heuristica pode perder
+bons candidatos correlacionados; nao garante otimo.
+Cobranca inclui triagem e verificacao exata; custos
+estimados de operacoes, nao FLOPs ou energia.
+
+**Prospectivo de triagem:** 24 novos mundos, 120
+avaliacoes, 276.480 observacoes processadas; mesmo
+protocolo de blocos, novos coeficientes e seeds. Cinco
+politicas, acrescentando integrada-ranked. Sem ajuste
+com resultados futuros. 55.296 casos por politica.
+
+| Politica | MSE global | Estritos | Trabalho | Verificacoes de poda | Mediana debug ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| afim | .00812722 | 15670 | 2967552 | 0 | 11.44 |
+| crescer | .00528185 | 16955 | 9755645 | 0 | 21.93 |
+| seletiva | .00559254 | 17970 | 19074756 | 1124 | 31.16 |
+| integrada | .00510512 | 20923 | 19621251 | 880 | 34.49 |
+| integrada-ranked | .00495220 | 20671 | 18548157 | 456 | 33.49 |
+
+Ranked reduz ~48,2% verificacoes exatas, ~5,5% trabalho
+total estimado e ~3,0% MSE frente a busca completa,
+mas perde 252 acertos estritos. Contra crescer, MSE
+~6,2% menor, 3.716 acertos estritos a mais, ~1,90x
+trabalho. Memoria e computacao ainda superiores ao
+controle; sem promocao automatica. 40 recalls, 210
+snapshots, 386 ocorrencias de topologias diferentes
+no arquivo, 255 adicoes, 126 remocoes. 2,7959 canais
+ativos em media. Pico estimado 68.992 B (nao inclui
+todo o processo, harness ou alocador).
+
+**Evidencia:** 288 avaliacoes iniciais, 663.552
+observacoes processadas, 96 avaliacoes repetidas
+(221.184 observacoes adicionais, nao novos mundos).
+279/279 testes regulares de biblioteca; 21 ignorados
+por padrao, tres novas baterias executadas. Clippy
+all-features/all-targets -D warnings e check sem
+features aprovados. Suite integral de integracao
+nao executada. Logs imutaveis em `.axon-memory/`:
+`online-reorganization-20261128.log`,
+`integrated-structural-memory-20261128.log`,
+`budgeted-structural-memory-20261128.log`,
+`integrated-structural-memory-retest-20261128.log`,
+`reorganization-final-lib-20261128.log`.
+Reproduzir:
+```text
+cargo test --all-features --lib online::online_reorganization_prospective -- --ignored --nocapture
+cargo test --all-features --lib online::integrated_structural_memory_prospective -- --ignored --nocapture
+cargo test --all-features --lib online::budgeted_structural_memory_prospective -- --ignored --nocapture
+```
+Limitacoes: calendario de crescimento e poda imposto
+pelo harness, topologia nao reinventa primitivas,
+amostra recente e feedback fornecidos externamente,
+MSE de busca nao mede generalizacao. Avaliar dados
+externos prospectivos, fusao de memorias, custos de
+ativacao e M1 de linguagem. Nao demonstramos vida,
+consciencia, inteligencia geral ou crescimento exponencial.
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

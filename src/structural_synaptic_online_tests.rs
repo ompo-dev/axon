@@ -454,3 +454,347 @@ fn online_structural_development_prospective() {
         serde_json::to_string(&rows).unwrap()
     );
 }
+
+#[test]
+#[ignore = "prospective growth and pruning with bounded topology under recurring drift"]
+fn online_reorganization_prospective() {
+    let mut rows = Vec::new();
+    for kind in 0..6 {
+        for lineage in 0..4 {
+            let seed = 0x32b1_36b7_913b_4431_u64
+                ^ ((kind as u64 + 1) << 40)
+                ^ ((lineage as u64 + 1) << 24);
+            let genes = GrowthGenes {
+                seed: 5101 + lineage as u64,
+                dimensions: 4,
+                max_links: 4,
+                proposals: 48,
+            };
+            let worlds = [
+                World::new(kind, seed ^ 0xa3),
+                World::new((kind + 2) % 6, seed ^ 0xc1),
+                World::new(0, seed ^ 0xd7),
+            ];
+            let empty = Graph::birth(genes).unwrap().structure();
+            let cfg = OnlineGenes {
+                ridge: 0.01,
+                retention: 0.99,
+                innovation_limit: if lineage >= 2 { Some(0.15) } else { None },
+            };
+            let mut rng = seed ^ 0xb2;
+            let mut state = [0.0; 2];
+            let stream: Vec<_> = (0..2304)
+                .map(|i| {
+                    if i % 8 == 0 {
+                        state = [draw(&mut rng) * 0.9, draw(&mut rng) * 0.9];
+                    }
+                    let action = ACTIONS[(random(&mut rng) % 9) as usize];
+                    let x = [state[0], state[1], action[0], action[1]];
+                    state = worlds[(i / 384) % 3].transition(state, action);
+                    let truth = [state[0], state[1], 0.0, 0.0];
+                    let mut y = truth;
+                    if lineage >= 2 && i % 17 == 0 {
+                        y[0] += 0.5 * draw(&mut rng);
+                        y[1] += 0.5 * draw(&mut rng);
+                    }
+                    (x, y, truth)
+                })
+                .collect();
+            for policy in ["affine", "grow", "reorganize"] {
+                let mut model = OnlineGraph::birth(genes, &empty, cfg).unwrap();
+                let mut memory = Vec::new();
+                let mut errors = [0.0; 6];
+                let mut strict = [0; 6];
+                let mut work = 0;
+                let mut search_work = 0;
+                let mut peak = 0;
+                let mut ns = 0_u128;
+                let mut births = 0;
+                let mut pruned = 0;
+                let mut probes = 0;
+                let mut width_sum = 0;
+                for (i, (x, y, truth)) in stream.iter().enumerate() {
+                    let start = Instant::now();
+                    let r = model.observe(x, y, 500_000, 262_144).unwrap();
+                    work += r.work_bound;
+                    peak = peak.max(r.payload_bound);
+                    let e = ((r.prediction[0] - f64::from(truth[0])).powi(2)
+                        + (r.prediction[1] - f64::from(truth[1])).powi(2))
+                        * 0.5;
+                    errors[i / 384] += e;
+                    strict[i / 384] += usize::from(e <= 1e-4);
+                    width_sum += model.structure().links().len();
+                    if policy != "affine" {
+                        memory.push((*x, *y));
+                        if memory.len() == 64 {
+                            let samples = refs(&memory);
+                            if policy == "reorganize"
+                                && (i + 1) % 128 == 0
+                                && !model.structure().links().is_empty()
+                            {
+                                let r = model
+                                    .prune_connection(&samples, 0.05, 0.0001, 10_000_000, 262_144)
+                                    .unwrap();
+                                pruned += r.removed;
+                                probes += r.tested;
+                                search_work += r.work_bound;
+                                peak = peak.max(
+                                    r.payload_bound
+                                        + memory.capacity() * std::mem::size_of::<Pair>(),
+                                );
+                            }
+                            let r = model
+                                .develop_connection(
+                                    &samples,
+                                    GrowthPolicy::Experience,
+                                    0.1,
+                                    2_000_000,
+                                    262_144,
+                                )
+                                .unwrap();
+                            births += usize::from(r.added.is_some());
+                            search_work += r.work_bound;
+                            peak = peak.max(
+                                r.payload_bound + memory.capacity() * std::mem::size_of::<Pair>(),
+                            );
+                            memory.clear();
+                        }
+                    }
+                    if (i + 1) % 384 == 0 {
+                        let b = model.checkpoint();
+                        model = OnlineGraph::restore(&b).unwrap();
+                        assert_eq!(b, model.checkpoint());
+                    }
+                    ns += start.elapsed().as_nanos();
+                }
+                rows.push(serde_json::json!({"kind":kind,"lineage":lineage,"policy":policy,"phase_mse":errors.map(|v|v/384.0),
+                    "strict":strict,"births":births,"pruned":pruned,"prune_probes":probes,"mean_links":width_sum as f64/2304.0,
+                    "final_links":model.structure().links().len(),"work":work+search_work,"search_work":search_work,
+                    "peak":peak,"ns":ns,"structure":model.structure()}));
+            }
+        }
+    }
+    assert_eq!(rows.len(), 72);
+    println!(
+        "AXON_ONLINE_REORGANIZATION {}",
+        serde_json::to_string(&rows).unwrap()
+    );
+}
+
+#[test]
+#[ignore = "prospective integrated adaptation and structural memory"]
+fn integrated_structural_memory_prospective() {
+    integrated_memory_campaign(0..4, false);
+}
+
+#[test]
+#[ignore = "fresh worlds for bounded candidate screening"]
+fn budgeted_structural_memory_prospective() {
+    integrated_memory_campaign(4..8, true);
+}
+
+fn integrated_memory_campaign(lineages: std::ops::Range<usize>, ranked: bool) {
+    use super::super::super::growth::{ArchiveMemory, RegimeGenes};
+    let mut rows = Vec::new();
+    for (kind, _) in FAMILIES.iter().enumerate() {
+        for lineage in lineages.clone() {
+            let seed = 0x88e2_31b4_76c1_93b7_u64
+                ^ ((kind as u64 + 1) << 40)
+                ^ ((lineage as u64 + 1) << 24);
+            let genes = GrowthGenes {
+                seed: 6101 + lineage as u64,
+                dimensions: 4,
+                max_links: 4,
+                proposals: 48,
+            };
+            let worlds = [
+                World::new(kind, seed ^ 0xa3),
+                World::new((kind + 2) % 6, seed ^ 0xc1),
+                World::new(0, seed ^ 0xd7),
+            ];
+            let empty = Graph::birth(genes).unwrap().structure();
+            let cfg = OnlineGenes {
+                ridge: 0.01,
+                retention: 0.99,
+                innovation_limit: if lineage % 4 >= 2 { Some(0.15) } else { None },
+            };
+            let mut rng = seed ^ 0xb2;
+            let mut state = [0.0; 2];
+            let stream: Vec<_> = (0..2304)
+                .map(|i| {
+                    if i % 8 == 0 {
+                        state = [draw(&mut rng) * 0.9, draw(&mut rng) * 0.9];
+                    }
+                    let action = ACTIONS[(random(&mut rng) % 9) as usize];
+                    let x = [state[0], state[1], action[0], action[1]];
+                    state = worlds[(i / 384) % 3].transition(state, action);
+                    let truth = [state[0], state[1], 0.0, 0.0];
+                    let mut y = truth;
+                    if lineage % 4 >= 2 && i % 17 == 0 {
+                        y[0] += 0.5 * draw(&mut rng);
+                        y[1] += 0.5 * draw(&mut rng);
+                    }
+                    (x, y, truth)
+                })
+                .collect();
+            let policies = [
+                "affine",
+                "grow",
+                "selective",
+                "integrated",
+                "integrated-ranked",
+            ];
+            for &policy in &policies[..if ranked { 5 } else { 4 }] {
+                let archived = policy.starts_with("integrated");
+                let limit = if policy == "integrated-ranked" { 2 } else { 32 };
+                let mut model = OnlineGraph::birth(genes, &empty, cfg).unwrap();
+                let mut archive = ArchiveMemory::birth(
+                    model.clone(),
+                    RegimeGenes {
+                        capacity: 4,
+                        window: 8,
+                        maturity: 64,
+                        surprise_ratio: 3.0,
+                        error_floor: 0.001,
+                        improvement_ratio: 0.65,
+                        loss_cap: 0.1,
+                    },
+                    8,
+                    2,
+                )
+                .unwrap();
+                let mut memory = Vec::new();
+                let mut errors = [0.0; 6];
+                let mut strict = [0; 6];
+                let mut early = [0.0; 6];
+                let mut work = 0;
+                let mut search_work = 0;
+                let mut peak = 0;
+                let mut ns = 0_u128;
+                let mut births = 0;
+                let mut pruned = 0;
+                let mut probes = 0;
+                let mut width_sum = 0;
+                let mut recalls = 0;
+                let mut snapshots = 0;
+                let mut different = 0;
+                for (block, window) in stream.as_chunks::<8>().0.iter().enumerate() {
+                    let start = Instant::now();
+                    let data: Vec<_> = window
+                        .iter()
+                        .map(|(x, y, _)| (x.as_slice(), y.as_slice()))
+                        .collect();
+                    let predictions = if archived {
+                        let r = archive.observe_window(&data, 2_000_000, 262_144).unwrap();
+                        work += r.work_bound;
+                        peak = peak.max(r.payload_bound);
+                        recalls += usize::from(r.recalled);
+                        snapshots += usize::from(r.allocated);
+                        r.predictions
+                    } else {
+                        let p = window
+                            .iter()
+                            .map(|(x, _, _)| model.predict(x).unwrap())
+                            .collect::<Vec<_>>();
+                        work += 8 * (model.prediction_work() + 40);
+                        for (x, y, _) in window {
+                            let r = model.observe(x, y, 500_000, 262_144).unwrap();
+                            work += r.work_bound;
+                            peak = peak.max(r.payload_bound);
+                        }
+                        p
+                    };
+                    for (j, (p, (_, _, truth))) in predictions.iter().zip(window).enumerate() {
+                        let i = block * 8 + j;
+                        let phase = i / 384;
+                        let e = ((p[0] - f64::from(truth[0])).powi(2)
+                            + (p[1] - f64::from(truth[1])).powi(2))
+                            * 0.5;
+                        errors[phase] += e;
+                        strict[phase] += usize::from(e <= 1e-4);
+                        if i % 384 < 32 {
+                            early[phase] += e;
+                        }
+                    }
+                    width_sum += 8 * if archived {
+                        archive.active_structure().links().len()
+                    } else {
+                        model.structure().links().len()
+                    };
+                    if policy != "affine" {
+                        memory.extend(window.iter().map(|(x, y, _)| (*x, *y)));
+                        if memory.len() == 64 {
+                            let samples = refs(&memory);
+                            if policy == "grow" {
+                                let r = model
+                                    .develop_connection(
+                                        &samples,
+                                        GrowthPolicy::Experience,
+                                        0.1,
+                                        2_000_000,
+                                        262_144,
+                                    )
+                                    .unwrap();
+                                births += usize::from(r.added.is_some());
+                                search_work += r.work_bound;
+                                peak = peak.max(r.payload_bound);
+                            } else {
+                                // At capacity probe replacements only every other window.
+                                let links = if archived {
+                                    archive.active_structure().links().len()
+                                } else {
+                                    model.structure().links().len()
+                                };
+                                if links < genes.max_links || (block + 1) % 16 == 0 {
+                                    let r = if archived {
+                                        archive.reorganize_active(
+                                            &samples, 0.1, limit, 4_000_000, 262_144,
+                                        )
+                                    } else {
+                                        model.reorganize_connection(
+                                            &samples, 0.1, limit, 4_000_000, 262_144,
+                                        )
+                                    }
+                                    .unwrap();
+                                    births += usize::from(r.added.is_some());
+                                    pruned += r.removed;
+                                    probes += r.tested;
+                                    search_work += r.work_bound;
+                                    peak = peak.max(r.payload_bound);
+                                }
+                            }
+                            memory.clear();
+                        }
+                    }
+                    if (block + 1) % 48 == 0 {
+                        if archived {
+                            let active = archive.active_structure();
+                            different += archive
+                                .archived_structures()
+                                .iter()
+                                .filter(|s| **s != active)
+                                .count();
+                            let b = archive.checkpoint();
+                            archive = ArchiveMemory::restore(&b).unwrap();
+                            assert_eq!(b, archive.checkpoint());
+                        } else {
+                            let b = model.checkpoint();
+                            model = OnlineGraph::restore(&b).unwrap();
+                            assert_eq!(b, model.checkpoint());
+                        }
+                    }
+                    ns += start.elapsed().as_nanos();
+                }
+                rows.push(serde_json::json!({"kind":kind,"lineage":lineage,"policy":policy,"phase_mse":errors.map(|v|v/384.0),
+                    "early_mse":early.map(|v|v/32.0),"strict":strict,"births":births,"pruned":pruned,"prune_probes":probes,"mean_links":width_sum as f64/2304.0,
+                    "work":work+search_work,"search_work":search_work,"peak":peak,"ns":ns,"recalls":recalls,"snapshots":snapshots,
+                    "different_archive_at_checkpoints":different,"structure":if archived{archive.active_structure()}else{model.structure()}}));
+            }
+        }
+    }
+    assert_eq!(rows.len(), if ranked { 120 } else { 96 });
+    println!(
+        "AXON_INTEGRATED_MEMORY {}",
+        serde_json::to_string(&rows).unwrap()
+    );
+}

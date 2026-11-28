@@ -18,6 +18,7 @@ pub use action::{ActionBudget, ActionPlan, ExperimentChoice};
 pub use evolution::{EvolutionBudget, EvolutionReceipt, ExperienceWindow, evolve_generation};
 pub use online::{
     OnlineDevelopment, OnlineGenes, OnlineGraph, OnlineReceipt, PredictionCompetition,
+    PruneReceipt, ReorganizationReceipt,
 };
 pub use regimes::{ArchiveMemory, RegimeGenes, RegimeMemory, RegimeReceipt};
 

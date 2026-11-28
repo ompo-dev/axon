@@ -9,6 +9,9 @@ const MAGIC: &[u8; 8] = b"AXGO0002";
 #[path = "structural_synaptic_growth_online_development.rs"]
 mod development;
 pub use development::OnlineDevelopment;
+#[path = "structural_synaptic_growth_online_prune.rs"]
+mod pruning;
+pub use pruning::{PruneReceipt, ReorganizationReceipt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct OnlineGenes {
@@ -159,6 +162,14 @@ impl OnlineGraph {
     }
     pub(super) fn dimensions(&self) -> usize {
         self.shape().1
+    }
+    /// Compatibility within one individual, not equality of learned graphs.
+    pub(super) fn compatible_substrate(&self, other: &Self) -> bool {
+        let base = self.dimensions() + 1;
+        self.substrate.genes() == other.substrate.genes()
+            && self.config == other.config
+            && self.ranges.is_empty() == other.ranges.is_empty()
+            && (self.ranges.is_empty() || self.ranges[..base] == other.ranges[..base])
     }
     pub fn prediction_work(&self) -> usize {
         let (n, d) = self.shape();

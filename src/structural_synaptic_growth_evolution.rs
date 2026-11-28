@@ -9,6 +9,10 @@ impl Structure {
     /// Delete one channel and all channels depending on it. Surviving
     /// independent channels are remapped rather than discarded.
     pub fn prune(&self, index: usize) -> Result<Self, Error> {
+        Ok(self.prune_mapping(index)?.0)
+    }
+
+    pub(super) fn prune_mapping(&self, index: usize) -> Result<(Self, Vec<usize>), Error> {
         if index >= self.links.len() {
             return Err(Error::Invalid("prune index"));
         }
@@ -27,7 +31,12 @@ impl Structure {
             };
             remap.push(new);
         }
-        Self::new(self.dimensions, links)
+        let keep = remap
+            .iter()
+            .enumerate()
+            .filter_map(|(i, v)| v.map(|_| i))
+            .collect();
+        Ok((Self::new(self.dimensions, links)?, keep))
     }
 
     /// Merge dependency-closed fragments from two parents, with canonical
