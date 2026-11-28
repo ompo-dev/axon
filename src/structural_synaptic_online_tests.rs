@@ -584,17 +584,253 @@ fn online_reorganization_prospective() {
 #[test]
 #[ignore = "prospective integrated adaptation and structural memory"]
 fn integrated_structural_memory_prospective() {
-    integrated_memory_campaign(0..4, false);
+    integrated_memory_campaign(0..4, false, false);
 }
 
 #[test]
 #[ignore = "fresh worlds for bounded candidate screening"]
 fn budgeted_structural_memory_prospective() {
-    integrated_memory_campaign(4..8, true);
+    integrated_memory_campaign(4..8, true, false);
 }
 
-fn integrated_memory_campaign(lineages: std::ops::Range<usize>, ranked: bool) {
-    use super::super::super::growth::{ArchiveMemory, RegimeGenes};
+#[test]
+#[ignore = "prospective reciprocal recall and conservative structural fusion"]
+fn reciprocal_structural_memory_prospective() {
+    integrated_memory_campaign(8..12, true, true);
+}
+
+#[test]
+#[ignore = "prospective composition of independently developed complementary sensor structures"]
+fn complementary_information_fusion_prospective() {
+    complementary_fusion_campaign(0..4, false);
+}
+
+#[test]
+#[ignore = "prospective exact fusion of new complementary observation segments"]
+fn exact_evidence_fusion_prospective() {
+    complementary_fusion_campaign(4..8, true);
+}
+
+fn complementary_fusion_campaign(lineages: std::ops::Range<usize>, exact: bool) {
+    use super::super::super::growth::EvidenceGraph;
+    let mut results = Vec::new();
+    fn law(kind: usize, a: f32, b: f32) -> [f32; 2] {
+        match kind % 6 {
+            0 => [a * b, a * a - b * b],
+            1 => [a * a, b * b],
+            2 => [a * a * b, a * b * b],
+            3 => [a / (1.0 + a.abs()), b / (1.0 + b.abs())],
+            4 => [a * b + a * 0.3, b * b - b * 0.2],
+            _ => [a * a * a, b * b * b],
+        }
+    }
+    for kind in 0..6 {
+        for lineage in lineages.clone() {
+            let seed = 0x61fa_118c_b194_657d_u64
+                ^ ((kind as u64 + 1) << 40)
+                ^ ((lineage as u64 + 1) << 24);
+            let genes = GrowthGenes {
+                seed: 7901 + lineage as u64,
+                dimensions: 4,
+                max_links: 8,
+                proposals: 48,
+            };
+            let cfg = OnlineGenes {
+                ridge: 0.01,
+                retention: 1.0,
+                innovation_limit: None,
+            };
+            let mut rng = seed;
+            let gains = [
+                0.5 + 0.4 * draw(&mut rng),
+                0.8 + 0.4 * draw(&mut rng),
+                0.7 + 0.4 * draw(&mut rng),
+                0.6 + 0.4 * draw(&mut rng),
+            ];
+            let target = |x: [f32; 4]| {
+                let a = law(kind, x[0], x[1]);
+                let b = law(kind + 2, x[2], x[3]);
+                [
+                    gains[0] * a[0] + gains[2] * b[0],
+                    gains[1] * a[1] + gains[3] * b[1],
+                    0.0,
+                    0.0,
+                ]
+            };
+            let left: Vec<Pair> = (0..96)
+                .map(|_| {
+                    let x = [draw(&mut rng), draw(&mut rng), 0.0, 0.0];
+                    (x, target(x))
+                })
+                .collect();
+            let right: Vec<Pair> = (0..96)
+                .map(|_| {
+                    let x = [0.0, 0.0, draw(&mut rng), draw(&mut rng)];
+                    (x, target(x))
+                })
+                .collect();
+            let mut both = left.clone();
+            both.extend_from_slice(&right);
+            let develop = |data: &[Pair], births: usize| {
+                let mut g = Graph::birth(genes).unwrap();
+                let ancestor = fit(&mut g, data, births, GrowthPolicy::Experience).0;
+                let mut online = OnlineGraph::birth(genes, &g.structure(), cfg).unwrap();
+                let mut work = ancestor;
+                for (x, y) in data {
+                    work += online.observe(x, y, 500_000, 262_144).unwrap().work_bound;
+                }
+                (online, work, ancestor)
+            };
+            let (a, aw, ac) = develop(&left, 4);
+            let (b, bw, bc) = develop(&right, 4);
+            let (joint, jw, _) = develop(&both, 8);
+            let (fused, receipt) = a.fuse(&b, 0.5, 2_000_000, 262_144).unwrap();
+            let fused = fused.unwrap();
+            assert_eq!(fused.observations(), 96);
+            assert!(fused.structure().links().len() <= 8);
+            assert_eq!(
+                fused.checkpoint(),
+                OnlineGraph::restore(&fused.checkpoint())
+                    .unwrap()
+                    .checkpoint()
+            );
+            let mut evidence_work = 0;
+            let mut evidence_merge_work = 0;
+            let mut evidence_payload = 0;
+            let mut replay_work = 0;
+            let mut evidence = None;
+            let mut replay = None;
+            if exact {
+                let mut ea =
+                    EvidenceGraph::birth(genes, &a.structure(), cfg.ridge, seed, 0).unwrap();
+                let mut eb =
+                    EvidenceGraph::birth(genes, &b.structure(), cfg.ridge, seed, 96).unwrap();
+                evidence_work = ac + bc;
+                for (i, (x, y)) in left.iter().enumerate() {
+                    evidence_work += ea
+                        .observe(i as u64, x, y, 1_000_000, 262_144)
+                        .unwrap()
+                        .work_bound;
+                }
+                for (i, (x, y)) in right.iter().enumerate() {
+                    evidence_work += eb
+                        .observe(i as u64 + 96, x, y, 1_000_000, 262_144)
+                        .unwrap()
+                        .work_bound;
+                }
+                let (merged, r) = ea.merge(&eb, 10_000_000, 262_144).unwrap();
+                evidence_merge_work = r.work_bound;
+                evidence_work += r.work_bound;
+                if let Some(merged) = merged {
+                    assert_eq!(merged.observations(), 192);
+                    evidence_payload = merged.payload_bytes();
+                    let bytes = merged.checkpoint();
+                    let merged = EvidenceGraph::restore(&bytes).unwrap();
+                    assert_eq!(bytes, merged.checkpoint());
+                    let mut reference =
+                        OnlineGraph::birth(genes, &merged.structure(), cfg).unwrap();
+                    for (x, y) in &both {
+                        replay_work += reference
+                            .observe(x, y, 500_000, 262_144)
+                            .unwrap()
+                            .work_bound;
+                    }
+                    evidence = Some(merged);
+                    replay = Some(reference);
+                }
+            }
+            let seen: BTreeSet<_> = both.iter().map(|(x, _)| x.map(f32::to_bits)).collect();
+            for domain in 0..3 {
+                let mut errors = [0.0; 6];
+                let mut strict = [0; 6];
+                let mut exact_error = 0.0;
+                let mut exact_strict = 0;
+                let mut max_replay_difference = 0.0_f64;
+                let mut evaluated = 0;
+                let mut reserve_rng = seed ^ ((domain as u64 + 1) << 10) ^ 0xa781;
+                while evaluated < 128 {
+                    let x = match domain {
+                        0 => [draw(&mut reserve_rng), draw(&mut reserve_rng), 0.0, 0.0],
+                        1 => [0.0, 0.0, draw(&mut reserve_rng), draw(&mut reserve_rng)],
+                        _ => [
+                            draw(&mut reserve_rng),
+                            draw(&mut reserve_rng),
+                            draw(&mut reserve_rng),
+                            draw(&mut reserve_rng),
+                        ],
+                    };
+                    if seen.contains(&x.map(f32::to_bits)) {
+                        continue;
+                    }
+                    let y = target(x);
+                    if let (Some(e), Some(r)) = (&evidence, &replay) {
+                        let p = e.predict(&x).unwrap();
+                        let q = r.predict(&x).unwrap();
+                        for (&a, b) in p.iter().zip(q) {
+                            max_replay_difference = max_replay_difference.max((a - b).abs());
+                        }
+                        let mse = p[..2]
+                            .iter()
+                            .zip(&y[..2])
+                            .map(|(p, &t)| (p - f64::from(t)).powi(2))
+                            .sum::<f64>()
+                            / 2.0;
+                        exact_error += mse;
+                        exact_strict += usize::from(mse <= 1e-4);
+                    }
+                    let ap = a.predict(&x).unwrap();
+                    let bp = b.predict(&x).unwrap();
+                    let mean = ap
+                        .iter()
+                        .zip(&bp)
+                        .map(|(a, b)| (a + b) * 0.5)
+                        .collect::<Vec<_>>();
+                    let sum = ap.iter().zip(&bp).map(|(a, b)| a + b).collect::<Vec<_>>();
+                    for (i, p) in [
+                        ap,
+                        bp,
+                        mean,
+                        sum,
+                        fused.predict(&x).unwrap(),
+                        joint.predict(&x).unwrap(),
+                    ]
+                    .iter()
+                    .enumerate()
+                    {
+                        let e = p[..2]
+                            .iter()
+                            .zip(&y[..2])
+                            .map(|(p, &t)| (p - f64::from(t)).powi(2))
+                            .sum::<f64>()
+                            / 2.0;
+                        errors[i] += e;
+                        strict[i] += usize::from(e <= 1e-4);
+                    }
+                    evaluated += 1;
+                }
+                if evidence.is_some() {
+                    assert!(max_replay_difference < 1e-8);
+                }
+                results.push(serde_json::json!({"kind":kind,"lineage":lineage,"domain":domain,
+                    "policies":["left","right","mean","sum","fusion","joint"],"mse":errors.map(|e|e/128.0),"strict":strict,
+                    "left_links":a.structure().links().len(),"right_links":b.structure().links().len(),"fused_links":fused.structure().links().len(),
+                    "joint_links":joint.structure().links().len(),"branch_work":aw+bw,"fusion_work":receipt.work_bound,
+                    "joint_work":jw,"fused_payload":fused.payload_bytes(),"joint_payload":joint.payload_bytes(),
+                    "evidence_accepted":evidence.is_some(),"evidence_mse":evidence.as_ref().map(|_|exact_error/128.0),
+                    "evidence_strict":exact_strict,"evidence_work":evidence_work,"evidence_merge_work":evidence_merge_work,
+                    "evidence_payload":evidence_payload,"union_replay_work":replay_work,"max_replay_difference":max_replay_difference}));
+            }
+        }
+    }
+    assert_eq!(results.len(), 72);
+    println!(
+        "AXON_COMPLEMENTARY_FUSION {}",
+        serde_json::to_string(&results).unwrap()
+    );
+}
+
+fn integrated_memory_campaign(lineages: std::ops::Range<usize>, ranked: bool, fusion: bool) {
+    use super::super::super::growth::{ArchiveMemory, RecallPolicy, RegimeGenes};
     let mut rows = Vec::new();
     for (kind, _) in FAMILIES.iter().enumerate() {
         for lineage in lineages.clone() {
@@ -643,10 +879,30 @@ fn integrated_memory_campaign(lineages: std::ops::Range<usize>, ranked: bool) {
                 "selective",
                 "integrated",
                 "integrated-ranked",
+                "integrated-exchange",
+                "integrated-fuse",
             ];
-            for &policy in &policies[..if ranked { 5 } else { 4 }] {
+            for &policy in &policies[..if fusion {
+                7
+            } else if ranked {
+                5
+            } else {
+                4
+            }] {
                 let archived = policy.starts_with("integrated");
-                let limit = if policy == "integrated-ranked" { 2 } else { 32 };
+                let limit = if matches!(
+                    policy,
+                    "integrated-ranked" | "integrated-exchange" | "integrated-fuse"
+                ) {
+                    2
+                } else {
+                    32
+                };
+                let recall_policy = match policy {
+                    "integrated-exchange" => RecallPolicy::Exchange,
+                    "integrated-fuse" => RecallPolicy::Fuse,
+                    _ => RecallPolicy::Replace,
+                };
                 let mut model = OnlineGraph::birth(genes, &empty, cfg).unwrap();
                 let mut archive = ArchiveMemory::birth(
                     model.clone(),
@@ -678,6 +934,9 @@ fn integrated_memory_campaign(lineages: std::ops::Range<usize>, ranked: bool) {
                 let mut recalls = 0;
                 let mut snapshots = 0;
                 let mut different = 0;
+                let mut preserved = 0;
+                let mut fusion_attempts = 0;
+                let mut fused = 0;
                 for (block, window) in stream.as_chunks::<8>().0.iter().enumerate() {
                     let start = Instant::now();
                     let data: Vec<_> = window
@@ -685,10 +944,15 @@ fn integrated_memory_campaign(lineages: std::ops::Range<usize>, ranked: bool) {
                         .map(|(x, y, _)| (x.as_slice(), y.as_slice()))
                         .collect();
                     let predictions = if archived {
-                        let r = archive.observe_window(&data, 2_000_000, 262_144).unwrap();
+                        let r = archive
+                            .observe_window_with(&data, recall_policy, 2_000_000, 262_144)
+                            .unwrap();
                         work += r.work_bound;
                         peak = peak.max(r.payload_bound);
                         recalls += usize::from(r.recalled);
+                        preserved += usize::from(r.preserved);
+                        fusion_attempts += usize::from(r.fusion_attempted);
+                        fused += usize::from(r.fused);
                         snapshots += usize::from(r.allocated);
                         r.predictions
                     } else {
@@ -788,11 +1052,21 @@ fn integrated_memory_campaign(lineages: std::ops::Range<usize>, ranked: bool) {
                 rows.push(serde_json::json!({"kind":kind,"lineage":lineage,"policy":policy,"phase_mse":errors.map(|v|v/384.0),
                     "early_mse":early.map(|v|v/32.0),"strict":strict,"births":births,"pruned":pruned,"prune_probes":probes,"mean_links":width_sum as f64/2304.0,
                     "work":work+search_work,"search_work":search_work,"peak":peak,"ns":ns,"recalls":recalls,"snapshots":snapshots,
-                    "different_archive_at_checkpoints":different,"structure":if archived{archive.active_structure()}else{model.structure()}}));
+                    "different_archive_at_checkpoints":different,"preserved":preserved,"fusion_attempts":fusion_attempts,"fused":fused,
+                    "structure":if archived{archive.active_structure()}else{model.structure()}}));
             }
         }
     }
-    assert_eq!(rows.len(), if ranked { 120 } else { 96 });
+    assert_eq!(
+        rows.len(),
+        if fusion {
+            168
+        } else if ranked {
+            120
+        } else {
+            96
+        }
+    );
     println!(
         "AXON_INTEGRATED_MEMORY {}",
         serde_json::to_string(&rows).unwrap()

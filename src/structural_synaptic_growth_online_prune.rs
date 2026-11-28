@@ -107,36 +107,7 @@ impl OnlineGraph {
             }
             row[k..].copy_from_slice(&self.z[i * d..(i + 1) * d]);
         }
-        // QR of the restricted rectangular factor, rotating RHS too.
-        for col in 0..k {
-            for i in (col + 1..n).rev() {
-                let b = a[i * width + col];
-                if b == 0.0 {
-                    continue;
-                }
-                let top = col * width;
-                let bottom = i * width;
-                let v = a[top + col];
-                let h = v.hypot(b);
-                if !h.is_finite() || h == 0.0 {
-                    return Err(Error::Invalid("pruning rank"));
-                }
-                let c = v / h;
-                let s = b / h;
-                for j in col..width {
-                    let x = a[top + j];
-                    let y = a[bottom + j];
-                    a[top + j] = c * x + s * y;
-                    a[bottom + j] = c * y - s * x;
-                }
-                a[bottom + col] = 0.0;
-            }
-            if a[col * width + col] < 0.0 {
-                for v in &mut a[col * width + col..(col + 1) * width] {
-                    *v = -*v;
-                }
-            }
-        }
+        triangularize(&mut a, n, k, width)?;
         let mut next = Self::birth(self.substrate.genes(), &structure, self.config)?;
         for i in 0..k {
             for j in i..k {
@@ -287,6 +258,40 @@ impl OnlineGraph {
             payload_bound: live,
         })
     }
+}
+
+pub(super) fn triangularize(a: &mut [f64], n: usize, k: usize, width: usize) -> Result<(), Error> {
+    // QR of the restricted rectangular factor, rotating RHS too.
+    for col in 0..k {
+        for i in (col + 1..n).rev() {
+            let b = a[i * width + col];
+            if b == 0.0 {
+                continue;
+            }
+            let top = col * width;
+            let bottom = i * width;
+            let v = a[top + col];
+            let h = v.hypot(b);
+            if !h.is_finite() || h == 0.0 {
+                return Err(Error::Invalid("factor rank"));
+            }
+            let c = v / h;
+            let s = b / h;
+            for j in col..width {
+                let x = a[top + j];
+                let y = a[bottom + j];
+                a[top + j] = c * x + s * y;
+                a[bottom + j] = c * y - s * x;
+            }
+            a[bottom + col] = 0.0;
+        }
+        if a[col * width + col] < 0.0 {
+            for v in &mut a[col * width + col..(col + 1) * width] {
+                *v = -*v;
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -12,6 +12,12 @@ pub use development::OnlineDevelopment;
 #[path = "structural_synaptic_growth_online_prune.rs"]
 mod pruning;
 pub use pruning::{PruneReceipt, ReorganizationReceipt};
+#[path = "structural_synaptic_growth_online_fusion.rs"]
+mod fusion;
+pub use fusion::FusionReceipt;
+#[path = "structural_synaptic_growth_online_evidence.rs"]
+mod evidence;
+pub use evidence::{EvidenceGraph, EvidenceMergeReceipt};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct OnlineGenes {
@@ -64,6 +70,11 @@ fn append_row(
     for i in 0..n {
         let diag = at(n, i, i);
         let h = r[diag].hypot(row[i]);
+        // Data-only factors can have completely unobserved coordinates.
+        // The regularized learner still checks positive rank in solve().
+        if h == 0.0 {
+            continue;
+        }
         if !h.is_finite() || h < 1e-120 {
             return Err(Error::Invalid("online rank"));
         }

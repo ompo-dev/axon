@@ -17,10 +17,10 @@ mod regimes;
 pub use action::{ActionBudget, ActionPlan, ExperimentChoice};
 pub use evolution::{EvolutionBudget, EvolutionReceipt, ExperienceWindow, evolve_generation};
 pub use online::{
-    OnlineDevelopment, OnlineGenes, OnlineGraph, OnlineReceipt, PredictionCompetition,
-    PruneReceipt, ReorganizationReceipt,
+    EvidenceGraph, EvidenceMergeReceipt, FusionReceipt, OnlineDevelopment, OnlineGenes,
+    OnlineGraph, OnlineReceipt, PredictionCompetition, PruneReceipt, ReorganizationReceipt,
 };
-pub use regimes::{ArchiveMemory, RegimeGenes, RegimeMemory, RegimeReceipt};
+pub use regimes::{ArchiveMemory, RecallPolicy, RegimeGenes, RegimeMemory, RegimeReceipt};
 
 const MAX_NODES: usize = 32;
 const MAX_SAMPLES: usize = 512;

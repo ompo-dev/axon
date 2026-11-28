@@ -39,6 +39,9 @@ pub struct RegimeReceipt {
     pub active_after: usize,
     pub surprise: bool,
     pub recalled: bool,
+    pub preserved: bool,
+    pub fusion_attempted: bool,
+    pub fused: bool,
     pub allocated: bool,
     pub evicted: bool,
     pub traces: usize,
@@ -213,6 +216,9 @@ impl RegimeMemory {
             active_after: destination,
             surprise,
             recalled,
+            preserved: false,
+            fusion_attempted: false,
+            fused: false,
             allocated,
             evicted,
             traces: self.traces.len(),
@@ -237,6 +243,13 @@ pub struct ArchiveMemory {
     probe_every: usize,
     confirmations: usize,
     last_saved: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecallPolicy {
+    Replace,
+    Exchange,
+    Fuse,
 }
 
 impl ArchiveMemory {
@@ -423,6 +436,19 @@ impl ArchiveMemory {
         max_work: usize,
         max_live: usize,
     ) -> Result<RegimeReceipt, Error> {
+        self.observe_window_with(data, RecallPolicy::Replace, max_work, max_live)
+    }
+
+    /// Exchange retains the departing active state in the recovered slot.
+    /// Fuse additionally attempts a bounded convex union before exchange.
+    /// This policy is chosen by the caller, not discovered by the engine.
+    pub fn observe_window_with(
+        &mut self,
+        data: &[Sample<'_>],
+        policy: RecallPolicy,
+        max_work: usize,
+        max_live: usize,
+    ) -> Result<RegimeReceipt, Error> {
         if data.len() != self.genes.window || self.clock >= 1_000_000 {
             return Err(Error::Invalid("archive window"));
         }
@@ -441,7 +467,7 @@ impl ArchiveMemory {
             ))
             .max()
             .unwrap();
-        let live = self.payload_bytes()
+        let mut live = self.payload_bytes()
             + largest
             + 8192
             + self.genes.capacity * 4096
@@ -518,6 +544,48 @@ impl ArchiveMemory {
         } else {
             self.model.clone()
         };
+        let mut fusion_attempted = false;
+        let mut fused = false;
+        if let Some(i) = recall.filter(|_| policy == RecallPolicy::Fuse) {
+            let old = &self.archive[i].model;
+            let (cost, payload) = self.model.fusion_budget(old);
+            let query_bound = data.len()
+                * 2
+                * (self.model.prediction_work() + old.prediction_work() + 8 * d + 64);
+            // Additional temporary state is charged on top of the
+            // complete archive/update bound. Fall back when unaffordable.
+            if cost + query_bound <= max_work.saturating_sub(work)
+                && payload <= max_live.saturating_sub(live)
+            {
+                fusion_attempted = true;
+                let (candidate, r) =
+                    self.model
+                        .fuse(old, 0.75, max_work - work, max_live - live)?;
+                work += r.work_bound;
+                live += r.payload_bound;
+                if let Some(candidate) = candidate {
+                    let mut ok = true;
+                    for half in [&data[..data.len() / 2], &data[data.len() / 2..]] {
+                        let mut previous = 0.0;
+                        let mut combined = 0.0;
+                        for &(x, y) in half {
+                            previous += loss(&old.predict(x)?, y, self.genes.loss_cap);
+                            combined += loss(&candidate.predict(x)?, y, self.genes.loss_cap);
+                        }
+                        if combined
+                            > previous * 1.05 + half.len() as f64 * self.genes.error_floor * 0.01
+                        {
+                            ok = false;
+                        }
+                    }
+                    work += query_bound;
+                    if ok {
+                        model = candidate;
+                        fused = true;
+                    }
+                }
+            }
+        }
         if data.len() * model.maximum_update_work() > max_work.saturating_sub(work) {
             return Err(Error::Budget);
         }
@@ -547,11 +615,21 @@ impl ArchiveMemory {
             }
             self.last_saved = self.clock + 1;
         }
+        let recalled_typical = recall.map(|i| self.archive[i].typical);
+        let preserved = recall.is_some() && policy != RecallPolicy::Replace;
         if let Some(i) = recall {
-            self.archive[i].last_used = self.clock + 1;
+            if preserved {
+                self.archive[i] = Trace {
+                    model: self.model.clone(),
+                    typical: self.typical,
+                    last_used: self.clock + 1,
+                };
+            } else {
+                self.archive[i].last_used = self.clock + 1;
+            }
         }
-        self.typical = if let Some(i) = recall {
-            self.archive[i].typical
+        self.typical = if let Some(typical) = recalled_typical {
+            typical
         } else if !mature {
             e.max(self.genes.error_floor)
         } else {
@@ -566,6 +644,9 @@ impl ArchiveMemory {
             active_after: 0,
             surprise,
             recalled: recall.is_some(),
+            preserved,
+            fusion_attempted,
+            fused,
             allocated: save,
             evicted,
             traces: 1 + self.archive.len(),
@@ -595,6 +676,69 @@ fn get_model(input: &mut &[u8]) -> Result<OnlineGraph, Error> {
 mod tests {
     use super::super::{Graph, GrowthGenes, OnlineGenes};
     use super::*;
+    #[test]
+    fn reciprocal_recall_preserves_departing_readout_and_checkpoint() {
+        let genes = GrowthGenes {
+            seed: 907,
+            dimensions: 2,
+            max_links: 0,
+            proposals: 32,
+        };
+        let structure = Graph::birth(genes).unwrap().structure();
+        let template = OnlineGraph::birth(
+            genes,
+            &structure,
+            OnlineGenes {
+                ridge: 0.01,
+                retention: 1.0,
+                innovation_limit: None,
+            },
+        )
+        .unwrap();
+        let cfg = RegimeGenes {
+            capacity: 2,
+            window: 8,
+            maturity: 32,
+            surprise_ratio: 4.0,
+            error_floor: 0.001,
+            improvement_ratio: 0.5,
+            loss_cap: 4.0,
+        };
+        let mut memory = ArchiveMemory::birth(template.clone(), cfg, 8, 2).unwrap();
+        let mut old = template.clone();
+        let x = [1.0, 0.0];
+        let y = [-1.0, 0.0];
+        for _ in 0..64 {
+            memory.model.observe(&x, &x, 100_000, 100_000).unwrap();
+            old.observe(&x, &y, 100_000, 100_000).unwrap();
+        }
+        memory.clock = 16;
+        memory.last_saved = 8;
+        memory.archive.push(Trace {
+            model: old,
+            typical: 0.001,
+            last_used: 8,
+        });
+        memory.pending = Some((0, 1));
+        let outgoing = memory.model.checkpoint();
+        let window = [(x.as_slice(), y.as_slice()); 8];
+        let before = memory.checkpoint();
+        assert!(
+            memory
+                .observe_window_with(&window, RecallPolicy::Exchange, 1, 100_000)
+                .is_err()
+        );
+        assert_eq!(before, memory.checkpoint());
+        let r = memory
+            .observe_window_with(&window, RecallPolicy::Fuse, 1_000_000, 262_144)
+            .unwrap();
+        assert!(r.recalled && r.preserved && r.fusion_attempted && !r.fused);
+        assert!(r.predictions.iter().all(|v| v[0] > 0.99));
+        assert_eq!(memory.archive[0].model.checkpoint(), outgoing);
+        assert!(memory.predict(&x).unwrap()[0] < -0.99);
+        let saved = memory.checkpoint();
+        assert_eq!(ArchiveMemory::restore(&saved).unwrap().checkpoint(), saved);
+    }
     #[test]
     fn dormant_readout_reactivated_without_overwriting_or_leaking() {
         let genes = GrowthGenes {

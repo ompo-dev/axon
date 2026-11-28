@@ -166,6 +166,125 @@ struct EnergyGroup {
 }
 
 #[test]
+#[ignore = "real chronological evidence consolidation on existing public fixtures"]
+fn external_exact_evidence_consolidation() {
+    use super::super::growth::{EvidenceGraph, OnlineGenes, OnlineGraph};
+    let mut results = Vec::new();
+    for (dataset, path) in [
+        ("energy", ".axon-memory/uci-energy-20261128/protocol.json"),
+        ("sml", ".axon-memory/uci-sml2010-20261128/protocol.json"),
+    ] {
+        let fixture: EnergyFixture = serde_json::from_reader(File::open(path).unwrap()).unwrap();
+        for group in fixture.groups {
+            let gaps: BTreeSet<_> = group.gaps.into_iter().collect();
+            let all: Vec<Pair> = group
+                .values
+                .windows(2)
+                .enumerate()
+                .filter(|(i, _)| !gaps.contains(i))
+                .map(|(_, v)| (v[0], v[1]))
+                .collect();
+            let prefix = fixture.warmup_transitions;
+            let genes = GrowthGenes {
+                seed: 907,
+                dimensions: 6,
+                max_links: 8,
+                proposals: 48,
+            };
+            let mut parent = Graph::birth(genes).unwrap();
+            let ancestral = fit(&mut parent, &all[..prefix], 4, GrowthPolicy::Experience);
+            let structure = parent.structure();
+            let cut = prefix + (all.len() - prefix) * 4 / 5;
+            let data = &all[prefix..cut];
+            let reserve = &all[cut..];
+            let config = OnlineGenes {
+                ridge: 0.05,
+                retention: 1.0,
+                innovation_limit: None,
+            };
+            let mut reference = OnlineGraph::birth(genes, &structure, config).unwrap();
+            let mut direct_work = 0;
+            for (x, y) in data {
+                direct_work += reference
+                    .observe(x, y, 1_000_000, 262_144)
+                    .unwrap()
+                    .work_bound;
+            }
+            let mut parts = Vec::new();
+            let mut acquisition_work = 0;
+            let mut peak = 0;
+            let mut merge_work = 0;
+            let start = Instant::now();
+            for segment in 0..4 {
+                let lo = data.len() * segment / 4;
+                let hi = data.len() * (segment + 1) / 4;
+                let mut evidence =
+                    EvidenceGraph::birth(genes, &structure, config.ridge, 17, lo as u64).unwrap();
+                for (i, (x, y)) in data[lo..hi].iter().enumerate() {
+                    let r = evidence
+                        .observe((lo + i) as u64, x, y, 1_000_000, 262_144)
+                        .unwrap();
+                    acquisition_work += r.work_bound;
+                    peak = peak.max(r.payload_bound);
+                }
+                let b = evidence.checkpoint();
+                let restored = EvidenceGraph::restore(&b).unwrap();
+                assert_eq!(b, restored.checkpoint());
+                parts.push(restored);
+            }
+            // Merge pairs, then merge their two adjacent ranges.
+            for _ in 0..2 {
+                let mut next = Vec::new();
+                for pair in parts.as_chunks::<2>().0 {
+                    let (merged, r) = pair[0].merge(&pair[1], 10_000_000, 262_144).unwrap();
+                    assert!(r.accepted);
+                    merge_work += r.work_bound;
+                    peak = peak.max(r.payload_bound);
+                    let merged = merged.unwrap();
+                    let b = merged.checkpoint();
+                    let restored = EvidenceGraph::restore(&b).unwrap();
+                    assert_eq!(b, restored.checkpoint());
+                    next.push(restored);
+                }
+                parts = next;
+            }
+            let merged = parts.pop().unwrap();
+            assert_eq!(merged.observations(), data.len() as u64);
+            let mut max_abs = 0.0_f64;
+            let mut mse = 0.0;
+            let mut persistence = 0.0;
+            let mut mse_reference = 0.0;
+            for (x, y) in reserve {
+                let p = merged.predict(x).unwrap();
+                let q = reference.predict(x).unwrap();
+                for ((&a, &b), (&x, &y)) in p.iter().zip(&q).zip(x.iter().zip(y)) {
+                    max_abs = max_abs.max((a - b).abs());
+                    mse += (a - f64::from(y)).powi(2);
+                    mse_reference += (b - f64::from(y)).powi(2);
+                    persistence += (f64::from(x) - f64::from(y)).powi(2);
+                }
+            }
+            assert!(
+                max_abs < 1e-6,
+                "real fusion discrepancy {dataset}/{}: {max_abs}",
+                group.name
+            );
+            results.push(serde_json::json!({"dataset":dataset,"group":group.name,"training":data.len(),"reserve":reserve.len(),
+                "max_prediction_difference":max_abs,"mse":mse/(reserve.len()*6) as f64,
+                "reference_mse":mse_reference/(reserve.len()*6) as f64,"relative_mse":mse/persistence,
+                "direct_work":direct_work,"acquisition_work":acquisition_work,"merge_work":merge_work,
+                "ancestral_work":ancestral.0,"peak":peak,"payload":merged.payload_bytes(),"checkpoint_bytes":merged.checkpoint().len(),
+                "elapsed_ns":start.elapsed().as_nanos()}));
+        }
+    }
+    assert_eq!(results.len(), 5);
+    println!(
+        "AXON_REAL_EVIDENCE {}",
+        serde_json::to_string(&results).unwrap()
+    );
+}
+
+#[test]
 #[ignore = "prospective chronological public sensor stream"]
 fn external_energy_prequential() {
     use super::super::growth::{OnlineGenes, OnlineGraph, PredictionCompetition};

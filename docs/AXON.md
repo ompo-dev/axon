@@ -187,6 +187,7 @@ execucao. Uma mudanca neste texto nao cria uma capacidade no AXON.
 - [14.76 Plasticidade incremental, estabilidade e sensores cronologicos](#growth-online-20261128)
 - [14.77 Memoria de regimes e crescimento estrutural online](#growth-regimes-20261128)
 - [14.78 Reorganizacao e memoria estrutural integrada](#growth-reorganization-20261128)
+- [14.79 Fusao de informacao e consolidacao de evidencia](#growth-fusion-20261128)
 - [15. Pesquisa e referencias](#pesquisa)
 - [16. Manutencao desta fonte de verdade](#manutencao)
 - [17. Consolidacao, recuperacao e limites](#consolidacao)
@@ -11966,6 +11967,242 @@ MSE de busca nao mede generalizacao. Avaliar dados
 externos prospectivos, fusao de memorias, custos de
 ativacao e M1 de linguagem. Nao demonstramos vida,
 consciencia, inteligencia geral ou crescimento exponencial.
+
+<a id="growth-fusion-20261128"></a>
+### 14.79 Fusao de informacao e consolidacao de evidencia (2026-11-28)
+
+**Fusao conservadora:** `OnlineGraph::fuse` forma uma
+uniao topologica com fechamento de dependencias e
+coordenadas remapeadas. Respeita max_links, genes,
+configuracao e igualdade de calibracao em coordenadas
+compartilhadas. Recusa uniao que nao cabe ou calibracao
+incompativel. Sobre a uniao K, combina objetivos
+quadraticos (1-w)||R_A P_A x-Z_A||² + w||R_B P_B x-Z_B||²
+com 0<w<1, mediante QR dos fatores empilhados ponderados.
+Reutiliza triangularizacao extraida da poda. Colunas
+desconhecidas nao sao medidas: zero de informacao.
+Nao equivale a unir todos os exemplos originais. Em
+historicos sobrepostos a media convexa evita somar duas
+vezes a mesma matriz; nao prova deduplicacao exata ou
+independencia. Contador de observacoes do resultado
+e max dos dois horizontes, nao cardinalidade unica.
+Contrato compara R/Z de autofusao e R^TR/R^TZ em
+uniao de topologias diferentes, tolerancia 1e-9.
+
+**Recall reciproco:** `ArchiveMemory::observe_window_with`
+tem politicas Replace (comportamento anterior), Exchange
+(preserva checkpoint de saida no slot recuperado) e Fuse
+(tenta uniao conservadora com peso .75 para o readout
+recuperado; aceita somente se perda local nao exceder
+1.05 vezes a do recuperado mais piso pequeno nas duas
+metades do bloco). A escolha e externa, nao descoberta
+autonoma. Predicoes reportadas sao anteriores ao feedback.
+Politica nao faz parte de AXGA0001; chamador deve repetir
+a mesma politica apos restore. Preservar saida pode
+eliminar snapshot antigo do slot, capacidade nao cresce.
+Verificacoes e tentativas de fusao sao cobradas.
+Contrato de troca conserva estado de saida byte a byte,
+recusa fusao incompatível com o feedback, verifica rollback
+de cota e checkpoint.
+
+**Prospectivo recorrente:** 24 novos mundos (lineages
+8..11), protocolo ABCABC da secao 14.78, sete politicas,
+2.304 observacoes, blocos de oito, metade contaminados.
+168 avaliacoes, 387.072 observacoes processadas.
+
+| Politica | MSE global | Estritos /55296 | Trabalho estimado | Recalls | Preservados | Fusoes aceitas |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| afim | .00828558 | 15239 | 2967552 | 0 | 0 | 0 |
+| crescer | .00548240 | 16309 | 10378277 | 0 | 0 | 0 |
+| seletiva | .00583519 | 17537 | 18674136 | 0 | 0 | 0 |
+| integrada | .00523880 | 20410 | 19314391 | 51 | 0 | 0 |
+| integrada-ranked | .00523974 | 20114 | 18464223 | 46 | 0 | 0 |
+| troca | .00527498 | 20038 | 18534401 | 41 | 41 | 0 |
+| troca + fusao | .00528158 | 20025 | 18697817 | 41 | 41 | 2 |
+
+Preservacao confirmada, mas 2/41 tentativas de fusao
+aceitas, e MSE ligeiramente pior que controle ranked.
+Nao promover como comportamento universal. A vantagem
+de conservar estados precisa ser avaliada em horizontes
+mais longos e sob distribuicoes que exigem conhecimento
+complementar, nao apenas regimes contraditorios.
+
+**Composicao independente (diagnostico):** 24 mundos
+novos, seis pares de familias (bilinear, quadratica,
+cubica, saturante, mista), quatro coeficientes/variacoes.
+Entradas 4D, dois canais de saida ativos; cada segmento
+ve 96 observacoes com metade dos eixos zero. Os labels
+vem de soma de duas leis ocultas; estruturas crescem a
+partir dessas observacoes (ate 4 por ramo), nao recebem
+lei, classe ou mapeamento de dominio. Cada ramo treina
+seu QR depois de desenvolver topologia sobre as mesmas
+96 amostras. Controle conjunto desenvolve ate 8 canais
+com 192 amostras e atualiza QR. Reserva 128 entradas em
+cada um dos dois suportes e 128 com todos os eixos
+variando (composicao nunca vista). 9.216 chaves de prova,
+55.296 predicoes de seis politicas. Nao independente
+entre politicas; mesmo conjunto de teste.
+
+| Dominio | Ramo A | Ramo B | Media | Soma | Fusao convexa | Conjunto |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | .01215976 | .08967041 | .03025125 | .01522336 | .01337574 | .00468412 |
+| B | .07247173 | .00563465 | .02210663 | .01337789 | .00807016 | .00365366 |
+| AB inedito | .07562333 | .09109029 | .05028291 | .01686588 | .02141034 | .00839943 |
+
+Fusao convexa perde para soma em AB e para conjunto
+nos tres dominios. Custo medio dos dois ramos 9.805.120,
+fusao 120.601, conjunto 25.430.272 estimados; nao
+igualdade de precisao/compute. Motivo investigado:
+cross-statistics desconhecidas e aprendizado parcial
+em cada suporte. Nao interpretar uniao de topologias
+como garantia de composicao cognitiva.
+
+**Consolidacao exata (opt-in):** `EvidenceGraph` em
+`src/structural_synaptic_growth_online_evidence.rs`.
+Topologia fixa, features brutas, sem clipping ou
+esquecimento (retencao 1). Mantem QR de dados sem ridge
+alem do readout regularizado, e mascara de eixos que
+tiveram valor diferente de zero. Identifica um segmento
+[start,start+count) de um fluxo fornecido pelo chamador.
+Observacao deve ser ordinal seguinte; merge apenas
+segmentos adjacentes do mesmo fluxo, nao sobrepostos.
+Nao autentica a identidade ou verdade das observacoes.
+Nao guarda linhas historicas; a mascara prova apenas
+que certo eixo permaneceu zero no segmento.
+
+Para uniao estrutural, internacao de expressoes DAG
+substitui eixos inativos por zero e simplifica
+operacoes constantes/identidades (sem reordenacao
+associativa). Se cada coluna da uniao e constante ou
+igual a uma coluna existente em cada suporte, eleva
+o fator de dados a essas coordenadas por mapeamento
+linear exato. Colunas desconhecidas causam recusa,
+nao inventa cross-statistics. QR acumula fatores
+elevados, aplica um unico ridge e resolve. Mantem
+contagem somada de segmentos disjuntos, e o individuo
+resultante pode continuar assimilando observacoes ou
+consolidar novo segmento adjacente. Exatidao da funcao
+objetivo matematica, nao igualdade de bits em ponto
+flutuante. A uniao ainda reutiliza a operacao convexa
+para construir o substrato antes de substituir seus
+fatores, portanto ha custo adicional a otimizar.
+Prova nao se estende a eixos que variaram, features
+desconhecidas, mudanca de topologia dentro do segmento,
+clipping, regulacao de faixa ou esquecimento.
+Checkpoint privado `AXGE0001` inclui fator de dados,
+modelo, identidade, inicio e mascara. Restore verifica
+checksum, contagem, limites, consistencia aproximada
+de R^TR, R^TZ e suporte; nao autentica proveniencia.
+Contratos de paridade com replay, recusa de sobreposicao
+e colunas desconhecidas, continuidade apos checkpoint,
+recusa de corrupcao e cota. Dados brutos ausentes do
+objeto; harness guarda exemplos para referencia.
+
+**Prospectivo exato:** mais 24 mundos, lineages 4..7,
+mesma especificacao de composicao, novos coeficientes e
+seeds. 24/24 unioes admitidas, 192 ordinais por uniao.
+Controle independente: readout sobre a mesma topologia
+da uniao, reajustado com todas as linhas dos dois
+segmentos (sem crescimento adicional). Maxima diferenca
+de predicao entre consolidacao e replay 8.993e-15 em
+9.216 consultas reservadas. Cotas e checksum validados.
+
+| Dominio | Soma | Convexa | Exata | Conjunto crescido | Estritos exata /3072 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | .01140313 | .00413182 | .00411887 | .00115989 | 1731 |
+| B | .00677919 | .00604438 | .00603740 | .00539207 | 1527 |
+| AB inedito | .00848912 | .01289845 | .01288084 | .00879159 | 1150 |
+
+Exata conserva as estatisticas da uniao, nao garante
+que topologia descoberta separadamente e a melhor
+para composicao. Soma vence exata em AB. Custo medio
+de consolidacao 285.039 vs 653.952 de replay sobre
+a mesma topologia (56,4% menor trabalho estimado).
+Considerando a manutencao dos fatores de dados, todo
+o ciclo dos dois ramos + merge custa 10.307.663 vs
+9.799.360 dos ramos simples + 653.952 de replay.
+Ganho total nessa comparacao ~1,4%, nao 56,4%.
+Controle conjunto 25.416.704, com erro diferente.
+Payload numerico medio exato 2.351 B vs 1.468 B no
+controle conjunto (topologias tambem diferentes).
+Nao RSS, FLOPs, energia nem velocidade garantida.
+Sem fusao automatica de evidencia no ArchiveMemory;
+modo exato independente, exige fluxo contiguo e
+topologia fixa. Sem certificacao M1/AGI.
+
+**Evidencias:** `.axon-memory/reciprocal-structural-memory-20261128.log`,
+`.axon-memory/complementary-information-fusion-20261128.log`,
+`.axon-memory/exact-evidence-fusion-20261128.log`,
+`.axon-memory/evidence-final-lib-20261128.log`.
+
+**Consolidacao em sinais reais:** novo protocolo nos
+fixtures publicos ja utilizados na secao 14.76 (UCI
+Appliances Energy Prediction e SML2010; nao fontes novas).
+Tres grupos energy e dois SML, seis canais cada.
+Exclui gaps, usa primeiras 288 transicoes validas para
+formar topologia (maximo quatro conexoes) e nao as
+inclui na consolidacao. Normalizacao anterior do
+fixture continua congelada. Divide o restante
+cronologicamente 80% treino / 20% reserva; quatro
+segmentos adjacentes de treino por grupo, sem feedback
+na reserva. QR com ridge .05 e retencao 1, sem clipping.
+Treina 20 readouts de evidencia, restaura checkpoints
+de cada um, consolida pares e depois os dois resultados
+(15 merges) e restaura apos cada merge. Controle
+independente online sobre mesma topologia e todo o
+treino cronologico. Nao usa dados reservados nas escolhas.
+
+| Grupo | Treino | Reserva | MSE | MSE/persistencia | Max delta vs replay |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| energy-indoor | 15556 | 3890 | .0050747244 | .901926 | 5.060e-14 |
+| indoor | 15556 | 3890 | .0025538398 | 1.029413 | 1.439e-13 |
+| weather | 15556 | 3890 | .0053345687 | .825272 | 1.084e-13 |
+| indoor-sml | 3076 | 769 | .0009406010 | .954665 | 1.510e-14 |
+| outdoor-sml | 3076 | 769 | .0125935925 | .885336 | 7.772e-15 |
+
+Total 52.820 transicoes de treino, 13.208 reservadas.
+15/15 merges aceitos; 35 checkpoints de segmentos e
+fusoes restaurados; maior diferenca 1.439e-13 em
+79.248 componentes previstos. Quatro de cinco grupos
+superam persistencia; nao e comparacao com melhor
+aprendiz online da secao 14.76 nem prova de inteligencia.
+Consolidacao 8.448.720 unidades estimadas vs 180.010.560
+para reajustar readout com todas as linhas (95,3%
+menor trabalho marginal). A aquisicao dos fatores
+de evidencia custa 281.002.400, total com merge
+289.451.120, 60,8% acima do treino direto. Portanto
+beneficio e consolidar segmentos ja adquiridos sem
+transferir exemplos, nao treinamento total mais barato.
+Custo de topologia 17.539.200 por grupo, comum, excluido
+dos totais de readout. Payload final 2.664 B e checkpoint
+2.252 B por grupo; pico estimado de operacao 55.792 B,
+nao pico do harness com todos os segmentos em RAM.
+Nao medimos RSS, energia, throughput de release ou
+privacidade contra inferencia a partir das estatisticas.
+
+Log `.axon-memory/external-exact-evidence-20261128.log`.
+283/283 testes regulares de biblioteca aprovados, 25
+pesados ignorados por padrao; quatro novas baterias
+pesadas executadas explicitamente. Clippy all-features/
+all-targets -D warnings e check sem features aprovados.
+Reteste dos cinco grupos reais com todas as metricas
+identicas (exceto tempo), apos correcao de lint.
+Logs `.axon-memory/external-exact-evidence-retest-20261128.log`
+e `.axon-memory/evidence-real-retest-lib-20261128.log`.
+Suite integral de integracao nao executada. Reproduzir:
+```text
+cargo test --all-features --lib online::reciprocal_structural_memory_prospective -- --ignored --nocapture
+cargo test --all-features --lib online::complementary_information_fusion_prospective -- --ignored --nocapture
+cargo test --all-features --lib online::exact_evidence_fusion_prospective -- --ignored --nocapture
+cargo test --all-features --lib sensors::external_exact_evidence_consolidation -- --ignored --nocapture
+```
+Proximos limites: reduzir fator redundante e custo
+de construcao da uniao, integrar evidencia exata com
+desenvolvimento estrutural e esquecimento sem inventar
+historico, ampliar certificacao de proveniencia, melhorar
+composicao prospectiva e avaliar corpus independente M1.
+Nao houve demonstracao de vida, consciencia, AGI,
+aprendizagem exponencial ou M1 concluido.
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
