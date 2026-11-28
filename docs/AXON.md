@@ -178,6 +178,10 @@ execucao. Uma mudanca neste texto nao cria uma capacidade no AXON.
 - [14.67 Representacao quadratica e retencao](#nonlinear-retention-20261128)
 - [14.68 Representacao cubica, base ortogonal e replay seletivo](#cubic-replay-20261128)
 - [14.69 Auditoria pesada: diversidade, interferencia e extrapolacao](#synaptic-stress-20261128)
+- [14.70 Robustez, calibracao e deriva verificada](#confidence-20261128)
+- [14.71 Monitor sequencial de deriva com feedback parcial](#sequential-drift-20261128)
+- [14.72 Selecao de representacao com orcamento pareado](#budgeted-selection-20261128)
+- [14.73 Crescimento estrutural a partir de experiencia](#structural-growth-20261128)
 - [15. Pesquisa e referencias](#pesquisa)
 - [16. Manutencao desta fonte de verdade](#manutencao)
 - [17. Consolidacao, recuperacao e limites](#consolidacao)
@@ -232,6 +236,39 @@ necessidade -> observacao -> hipoteses -> experimentacao -> estrutura candidata
 ## 2. Seed, Motor E Individuo
 
 ### 2.1 Clarificacao Mais Recente Do Usuario
+
+**Diretriz de emergencia (2026-11-28).** A ambicao central e um
+individuo digital que se desenvolva de maneira analoga a um ser vivo:
+perceber, agir, experimentar, adaptar-se ao ambiente e adquirir novas
+capacidades ao longo da propria existencia. O motor oferece as
+condicoes e mecanismos elementares de desenvolvimento; nao deve
+prescrever a personalidade, o conhecimento, as estrategias ou a
+solucao especifica que o individuo deveria desenvolver. A analogia
+orienta a engenharia, nao constitui evidencia de vida ou consciencia.
+
+Priorizar mecanismos gerais de plasticidade, memoria, composicao,
+variacao hereditaria e interacao com o ambiente. A seed pode carregar
+organizacao inata e capacidades efetivamente evoluidas ou consolidadas,
+sem incorporar a experiencia privada de outro individuo por padrao.
+O ambiente oferece observacoes, consequencias, recursos e desafios;
+o feedback precisa ser verificavel e nao pode ser confundido com
+uma resposta ou estrategia introduzida pelo avaliador.
+
+Os mapas afim, polinomial, Legendre e Fourier, as politicas de replay,
+os detectores e o seletor finito das rodadas recentes sao mecanismos
+propostos pelo engenheiro, nao capacidades emergentes em si.
+Continuam uteis como controles e primitivas experimentais, mas o
+proximo criterio e demonstrar que o individuo consegue construir,
+modificar, combinar ou abandonar representacoes e estrategias
+pelas proprias experiencias, com limites de recursos e autoridade.
+Nao promover o simples aumento do catalogo de regras como evolucao
+cognitiva. Comparar nascimento sem habilidade especifica, aquisicao,
+retencao, transferencia a problemas nao antecipados e heranca
+verificada; cobrar tambem o custo da descoberta e da selecao.
+Registrar o que foi fornecido pelo motor, o que foi herdado e o que
+foi adquirido, incluindo fracassos e controles sem plasticidade.
+Emergencia permanece uma hipotese a testar, nao um resultado
+automatico de complexidade ou aleatoriedade.
 
 A seed NAO precisa permanecer vazia de capacidades para sempre. Inicialmente
 variantes podem ser pouco uteis e acertar por acaso. Variacoes hereditarias que
@@ -10749,6 +10786,356 @@ por default mas executados explicitamente. A tentativa de suite
 integral foi interrompida apos mais de cinco minutos de compilacao
 sem chegar aos testes no Windows; nao ha resultado integral.
 Sem promocao de M1, sem alegacao de AGI.
+
+<a id="confidence-20261128"></a>
+### 14.70 Robustez, calibracao e deriva verificada (2026-11-28)
+
+Regra opt-in `robust-quartic-delta`: mesmas features que
+`bounded-quartic-delta`, mas residuo de cada coordenada limitado
+a [-0,15,+0,15] antes de NLMS (influencia Huber). O limite e um
+prior fixo em unidades do alvo, nao detector de erro nem
+estimativa adaptativa de escala. A regra pode desacelerar o
+aprendizado de sinais grandes validos. Seed continua imutavel;
+codigo e checkpoints antigos nao mudam. Nao promover globalmente.
+
+`structural_synaptic_confidence.rs`: `Calibrated::fit` usa modelo
+e estado emprestados imutavelmente, chaves observadas (1..512)
+e 32..512 pares de calibracao rotulados separados do treino e da
+selecao. Para cada vetor, score = max_j |y_j - pred_j|.
+Raio = estatistica de ordem ceil((n+1)(1-alpha)), recusando
+amostras insuficientes; quantil finito em vez de alegar confianca
+infinita. `query` retorna previsao, raio e decisao: fora do
+intervalo observado, raio maior que tolerancia, ou aceito.
+As referencias emprestadas impedem atualizacao do estado
+enquanto a calibracao estiver viva. Cotas incluem estimativa
+local de ranges, vetor de residuos e consultas; excluem dados
+do chamador, journal e processo completo. Nao e probabilidade
+individual, nem garantia de cobertura condicional, nem prova de
+verdade. Cobertura marginal depende de permutabilidade,
+que nao vale automaticamente para deriva, selecao ou series.
+Referencias: https://arxiv.org/abs/2411.11824 e
+https://www.jmlr.org/papers/volume25/23-1553/23-1553.pdf.
+
+**Prospectivo:** mundos 8..11 (limpo, ruido uniforme ate .03,
+outliers ate .5 a cada 11a amostra, e contaminacao ate 1.5 a
+cada 5a amostra), oito familias, cinco regras, replay ciclico,
+quatro fases, 384 escritas/fase. 160 campanhas, 245.760 escritas,
+32 mundos novos, 4096 testes IID e 4096 OOD por regra.
+Calibracao independente: 24 exemplos limpos por fase, 96 total.
+Validacao para selecao tambem independente. Split 5: alvos
+deslocados por +0,35 em todas as coordenadas, entradas IID,
+para avaliar mudanca de funcao nao visivel nas entradas.
+Todos os seis splits verificados quanto a chaves distintas.
+Alpha=0,1, tolerancia absoluta por coordenada 0,2.
+
+| Regra | MSE IID | IID <=1e-2 | MSE OOD | Raio mediano | Aceitos IID | Cobertos IID | Aceitos ruins IID |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| affine | .07521556 | 1579 | .85810566 | .52446 | 882 | 3799 | 38 |
+| quadratic | .03780676 | 2196 | .97780284 | .27524 | 1261 | 3764 | 25 |
+| legendre | .03950074 | 2430 | 2.89820830 | .20763 | 1759 | 3707 | 25 |
+| bounded quartic | .03810379 | 2614 | .78288177 | .20012 | 2009 | 3708 | 41 |
+| robust quartic | .01114965 | 3374 | .54066674 | .15997 | 2262 | 3736 | 33 |
+| seletor | .01128573 | 3348 | .50039729 | .15281 | 2388 | 3742 | 37 |
+
+Contaminacao severa: MSE IID bounded .12125427 -> robust
+.01888812 (-84,4%); nos mundos limpos .00829155 -> .00794328.
+Ruido leve .00907392 -> .00815698; outliers leves
+.01379541 -> .00961019. No total robust 3374/4096 aproximados,
+mas apenas 431/4096 no limiar estrito 1e-4. OOD de todas as
+regras 4096/4096 recusados por range (extrapolacao extrema);
+isso nao prova deteccao de toda novidade. Robust: cobertura
+IID 3736/4096 (91,21%), aceita 2262/4096 e 33 destes excedem
+tolerancia. Deriva de alvo: 2260/4096 aceitos, todos ruins;
+nao confiar na calibracao sob mudanca de funcao.
+
+`scripts/audit-confidence.py`: escolhe, por mundo, menor custo
+entre regras com MSE de validacao <= 110% do melhor. Sem acesso
+ao IID/OOD para decidir. Selecao: 13 robust, 6 bounded, 5
+quadratic, 4 legendre, 4 affine. MSE IID .01128573 vs .01114965
+robust (+1,22%), trabalho de treinamento do escolhido
+3.118.111 vs 4.102.649 (-24,0%); custo real da busca completa
+425.199.387 unidades de trabalho nas 160 campanhas. A economia
+do escolhido nao equivale a economia end-to-end. Seletor
+ainda e harness externo e nao evolucao de representacao no motor.
+Calibracao: ~126.029 unidades por campanha robust, pico local
+estimado 4.641 B, inclui buffers internos, nao conjunto de treino.
+
+`DriftMonitor`: alerta latched em blocos nao sobrepostos de
+oito resultados verificados, quatro ou mais erros acima do
+raio calibrado; sem feedback nao ha deteccao garantida.
+Os parametros sao impostos; sem promessa estatistica de taxa
+de falsos alarmes. Requer proveniencia e ordem de verificacoes
+do chamador. Nao altera seed/estado automaticamente.
+Resultados da repeticao: alarmes em 32/32 fluxos de deriva
+robust, mediana 8 e maximo 32 verificacoes. Em fluxos IID
+estaveis, 9/32 dispararam (falsos alarmes no horizonte de
+128 observacoes); portanto o limiar nao e apto para
+recalibracao automatica sem uma politica mais rigorosa.
+Controles affine 30/32 deriva e 8/32 IID; quadratic 30/32
+e 8/32; legendre 31/32 e 7/32; bounded 29/32 e 7/32.
+264/264 testes unitarios regulares aprovados, tres campanhas
+pesadas marcadas ignored; a campanha de confianca foi
+executada explicitamente duas vezes (mesmos mundos, nao
+evidencia independente adicional). Clippy all-features/all-targets
+-D warnings e check sem features aprovados. Suite integral nao repetida.
+
+Logs: `.axon-memory/confidence-prospective-20261128.log`,
+`.axon-memory/confidence-report-20261128.json`. Repeticao
+com monitor em `.axon-memory/confidence-monitor-20261128.log`.
+Comandos:
+```text
+cargo test --all-features --lib stress_tests::confidence_robustness_prospective -- --ignored --nocapture
+python scripts/audit-confidence.py <log> <novo-relatorio.json>
+```
+Dados sinteticos; sem certificacao M1. Proximo: calibracao
+por contexto e escala, verificacao de deriva com feedback
+parcial/demorado, selecao sob orcamento total, corpus externo.
+
+<a id="sequential-drift-20261128"></a>
+### 14.71 Monitor sequencial de deriva com feedback parcial (2026-11-28)
+
+`SequentialDrift` e uma alternativa opt-in ao monitor de blocos.
+Mantem um acumulador logaritmico da soma das razoes de verossimilhanca
+para todos os pontos possiveis de mudanca num horizonte H <= 4096.
+Para cada erro acima do raio calibrado, multiplicador p1/p0;
+caso contrario, (1-p1)/(1-p0). S_t=(S_(t-1)+1)*multiplicador;
+E_t=(S_t+H-t)/H. Alarme persistente quando E_t >= 1/alpha.
+Memoria e trabalho por feedback O(1), excluindo a consulta e
+comparacao vetorial. Nao treina nem altera o individuo.
+Sob limite condicional de probabilidade de erro p0, E_t e um
+supermartingal nao negativo; controle de risco de cruzamento.
+`from_reference` usa limite superior de Hoeffding calculado
+com feedback independente e risco adicional. O limite exige
+referencia representativa e independente, e o controle sequencial
+exige limite condicional valido durante o fluxo; nao decorre
+automaticamente de cobertura conformal marginal. A soma dos
+riscos nominais e 5% no experimento (2,5% referencia + 2,5%
+alarme). Sem garantia para contextos dependentes ou feedback
+selecionado de forma informativa. Chamador preserva ordem,
+unicidade e proveniencia. Referencia: Shin/Ramdas/Rinaldo,
+https://arxiv.org/abs/2203.03532 (inspiracao, nao reproducao).
+
+**Prospectivo:** 32 mundos novos (12..15, oito familias,
+limpo/ruido/outliers/contaminacao severa). Regra robust-quartic,
+quatro fases, 1.536 escritas por mundo (49.152 totais).
+384 exemplos de treino, 96 calibracao, 128 referencia,
+256 estaveis e 256 candidatos deslocados, chaves disjuntas.
+192 fluxos pareados entre monitores: estavel, mudanca abrupta
++0,35 apos 64 observacoes, ou aumento gradual ate +0,35
+em 96 observacoes. Feedback completo ou 25% com rotacao
+de contexto, atraso fixo simulado de oito previsoes.
+Nao e implementacao de fila de feedback real. O relogio do
+detector conta verificacoes, nunca labels ausentes.
+
+| Cenário | Feedback | Alarmes anteriores/novo | Detectados apos inicio anteriores/novo | Mediana atraso anteriores/novo |
+| --- | --- | --- | --- | --- |
+| Estavel | 100% | 4/32 vs 0/32 | n/a | n/a |
+| Estavel | 25% | 0/32 vs 0/32 | n/a | n/a |
+| Abrupta | 100% | 1/32 vs 0/32 antes da mudanca | 30/32 vs 30/32 | 15 vs 15 |
+| Abrupta | 25% | 0/32 vs 0/32 antes da mudanca | 31/32 vs 29/32 | 39 vs 29 |
+| Gradual | 100% | 1/32 vs 0/32 antes da mudanca | 30/32 vs 29/32 | 39 vs 42 |
+| Gradual | 25% | 0/32 vs 0/32 antes da mudanca | 30/32 vs 28/32 | 55 vs 58,5 |
+
+Atraso inclui oito previsoes de entrega; mediana apenas entre
+fluxos detectados, nao penaliza os nao detectados. Nao afirmar
+superioridade universal: detector mais conservador, perde alguns
+casos. A primeira execucao parcial amostrava apenas contexto
+zero; corrigida para alternar contextos. Logs da primeira
+execucao preservados; tabela usa repeticao corrigida.
+
+Controle Bernoulli com p0 conhecido e horizonte 256:
+30.000 simulacoes (10.000 por p0), risco nominal 0,025.
+p0 0,1: 113/10000; p0 0,2: 142/10000; p0 0,4: 186/10000.
+Resultados empiricos sob null simulada, nao medida de risco
+em ambientes reais. Teste de recorrencia compara com soma
+explicita, teste de horizonte e alarme persistente. Biblioteca:
+267/267 testes regulares aprovados, Clippy all-features/all-targets
+-D warnings e check sem features aprovados apos mover o modulo de
+testes para o fim do arquivo; quatro pesados ignored
+por padrao; o novo prospectivo executado explicitamente.
+Suite integral nao reexecutada. M1 aberto.
+
+Logs: `.axon-memory/sequential-drift-20261128.log` (primeira),
+`.axon-memory/sequential-drift-balanced-20261128.log` (corrigida),
+`.axon-memory/sequential-null-20261128.log`,
+`.axon-memory/sequential-final-lib-20261128.log`.
+Proximo: seletor de representacoes com pilotos limitados
+e custo total contabilizado; feedback atrasado real, decisoes
+de reaprendizagem separadas dos alarmes.
+
+<a id="budgeted-selection-20261128"></a>
+### 14.72 Selecao de representacao com orcamento pareado (2026-11-28)
+
+`select_representation` e um seletor serial do nucleo, opt-in,
+em `src/structural_synaptic_selection.rs`. Recebe ate oito
+genomas candidatos, treino verificado e validacao separada
+fornecidos pelo chamador. Treina cada candidato por uma quantidade
+fixa de escritas; seleciona menor MSE de validacao (empate:
+ordem dos candidatos), devolve modelo e estado aprendido do
+vencedor, descarta demais. Nao aceita conjunto de teste nem
+familia do problema. Nao altera um individuo preexistente.
+Orcamento total inclui transicoes de todos os candidatos e
+consultas/calculo de MSE. Orcamento local contabiliza modelo
+e estado retidos do melhor anterior, modelo atual, scratch
+da transicao e recibos. Nao e RSS; construcao/codec, alocador,
+IO, verificacao de proveniencia e dados do chamador excluidos.
+Proveniencia e disjuncao entre splits sao responsabilidade
+do chamador (verificadas no harness). Se a busca inteira nao
+cabe no orcamento, recusa sem devolver um vencedor parcial.
+Ainda nao ha selecao autonoma de familias de representacao,
+mutacao aberta ou substituicao ao longo da vida.
+
+**Prospectivo:** mundos 16..19 (limpo, ruido, outliers e
+contaminacao severa), oito familias da bateria 14.69.
+Cinco regras fixas: affine, quadratic, legendre, bounded quartic,
+robust quartic; sexta politica seleciona entre as cinco apos
+48 escritas e 24 validacoes por candidato na primeira fase,
+sem familia ou acesso a fases futuras. Continua com estado
+vencedor, sem reiniciar. Quatro fases de teto 1.100.000
+unidades de trabalho cada; custo piloto inteiro debitado
+da primeira fase. Demais politicas usam o mesmo teto,
+portanto quantidade de escritas difere. Replay ciclico
+nas fases posteriores, buffer de 24 exemplos por fase,
+maximo 2.304 B de payload. 96 neuronios/4 dimensoes, eta .5.
+Chaves distintas entre treino/validacao/IID/OOD; 32 mundos,
+192 campanhas, 609.656 escritas incluindo perdedores.
+4096 casos IID e 4096 OOD por politica. Reserva nao seleciona.
+Trabalho de tentativas recusadas, criacao dos modelos e
+avaliacao final nao esta na cota; sem alegacao de igualdade
+de latencia/energia ou custo computacional fisico.
+
+| Politica | MSE IID | IID <=1e-4 | IID <=1e-2 | MSE OOD | OOD <=1e-4 | OOD <=1e-2 | Trabalho medio total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| affine | .05193954 | 215 | 1793 | .80317016 | 138 | 403 | 4398575 |
+| quadratic | .04459075 | 485 | 2300 | 1.00161958 | 259 | 594 | 4396413 |
+| legendre | .03790752 | 691 | 2473 | 2.93744391 | 66 | 546 | 4396240 |
+| bounded quartic | .03989540 | 445 | 2623 | .74542029 | 9 | 453 | 4399276 |
+| robust quartic | .01030406 | 435 | 3362 | .50156755 | 15 | 506 | 4391124 |
+| seletor | .01526769 | 709 | 3173 | .59995320 | 158 | 900 | 4396308 |
+
+Seletor escolheu 8 Legendre, 8 bounded quartic, 7 robust
+quartic, 6 affine e 3 quadratic. Busca media 498.840 unidades
+(11,35% do trabalho total do seletor), pico local contabilizado
+11.204 B vs 7.090 B nas regras fixas, sem buffer do chamador.
+Mediana debug de treino e criacao 42,16 ms seletor, 39,53 ms
+robust fixo (nao benchmark de release). Seletor vence em
+acertos estritos IID e aproximados OOD, nao em MSE nem
+acertos estritos OOD. Robust quartic continua melhor MSE
+global e maior contagem aproximada IID. Nenhuma promocao
+automatica. A selecao prematura com um unico contexto pode
+prejudicar generalizacao; proximo teste deve considerar
+evidencia de multiplos contextos, custo pareado e retencao
+ao trocar representacao. Nao confundir selecao finita de
+regras implementadas com descoberta de arquitetura nova.
+
+Contrato de selecao: custo dos perdedores, estado aprendido
+do vencedor, recusa por trabalho/memoria. Campanha explicita
+`cargo test --all-features --lib stress_tests::budgeted_representation_prospective -- --ignored --nocapture`.
+Log `.axon-memory/budgeted-selection-20261128.log`.
+Biblioteca: 268/268 testes regulares aprovados, cinco campanhas
+pesadas ignoradas por padrao. Clippy all-features/all-targets
+-D warnings e check sem features aprovados. Suite integral
+de integracao nao reexecutada.
+Dados sinteticos; M1 permanece aberto.
+
+<a id="structural-growth-20261128"></a>
+### 14.73 Crescimento estrutural a partir de experiencia (2026-11-28)
+
+Diretriz 2.1: o motor deve fornecer leis e mecanismos elementares,
+nao impor a habilidade final. Novo modulo experimental
+`src/structural_synaptic_growth.rs`, separado das regras fixas.
+`GrowthGenes` contem seed de propostas, dimensoes, limite de
+conexoes e propostas. Nascimento sem conexoes compostas e sem
+pesos aprendidos; entradas e constante constituem o substrato.
+Operacoes elementares admitidas: soma, produto, softsign.
+Propostas aleatorias podem combinar entradas ou canais previamente
+desenvolvidos; sem nome da tarefa, grau polinomial ou formula-alvo.
+A experiencia seleciona a conexao que mais reduz o residuo
+de treino apos ortogonalizacao por Gram-Schmidt modificado em duas
+passagens; o readout e ajustado por projecao. Controle de crescimento
+aleatorio aceita primeira direcao independente; controle afim
+ajusta pesos sem novos canais. Estrutura e readout persistem em
+memoria; readout e reajustado com experiencias acumuladas.
+Genes imutaveis. Transacao recusa cotas antes de alterar estado.
+Nao ha codec de retomada validado (JSON somente para inspecao),
+reproducao/heranca da estrutura, selecao endogena de objetivos,
+plasticidade local online ou poda. O chamador fornece feedback
+rotulado e chama desenvolvimento; criterio de selecao e imposto.
+Nao e emergencia irrestrita ou prova de vida/consciencia.
+
+Inspiracao: Fahlman/Lebiere, Cascade-Correlation
+(https://papers.nips.cc/paper_files/paper/1989/hash/69adc1e107f7f7d035d7baf04342e1ca-Abstract.html);
+Chen/Billings/Luo, orthogonal least squares
+(https://eprints.soton.ac.uk/251147/). Nao reproduzimos esses algoritmos.
+
+**Prospectivo:** 32 mundos 20..23 (oito familias, limpo,
+ruido, outliers, contaminacao severa), tres politicas, 96 campanhas.
+Quatro fases, 96 observacoes novas por fase, ate cinco conexoes
+por fase, 48 propostas por conexao, maximo 20 conexoes.
+Mesma seed em todas as oito familias de um mundo; chaves disjuntas
+entre treino/IID/OOD. 4096 exemplos finais por split/politica.
+Resultados reservados nunca orientam a formacao das conexoes.
+
+| Politica | MSE IID | IID <=1e-4 | IID <=1e-2 | MSE OOD | OOD <=1e-2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| afim refit | .03588730 | 327 | 2258 | .68555719 | 510 |
+| aleatorio | .02871695 | 323 | 2313 | 105081.62264 | 190 |
+| experiencia | .01143459 | 1273 | 3232 | 160992852.94188 | 556 |
+
+Experiencia: 29.424 propostas, media 18,875 conexoes; oito
+topologias distintas em cada grupo de mesma seed (32 no total).
+No mundo linear limpo, zero conexoes novas; em varios outros
+mundos, limite de 20 atingido. Ganho IID, mas extrapolacao
+catastrofica: nao promover a arquitetura bruta.
+Estimativa conservadora de trabalho medio total: 787.200 afim,
+116.294.400 aleatorio, 114.025.488 experiencia; pico estimado
+454.640 B crescimento, 176.240 B afim. Nao comparar essas
+estimativas com contadores de outros kernels como FLOPs ou
+como custo fisico pareado. Crescimento custa muito mais que
+refit afim; guarda todas as experiencias do individuo no
+harness, ate 384 pares, custo de IO e alocador nao incluido.
+
+**Regulacao prospectiva:** hipoteses apos primeira campanha:
+registrar limites min/max observados em cada canal bruto e
+ortogonalizado; limitar somente canais desenvolvidos na
+predicao, sem faixa especifica fornecida pelo host e sem
+alterar canais sensoriais/afins. A regra e opcional, pode
+introduzir vies/impedir extrapolacao correta. Teste de identidade
+em exemplos de treino. Novos mundos 24..27, 96 campanhas
+adicionais; comparar mesma estrutura com e sem regulacao,
+nao reescolher a topologia com os resultados reservados.
+
+| Politica | MSE IID | IID <=1e-4 | IID <=1e-2 | MSE OOD | OOD <=1e-4 | OOD <=1e-2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| afim | .03047946 | 359 | 2273 | .70867504 | 267 | 492 |
+| aleatorio bruto | .02528367 | 349 | 2480 | 48.93220283 | 128 | 185 |
+| aleatorio regulado | .02500638 | 348 | 2479 | .60312078 | 169 | 433 |
+| experiencia bruta | .01376021 | 1191 | 3167 | 200024059.02841 | 260 | 309 |
+| experiencia regulada | .01222102 | 1182 | 3162 | .49833824 | 140 | 470 |
+
+Pior MSE OOD da experiencia: 575410034357,188 -> 13,24624.
+Reducao dramatica do erro extremo e MSE IID ligeiramente
+menor; mas 470/4096 aproximados OOD contra 492/4096 do afim,
+140/4096 estritos contra 267/4096. Nao declarar resolvida a
+generalizacao. Experiencia regulada e mesmo grafo/pesos; so
+muda a leitura. Total 192 campanhas, 64 mundos e 768
+chamadas de desenvolvimento; nao sao atualizacoes sinapticas
+elementares. Comparacao apenas contra controles internos;
+precisa de regressao regularizada, custo pareado, mudanca de
+ambiente, transferencias e corpus externo. M1 permanece aberto.
+
+Logs preservados `.axon-memory/structural-growth-20261128.log`,
+`.axon-memory/regulated-growth-20261128.log`,
+`.axon-memory/structural-growth-lib-20261128.log`.
+Reproducao:
+```text
+cargo test --all-features --lib stress_tests::structural_growth_prospective -- --ignored --nocapture
+cargo test --all-features --lib stress_tests::regulated_growth_prospective -- --ignored --nocapture
+```
+269/269 testes regulares de biblioteca; sete campanhas pesadas
+ignored por padrao, duas novas executadas explicitamente.
+Clippy all-features/all-targets -D warnings e check sem features
+aprovados. Suite integral de integracao nao repetida.
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

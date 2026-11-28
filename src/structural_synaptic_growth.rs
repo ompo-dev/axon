@@ -1,0 +1,423 @@
+//! Experimental developmental graph. No task, polynomial degree, language
+//! or target formula appears in the genotype. The motor admits elementary
+//! compositions and verified experience selects connections.
+use super::{Error, random, vector};
+use serde::Serialize;
+
+const MAX_NODES: usize = 32;
+const MAX_SAMPLES: usize = 512;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Op {
+    Add,
+    Multiply,
+    Softsign,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Link {
+    pub op: Op,
+    pub left: usize,
+    pub right: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct GrowthGenes {
+    pub seed: u64,
+    pub dimensions: usize,
+    pub max_links: usize,
+    pub proposals: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GrowthPolicy {
+    Frozen,
+    Random,
+    Experience,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Graph {
+    genes: GrowthGenes,
+    rng: u64,
+    links: Vec<Link>,
+    // Orthogonalization transform and readout acquired from examples.
+    basis: Vec<Vec<f64>>,
+    weights: Vec<Vec<f64>>,
+    norm: Vec<f64>,
+    raw_ranges: Vec<(f64, f64)>,
+    basis_ranges: Vec<(f64, f64)>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct GrowthReceipt {
+    pub links_before: usize,
+    pub links_after: usize,
+    pub proposals: usize,
+    pub work_bound: usize,
+    pub local_payload_bound: usize,
+    pub training_mse: f64,
+}
+
+type Sample<'a> = (&'a [f32], &'a [f32]);
+type Column = Vec<f64>;
+
+fn operation(link: Link, values: &[f64]) -> f64 {
+    let a = values[link.left];
+    let b = values[link.right];
+    match link.op {
+        Op::Add => a + b,
+        Op::Multiply => a * b,
+        Op::Softsign => a / (1.0 + a.abs()),
+    }
+}
+
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+fn orthogonalize(mut col: Column, q: &[Column]) -> (Column, Vec<f64>, f64) {
+    let mut projection = vec![0.0; q.len()];
+    for _ in 0..2 {
+        for (i, b) in q.iter().enumerate() {
+            let c = dot(&col, b);
+            projection[i] += c;
+            for (x, y) in col.iter_mut().zip(b) {
+                *x -= c * y;
+            }
+        }
+    }
+    let norm = dot(&col, &col).sqrt();
+    if norm > 1e-7 {
+        for x in &mut col {
+            *x /= norm;
+        }
+    } else {
+        col.fill(0.0);
+    }
+    (col, projection, norm)
+}
+
+impl Graph {
+    pub fn birth(genes: GrowthGenes) -> Result<Self, Error> {
+        if genes.seed == 0
+            || !(2..=8).contains(&genes.dimensions)
+            || genes.max_links > MAX_NODES - genes.dimensions - 1
+            || !(1..=64).contains(&genes.proposals)
+        {
+            return Err(Error::Invalid("growth genes"));
+        }
+        Ok(Self {
+            genes,
+            rng: genes.seed,
+            links: vec![],
+            basis: vec![],
+            weights: vec![],
+            norm: vec![],
+            raw_ranges: vec![],
+            basis_ranges: vec![],
+        })
+    }
+    pub fn genes(&self) -> GrowthGenes {
+        self.genes
+    }
+    pub fn links(&self) -> &[Link] {
+        &self.links
+    }
+
+    fn raw(&self, x: &[f32]) -> Result<Vec<f64>, Error> {
+        self.raw_with(x, false)
+    }
+
+    fn raw_with(&self, x: &[f32], regulated: bool) -> Result<Vec<f64>, Error> {
+        vector(x, self.genes.dimensions)?;
+        let mut r = vec![1.0];
+        r.extend(x.iter().map(|&v| f64::from(v)));
+        for &link in &self.links {
+            let mut v = operation(link, &r);
+            if regulated && !self.raw_ranges.is_empty() && v.is_finite() {
+                let (lo, hi) = self.raw_ranges[r.len()];
+                v = v.clamp(lo, hi);
+            }
+            if !v.is_finite() || v.abs() > 1e9 {
+                return Err(Error::Invalid("growth activation"));
+            }
+            r.push(v);
+        }
+        Ok(r)
+    }
+
+    pub fn predict(&self, x: &[f32]) -> Result<Vec<f64>, Error> {
+        self.predict_with(x, false)
+    }
+
+    /// Optional homeostatic readout. Each developed channel is limited
+    /// by its own observed activation range, not a supplied input domain.
+    /// Raw sensory/affine channels remain unbounded within the motor limits.
+    pub fn predict_regulated(&self, x: &[f32]) -> Result<Vec<f64>, Error> {
+        self.predict_with(x, true)
+    }
+
+    fn predict_with(&self, x: &[f32], regulated: bool) -> Result<Vec<f64>, Error> {
+        let raw = self.raw_with(x, regulated)?;
+        let mut q = Vec::with_capacity(raw.len());
+        let mut out = vec![0.0; self.genes.dimensions];
+        if self.basis.is_empty() {
+            return Ok(out);
+        }
+        for (i, &v) in raw.iter().enumerate() {
+            let mut h = if self.norm[i] > 1e-7 {
+                (v - dot(&self.basis[i], &q)) / self.norm[i]
+            } else {
+                0.0
+            };
+            if regulated && i > self.genes.dimensions {
+                let (lo, hi) = self.basis_ranges[i];
+                h = h.clamp(lo, hi);
+            }
+            q.push(h);
+            for (y, w) in out.iter_mut().zip(&self.weights[i]) {
+                *y += h * w;
+            }
+        }
+        if out.iter().any(|v| !v.is_finite() || v.abs() > 1e9) {
+            return Err(Error::Invalid("growth prediction"));
+        }
+        Ok(out)
+    }
+
+    /// Refit only from supplied verified observations; then create up to
+    /// births structural channels. All candidate evaluations are charged
+    /// by a conservative preflight scalar-work estimate (not measured FLOPs).
+    /// The whole transaction is discarded if invalid or over budget.
+    pub fn develop(
+        &mut self,
+        data: &[Sample<'_>],
+        births: usize,
+        policy: GrowthPolicy,
+        max_work: usize,
+        max_live: usize,
+    ) -> Result<GrowthReceipt, Error> {
+        let d = self.genes.dimensions;
+        if !(d + 2..=MAX_SAMPLES).contains(&data.len()) || births > MAX_NODES {
+            return Err(Error::Invalid("growth observations"));
+        }
+        let births = if policy == GrowthPolicy::Frozen {
+            0
+        } else {
+            births.min(self.genes.max_links - self.links.len())
+        };
+        let n = data.len();
+        let width = d + 1 + self.links.len() + births;
+        let trials = births * self.genes.proposals;
+        let work_bound = n * (width + trials) * (20 * width + 8 * d + 32);
+        // Raw and orthogonalized matrices, candidate vectors, transforms
+        // and readout; conservative payload estimate, not process RSS.
+        let live = 8 * (n * (4 * width + 4 * d + 18) + 6 * width * width + 6 * width * d) + 8192;
+        if work_bound > max_work || live > max_live {
+            return Err(Error::Budget);
+        }
+        for &(x, y) in data {
+            vector(x, d)?;
+            vector(y, d)?;
+        }
+        let before = self.links.len();
+        let mut pending = self.clone();
+        pending.basis.clear();
+        pending.norm.clear();
+        pending.weights.clear();
+        let mut raw = data
+            .iter()
+            .map(|(x, _)| pending.raw(x))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut residual = data
+            .iter()
+            .map(|(_, y)| y.iter().map(|&v| f64::from(v)).collect::<Vec<_>>())
+            .collect::<Vec<_>>();
+        let mut q: Vec<Column> = Vec::with_capacity(width);
+        for i in 0..(d + 1 + before) {
+            let (col, proj, norm) = orthogonalize(raw.iter().map(|r| r[i]).collect(), &q);
+            pending.accept(col, proj, norm, &mut q, &mut residual);
+        }
+        let mut attempted = 0;
+        for _ in 0..births {
+            let size = q.len();
+            let mut best = None;
+            let mut best_score = 0.0;
+            for _ in 0..pending.genes.proposals {
+                let left = (random(&mut pending.rng) as usize) % size;
+                let right = (random(&mut pending.rng) as usize) % size;
+                let op = match random(&mut pending.rng) % 3 {
+                    0 => Op::Add,
+                    1 => Op::Multiply,
+                    _ => Op::Softsign,
+                };
+                let (left, right) = if op == Op::Softsign {
+                    (left, left)
+                } else {
+                    (left.min(right), left.max(right))
+                };
+                let link = Link { op, left, right };
+                attempted += 1;
+                if pending.links.contains(&link) {
+                    continue;
+                }
+                let values = raw.iter().map(|r| operation(link, r)).collect::<Vec<_>>();
+                if values.iter().any(|v| !v.is_finite() || v.abs() > 1e9) {
+                    continue;
+                }
+                let (col, projection, norm) = orthogonalize(values.clone(), &q);
+                if norm <= 1e-7 {
+                    continue;
+                }
+                let mut gain = 0.0;
+                for j in 0..d {
+                    let c = col
+                        .iter()
+                        .zip(&residual)
+                        .map(|(a, b)| a * b[j])
+                        .sum::<f64>();
+                    gain += c * c;
+                }
+                let score = if policy == GrowthPolicy::Random {
+                    1.0
+                } else {
+                    gain
+                };
+                if score > best_score {
+                    best_score = score;
+                    best = Some((link, values, col, projection, norm));
+                }
+            }
+            if best_score <= 1e-10 {
+                break;
+            }
+            let Some((link, values, col, projection, norm)) = best else {
+                break;
+            };
+            pending.links.push(link);
+            for (row, value) in raw.iter_mut().zip(values) {
+                row.push(value);
+            }
+            pending.accept(col, projection, norm, &mut q, &mut residual);
+        }
+        let mse = residual.iter().flatten().map(|v| v * v).sum::<f64>() / (n * d) as f64;
+        if !mse.is_finite() {
+            return Err(Error::Invalid("growth residual"));
+        }
+        pending.raw_ranges = (0..q.len())
+            .map(|i| range(raw.iter().map(|r| r[i])))
+            .collect();
+        pending.basis_ranges = q.iter().map(|col| range(col.iter().copied())).collect();
+        let receipt = GrowthReceipt {
+            links_before: before,
+            links_after: pending.links.len(),
+            proposals: attempted,
+            work_bound,
+            local_payload_bound: live,
+            training_mse: mse,
+        };
+        *self = pending;
+        Ok(receipt)
+    }
+
+    fn accept(
+        &mut self,
+        col: Column,
+        proj: Vec<f64>,
+        norm: f64,
+        q: &mut Vec<Column>,
+        residual: &mut [Vec<f64>],
+    ) {
+        let weights = (0..self.genes.dimensions)
+            .map(|j| {
+                col.iter()
+                    .zip(residual.iter())
+                    .map(|(a, b)| a * b[j])
+                    .sum::<f64>()
+            })
+            .collect::<Vec<_>>();
+        for (row, &v) in residual.iter_mut().zip(&col) {
+            for (r, &w) in row.iter_mut().zip(&weights) {
+                *r -= v * w;
+            }
+        }
+        self.basis.push(proj);
+        self.norm.push(norm);
+        self.weights.push(weights);
+        q.push(col);
+    }
+}
+
+fn range(values: impl Iterator<Item = f64>) -> (f64, f64) {
+    values.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+        (lo.min(v), hi.max(v))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn growth_from_experience_is_deterministic_and_transactional() {
+        let genes = GrowthGenes {
+            seed: 907,
+            dimensions: 2,
+            max_links: 8,
+            proposals: 64,
+        };
+        let samples: Vec<_> = [-1.0_f32, -0.5, 0.0, 0.5, 1.0]
+            .into_iter()
+            .flat_map(|a| {
+                [-1.0_f32, -0.5, 0.0, 0.5, 1.0]
+                    .into_iter()
+                    .map(move |b| ([a, b], [a * b, a * a * b]))
+            })
+            .collect();
+        let pairs: Vec<_> = samples
+            .iter()
+            .map(|(x, y)| (x.as_slice(), y.as_slice()))
+            .collect();
+        let mut a = Graph::birth(genes).unwrap();
+        assert_eq!(a.predict(&[0.7, -0.4]).unwrap(), vec![0.0; 2]);
+        let before = serde_json::to_vec(&a).unwrap();
+        assert!(
+            a.develop(&pairs, 8, GrowthPolicy::Experience, 1, 1_000_000)
+                .is_err()
+        );
+        assert_eq!(before, serde_json::to_vec(&a).unwrap());
+        assert!(
+            a.develop(&pairs, 8, GrowthPolicy::Experience, 100_000_000, 1)
+                .is_err()
+        );
+        assert_eq!(before, serde_json::to_vec(&a).unwrap());
+        let mut b = a.clone();
+        let r = a
+            .develop(&pairs, 8, GrowthPolicy::Experience, 100_000_000, 1_000_000)
+            .unwrap();
+        b.develop(&pairs, 8, GrowthPolicy::Experience, 100_000_000, 1_000_000)
+            .unwrap();
+        assert_eq!(
+            serde_json::to_vec(&a).unwrap(),
+            serde_json::to_vec(&b).unwrap()
+        );
+        assert_eq!(a.genes(), genes);
+        assert!(r.links_after > 0 && r.links_after <= 8);
+        assert!(
+            a.links
+                .iter()
+                .enumerate()
+                .all(|(i, l)| l.left < 3 + i && l.right < 3 + i)
+        );
+        assert!(r.training_mse < 0.01);
+        let out = a.predict(&[0.7, -0.4]).unwrap();
+        assert!((out[0] + 0.28).abs() < 0.1 && (out[1] + 0.196).abs() < 0.1);
+        for (x, _) in &samples {
+            let raw = a.predict(x).unwrap();
+            let bounded = a.predict_regulated(x).unwrap();
+            assert!(raw.iter().zip(bounded).all(|(a, b)| (a - b).abs() < 1e-6));
+        }
+    }
+}

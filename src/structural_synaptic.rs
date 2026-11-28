@@ -41,6 +41,8 @@ pub enum Rule {
     QuarticDelta,
     /// Quartic residual features clamped to [-1,1]; raw affine channel retained.
     BoundedQuarticDelta,
+    /// Bounded quartic representation with coordinatewise Huber influence.
+    RobustQuarticDelta,
     /// Cubic Legendre basis plus seeded multiscale sinusoidal projections.
     FourierDelta,
     /// Affine and diagonal terms plus seeded quadratic projections.
@@ -56,6 +58,7 @@ impl Rule {
                 | Self::LegendreDelta
                 | Self::QuarticDelta
                 | Self::BoundedQuarticDelta
+                | Self::RobustQuarticDelta
                 | Self::FourierDelta
                 | Self::ProjectedDelta
         )
@@ -93,13 +96,15 @@ impl Genes {
                 Rule::CubicDelta | Rule::LegendreDelta | Rule::FourierDelta
             ) && self.neurons
                 < (self.dimensions + 1) * (self.dimensions + 2) * (self.dimensions + 3) / 6)
-            || (matches!(self.rule, Rule::QuarticDelta | Rule::BoundedQuarticDelta)
-                && self.neurons
-                    < (self.dimensions + 1)
-                        * (self.dimensions + 2)
-                        * (self.dimensions + 3)
-                        * (self.dimensions + 4)
-                        / 24)
+            || (matches!(
+                self.rule,
+                Rule::QuarticDelta | Rule::BoundedQuarticDelta | Rule::RobustQuarticDelta
+            ) && self.neurons
+                < (self.dimensions + 1)
+                    * (self.dimensions + 2)
+                    * (self.dimensions + 3)
+                    * (self.dimensions + 4)
+                    / 24)
             || (self.rule == Rule::FourierDelta
                 && self.neurons
                     < 2 + (self.dimensions + 1) * (self.dimensions + 2) * (self.dimensions + 3) / 6)
@@ -480,18 +485,23 @@ impl Model {
                 | Rule::LegendreDelta
                 | Rule::QuarticDelta
                 | Rule::BoundedQuarticDelta
+                | Rule::RobustQuarticDelta
                 | Rule::FourierDelta => {
                     let orthogonal = matches!(
                         self.genes.rule,
                         Rule::LegendreDelta
                             | Rule::QuarticDelta
                             | Rule::BoundedQuarticDelta
+                            | Rule::RobustQuarticDelta
                             | Rule::FourierDelta
                     );
                     // Keep the raw affine coordinates above. Only nonlinear
                     // residual features use the declared bounded domain.
                     let bounded;
-                    let input = if self.genes.rule == Rule::BoundedQuarticDelta {
+                    let input = if matches!(
+                        self.genes.rule,
+                        Rule::BoundedQuarticDelta | Rule::RobustQuarticDelta
+                    ) {
                         bounded = input.iter().map(|x| x.clamp(-1.0, 1.0)).collect::<Vec<_>>();
                         *work += 2 * d;
                         bounded.as_slice()
@@ -539,7 +549,7 @@ impl Model {
                     }
                     if matches!(
                         self.genes.rule,
-                        Rule::QuarticDelta | Rule::BoundedQuarticDelta
+                        Rule::QuarticDelta | Rule::BoundedQuarticDelta | Rule::RobustQuarticDelta
                     ) {
                         let p4 = |x: f32| ((35.0 * x * x - 30.0) * x * x + 3.0) * 0.125;
                         for (i, &x) in input.iter().enumerate() {
@@ -735,7 +745,7 @@ impl Model {
         }
         let output = read(&pending, &k, self.genes.dimensions, &mut work);
         let delta = self.genes.rule == Rule::Delta || self.genes.rule.normalized_delta();
-        let update = if delta {
+        let mut update = if delta {
             value
                 .iter()
                 .zip(&output)
@@ -746,6 +756,14 @@ impl Model {
         };
         if delta {
             work += update.len();
+        }
+        if self.genes.rule == Rule::RobustQuarticDelta {
+            // Fixed influence bound in target units. Not an outlier detector;
+            // can slow learning clean large signals.
+            for e in &mut update {
+                *e = e.clamp(-0.15, 0.15);
+                work += 2;
+            }
         }
         let rate = if self.genes.rule.normalized_delta() {
             // NLMS: the same-key error shrinks by (1 - learning_rate).
@@ -868,3 +886,14 @@ mod tests;
 #[cfg(test)]
 #[path = "structural_synaptic_stress_tests.rs"]
 mod stress_tests;
+
+#[path = "structural_synaptic_confidence.rs"]
+mod confidence;
+pub use confidence::{Calibrated, Confidence, ConfidenceDecision, DriftMonitor, SequentialDrift};
+
+#[path = "structural_synaptic_selection.rs"]
+mod selection;
+pub use selection::{PilotBudget, PilotCandidate, PilotSelection, select_representation};
+
+#[path = "structural_synaptic_growth.rs"]
+pub mod growth;

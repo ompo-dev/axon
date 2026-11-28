@@ -572,6 +572,7 @@ fn plasticity_changes_state_not_genes_and_delta_corrects_repeated_associations()
             | Rule::LegendreDelta
             | Rule::QuarticDelta
             | Rule::BoundedQuarticDelta
+            | Rule::RobustQuarticDelta
             | Rule::FourierDelta
             | Rule::ProjectedDelta => close(&answer.output, &new),
         }
