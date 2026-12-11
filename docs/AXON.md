@@ -12204,6 +12204,227 @@ composicao prospectiva e avaliar corpus independente M1.
 Nao houve demonstracao de vida, consciencia, AGI,
 aprendizagem exponencial ou M1 concluido.
 
+Nota desta branch: os registros 14.99-14.101 foram portados isoladamente
+para a base 14.79, sem incluir alteracoes locais nao relacionadas.
+
+### 14.99 M1: auditoria de sinais multiplos e fases ciclicas (2026-12-11)
+
+Hipotese experimental do usuario: terceiro sinal plecativo. A operacao
+testada foi soma de raios com cancelamento entre sinais distintos;
+nao se atribui essa convencao a toda teoria multissinal. A alternativa
+usa raizes da unidade e soma vetorial sem colapsar as fases. Referencias:
+[Multisign Algebra](https://arxiv.org/abs/2512.05421),
+[RotatE](https://arxiv.org/abs/1902.10197),
+[VSA](https://arxiv.org/abs/2111.06077).
+
+`python scripts/audit-m1-multisign.py` e `--ridge` executam o audit
+independente com NumPy, sem dependencia nova no runtime Rust.
+Para magnitudes inteiras1..4 e zero canonico, falhas de associatividade
+da soma de raios:0/729 (2),324/2197 (3),1296/4913 (4).
+Vinculacao ciclica modulo q passa associatividade e inversao exatas.
+
+Memoria sintetica:16 seeds,8/32/64/128 associacoes,64 candidatos,
+2048 B de estado (exclui chaves, codebook e scratch). 3712 consultas
+por variante e condicao; contagens limpo/ruido angular pareado:
+real2079/1227, raios3 678/517, raios4 432/359,
+fases3 2064/1245, fases4 2066/1243. Raios alteram estado em64/64
+permutacoes por variante, fases e real em0/64 sob tolerancia1e-5;
+uma resposta trifasica diverge apos permutacao na carga128;
+causa nao isolada (arredondamento/empate possiveis). Ruido com taxa fixa15% favorecia
+fases: corr esperada diferente; controle pareado corr0.70 reduz o
+ganho aparente. Nenhuma superioridade geral demonstrada.
+
+MASSIVE pt-PT consumido: fit6840, autor retido1686, refit8526,
+dev1504. Tres seeds fixas17/31/53, hash de palavras/bigramas/trigramas
+de caracteres, 245760 B de parametros por variante, 60 intencoes.
+Media de acertos (autor/dev): centroides real989.67/949.67,
+fases3 996/956.67, fases4 986.33/958.67; ridge penalidade1 fixa
+real1109.33/1158.67, fases3 1097.33/1160.33,
+fases4 1106.33/1148. Sem selecao pela avaliacao externa.
+Resultados nao superam leitor de intencao anterior1236/1504 e
+nao medem estrutura integral. Treino temporario e encoder nao
+incluidos na cota de parametros. Nao medir melhoria de runtime Rust
+por latencia do audit Python/NumPy. Sem nova reserva ou M2.
+
+Recibos em `.axon-memory/`:
+`m1-multisign-matched-20261211.log` SHA256
+351d22fb5064573599372a30ddbbdcf69bd5735973fcbce8301516efb7bf973a;
+`m1-multisign-ridge-20261211.log` SHA256
+80e02c62184dc8be241294965d3b7624654b1beb20b487d67158319ce309c9b5.
+Decisao: nao substituir aritmetica nem promover modelo. Investigar
+vinculacao contextual por fase somente se comparada a controles
+reais equivalentes e sob os gates existentes de M1.
+
+### 14.100 M1: desenvolvimento neuronal generativo em bytes (2026-12-11)
+
+Pedido: desenvolver linguagem natural com populacoes, mutacoes e
+crescimento a partir de uma dimensao, sem LLM pretreinado. O audit
+`scripts/audit-m1-neural-development.py` usa NumPy somente no laboratorio;
+`examples/neural_language_probe.rs` demonstra inferencia Rust nativa.
+Nao confundir dimensao de estado com dimensao fisica nem multiplicar
+neurônios como garantia de inteligencia. Nao houve medida de energia.
+Referencias: [Net2Net](https://arxiv.org/abs/1511.05641),
+[Progressive Neural Networks](https://arxiv.org/abs/1606.04671),
+[BDH](https://arxiv.org/abs/2509.26507).
+
+Celula recorrente: a=tanh(E[b]+hR+c), h'=h+leak*(a-h), logits=h'O+bias.
+Treino autoregressivo de proximo byte por BPTT e Adam, gradiente limitado,
+sem modelo externo. Crescimento preserva E,R,O,bias, leak e momentos
+antigos; conexoes de neuronios novos para antigos e para saida comecam
+em zero, permitindo aprendizado posterior. Nao e simulacao biologica
+completa nem implementacao integral de BDH. Candidatos diferem em leak
+dos novos neuronios. Primeiro ciclo usa cronograma de largura, nao
+uma demonstracao de saturacao de cada largura.
+
+Corpus MASSIVE/PLUE ja local: frases deduplicadas e particao por SHA256,
+31382/1711/1827 frases distintas fit/seleção/teste; 1.569.440 bytes fit;
+MASSIVE autor12 e dev excluidos dos textos de treino por igualdade exata.
+Proximidade semantica entre particoes nao foi auditada. Semente20261211,
+19 individuos treinados,10 larguras1/2/3/4/5/8/16/32/64/128;
+614400 alvos na linhagem,1167360 na populacao. Controle fixo128 recebe
+mesmos lotes da linhagem, nao todo orcamento de busca da populacao.
+Selecao bits/byte [7.362,5.442,4.605,4.400,4.022,3.454,3.035,2.803,2.687,2.630];
+fixo2.429 na ultima etapa. Teste de texto 2.596/2.403 (evoluido/fixo),
+bigram3.118; acuracia46.995%/50.417% vs31.608%; 30720 alvos amostrados.
+MASSIVE autor3.224/3.068 e dev3.227/3.055. Evolucao nao supera controle.
+Continuacoes ainda incoerentes. Modelo128 tem329216 B de parametros/leak.
+
+**Dialogo:** OpenAssistant/oasst1, revisao fdf72ae0827c1cda404aff25b6603abec9e3399b,
+ready messages34196309 B, SHA256
+286a6e9a5a413b3272ae9c0b5a20d327983dea1c24342ae28cb244a6da65185c.
+Filtra pt, aprovados, nao deletados/sinteticos, pares com pai prompter,
+rank0 ou ausente, particao por arvore;268/34/19 pares fit/sel/teste.
+`--fetch-dialogue` baixa fonte fixa sem sobrescrever; `--dialogue` treina.
+Checkpoint inicial da primeira execucao sem Adam salvo; reset explicito.
+Tres geracoes com continuacao128 vs crescimento256,327680 alvos por
+candidato, replay25% e selecao ponderada75% dialogo/25% texto.
+Exige ganho0.02 bits/byte para crescer; nenhuma expansao aprovada.
+Dialogo selecao3.768->3.026->2.957->2.863; texto2.575->2.556.
+Teste2.863, acuracia41.565% em40960 alvos amostrados; resposta com
+pergunta correta2.82350 vs embaralhada2.82566 (1216 bytes,19 pares).
+Nao comprova que entende pergunta; geracao ininteligivel.
+
+**Contexto persistente:** `--context`, cue de contagem hash de bytes e
+bigramas normalizada, projeção treinada C[256,128] somada em cada passo.
+Zero-inicializada; treino responde janelas da resposta, replay25%.
+Controle embaralha cue no lote; mesmos exemplos,640 passos cada,
+655360 alvos por candidato. Checkpoints incluem Adam para novas geracoes.
+Selecao correta2.83875, cue embaralhado2.87726, cue zero2.91718.
+Teste correto2.67040, embaralhado2.69980, zero2.68321; controle treinado
+com cue embaralhado2.63104/2.62345/2.67572. Pequeno efeito condicional
+nao supera controle global nem produz respostas coerentes. Teste ja
+consumido na etapa de dialogo; nao uma nova reserva independente.
+
+**Rust:** `--export-rust` gera AXNL0001,460308 B, limite512 unidades,
+checksum FNV64, dimensoes, pesos/leaks e cotas validados; checksum nao
+autenticacao. `neural_language_probe.rs` compilado rustc -D warnings,
+768 logits comparados a NumPy, erro max0.00000858; payload corrompido
+recusado. Inferencia4096 bytes, mediana5 processos0.0328s (inclui
+startup/IO), aprox125 mil bytes/s neste PC; nao tokens/s ou energia.
+`--self-check` testa crescimento contextual128->256 em131072 logits,
+erro0, momentos herdados, plasticidade apos nascimento. Rust ainda
+experimento isolado, sem promocao no DemandRuntime ou TUI.
+
+Recibos `.axon-memory/m1-neural-{development,dialogue,context}-20261211.log`:
+SHA256 respectivamente
+bcf01680edc822ec6a343157ff9c748eaf8d26dc633991baf04bfaaab0e91b88,
+23cfeca8a930d3c892752fc63f40add325d716350eae6835fda9807b303d2d01,
+6c377339a723bce3690c72008a7930aca8cf69757d9bbe265495b1bbabe350eb.
+AXNL SHA256 b9281ddef0ac2d23defd9bd1380e041f45227fb8b70468459cfda838e67c84d0.
+Modelos, fonte e paridade em `.axon-memory/m1-neural-development-20261211/`.
+Executar nova campanha com AXON_NEURAL_RUN para preservar artefatos.
+Sem M1 aprovado, sem M2; nenhum ganho de inteligencia geral alegado.
+
+**Representacao lexical adquirida:** `--lexical` acrescenta768 blocos
+de bytes de2..24 B selecionados por frequencia apenas no fit (segmentacao
+generica por espacos, sem gramatica manual); alfabeto1024 inclui os256
+bytes originais como fallback. Roundtrip integral do corpus confirmado.
+Herdados os pesos recorrentes e contextuais, embeddings novos por media
+dos bytes constituintes, bias inicial-6; nao preserva distribuicao exata
+por expandir softmax. Reset Adam em ambos os controles. 480 lotes,
+737280 bytes-alvo por candidato, mesmas janelas96 B, metade dialogos;
+mascara exclui padding. Comparacao de NLL do caminho de segmentacao
+canonica por byte, nao marginalizacao de todas as segmentacoes.
+Selecao byte2.68577->2.52981, lexical3.49161->2.39578; avaliacao49152 B
+byte2.59063 vs lexical2.41957 (6.60% menor),31932 tokens lexicais vs
+49152 bytes. Parametros/leak460288 vs1249792 B, tempos17.14 vs36.28s.
+Orcamento pareado de exposicao, nao de RAM/FLOPs/tempo. Texto gerado
+permanece incoerente; tamanho e latencia crescem. Nao promover como
+compreensao ou ganho eficiente; requer corpus maior e reserva nova.
+Recibo `.axon-memory/m1-neural-lexical-20261211.log`, SHA256
+69be910e5a0d1a16795da5a513cfbdbbf30db73c1fde77d03ac769be651b4f85.
+Teste de heranca contextual e paridade Rust repetidos apos alteracoes.
+
+### 14.101 M1: evolucao neuronal fundamentada em evidencias (2026-12-11)
+
+Objetivo: significado, expressao natural e desenvolvimento continuo.
+Referencias adicionais [PANINI ICML2026](https://proceedings.mlr.press/v306/rajesh26a.html),
+[replay](https://arxiv.org/abs/1811.11682) e
+[BDH](https://arxiv.org/abs/2509.26507). Nao importar LLM pretreinado.
+Dois audits Python/NumPy, sem alterar nucleo Rust/TUI.
+Fonte nova [SQuAD pt](https://github.com/nunorc/squad-v1.1-pt),
+87599 treino/10570 dev. Arquivos em `.axon-memory/m1-grounded-language-20261211/`,
+SHA256 train 3ffd847d1a210836f5d3c5b6ee3d93dbc873eece463738820158dc721b67ed2f,
+dev cc27ce3bba8b06056bdd1c042944beb9cc926f21f53b47f21760989be9aa90cf.
+Traducao automatica possui respostas ausentes e erros; nao confiar como
+fonte factual geral. Separacao fit/validacao por titulo, sem dev no treino.
+Gold localizado por texto normalizado, nao offset de traducao; limite
+320 tokens e8 por span. Casos nao localizaveis permanecem no denominador
+de teste. EM/F1 locais por tokens alfanumericos, nao script oficial SQuAD.
+
+`scripts/audit-m1-grounded-evolution.py`: amostra6000 fit/500 sel,
+3775 exemplos treinaveis,87 features;6 geracoes,3 descendentes cada,
+replay de historico e gate de retencao F1 em125 exemplos fixos de sel.
+Controle heuristico30/1000 EM, F1.07656; rede2 unidades87/1000,
+F1.15905, oracle734; parametros1060 B (exclui idf e scratch).
+Em100 documentos trocados,0 acertos e nenhuma recusa: arquitetura
+insuficiente. `--advanced`:97 features e interacoes bilineares de
+pergunta/trecho, Adam herdado, negativos de fronteira e proximidade.
+Larguras4->8->16->32, rejeita nova expansao para64;5/6 geracoes aceitas.
+Validacao antiga125 F1.15379->.22587; restante375 .12149->.18883.
+Dev1000 (amostra diferente da primeira)101 EM,F1.17286,oracle744.
+Gate logistico de relevancia treinado com documentos pareados/trocados,
+limiar fixado na sel com90% aceitos: dev877/1000 pares originais aceitos,
+988/1000 trocas recusadas. Entre877 emitidos94 EM. Gate de relevancia
+nao certifica resposta ou contradicoes, e reduz cobertura.
+
+`scripts/audit-m1-semantic-sentences.py`: memoria de frases, vetores hash512,
+projecoes neurais contrastivas, residual sobre similaridade lexical;
+6456 exemplos fit de10000,6 geracoes2 descendentes,1 geracao aceita,
+4 unidades16400 B; dev1000 542->544 frases contendo gold,oracle784.
+Primeira execucao abortou ao serializar bool NumPy; corrigido e repetido.
+`--hybrid` substitui hash de similaridade por features exatas IDF/BM25,
+projecao bilinear+neuronal e gate de retencao. 12000 fit amostrados,
+7744 treinaveis,500 sel. 6 geracoes2 descendentes,4 aceitas,
+larguras4->8->16->32; parametros7992 B. Sel245/240/265 acertos
+(IDF/BM25/aprendido). Dev1000 fixado por seed independente560/554/576,
+oracle754; MRR .63473/.63024/.64486. Cascata restringe extrator avancado
+a frase escolhida: nos MESMOS1000, EM117->132, F1.19569->.24433;
+oracle746->564. Frases retornadas sao citacoes da fonte, nao geracao
+livre ou garantia de veracidade. Nao selecionar pelos resultados dev.
+
+`--memory`:200 perguntas publicas,25 documentos concorrentes,sem gold
+na memoria. 184 emissoes,176 fontes corretas,104 fontes+frases com gold;
+163/200 recusas quando fonte-alvo removida (37 emissoes ainda ocorrem).
+100 ciclos sinteticos de revisao/retracao,200 observacoes,0 retornos
+obsoletos,100 recusas apos retracao, pesos inalterados. Memoria de sessao
+experimental em RAM, nao journal de producao, sem resolver pronomes ou
+aprender conhecimentos gerais sem feedback. `--ask QUESTION FILE` retorna
+recibo com fonte,versao,offsets e evidencia ou abstencao.
+Tempo memory audit1.22s; nao inclui carga e treino. Pesos excluem IDF,
+dados, memoria temporaria; nao sao memoria total do sistema.
+
+Recibos `.axon-memory/` com SHA256:
+m1-grounded-evolution-20261211.log:86958dd926c97088cb5c081a973eee57e1057c5bca0b865bc11f15f64b2471d8;
+m1-grounded-advanced-20261211.log:3fb4af6d57b1a60c2fe46a2179070a5d498f14c58ad1532c851a7b8b7a939063;
+m1-semantic-sentences-retest-20261211.log:cccd80244672321642b5acc1eb19006be6f0daccecab0d24a62971dbdc91972b;
+m1-semantic-hybrid-20261211.log:5d320e1c7063687f8f712ddbcafb239debe84c060fd11368f62553e43d03ab7f;
+m1-semantic-memory-20261211.log:9e32b7e688da083fb4150a7753dde636a23a5d8cc7d1613092c7641fb888aff8.
+Resultado limitado: mecanismo de evolucao automatizada sob objetivos
+fixos, recuperacao de linguagem natural com proveniencia e extracao
+aprendida. Nao generalizacao semantica ampla, conversa tipo LLM ou
+evolucao cognitiva autonoma integral. Sem M1/M2 aprovados ou promocao.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
