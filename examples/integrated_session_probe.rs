@@ -77,6 +77,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(f) = &frames {
         s = s.with_frames(f);
     }
+    if std::env::var("AXON_CONTEXTUAL_MEMORY").as_deref() == Ok("1") {
+        s = s.with_contextual_memory();
+    }
     let stdin = io::stdin();
     let mut r = stdin.lock();
     let mut line = String::new();

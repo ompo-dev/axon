@@ -312,18 +312,23 @@ pub struct EvidenceIndex<'a> {
     lex: Lexical,
     chars: Lexical,
     semantic: Semantic,
+    semantic_window: Option<Semantic>,
     window: Lexical,
     sessions: Lexical,
     session_ids: Vec<usize>,
 }
 impl<'a> EvidenceIndex<'a> {
     pub fn build(memory: &'a DialogueMemory, tissue: &'a Tissue) -> Self {
-        Self::from_memory(Cow::Borrowed(memory), tissue)
+        Self::from_memory(Cow::Borrowed(memory), tissue, false)
     }
-    pub(crate) fn owned(memory: DialogueMemory, tissue: &'a Tissue) -> Self {
-        Self::from_memory(Cow::Owned(memory), tissue)
+    /// Experimental contextual semantic retrieval; baseline remains unchanged.
+    pub fn build_contextual(memory: &'a DialogueMemory, tissue: &'a Tissue) -> Self {
+        Self::from_memory(Cow::Borrowed(memory), tissue, true)
     }
-    fn from_memory(memory: Cow<'a, DialogueMemory>, tissue: &'a Tissue) -> Self {
+    pub(crate) fn owned(memory: DialogueMemory, tissue: &'a Tissue, contextual: bool) -> Self {
+        Self::from_memory(Cow::Owned(memory), tissue, contextual)
+    }
+    fn from_memory(memory: Cow<'a, DialogueMemory>, tissue: &'a Tissue, contextual: bool) -> Self {
         let rows: Vec<_> = memory
             .turns
             .iter()
@@ -359,6 +364,7 @@ impl<'a> EvidenceIndex<'a> {
             lex: Lexical::build(&rows),
             chars: Lexical::build(&rows.iter().map(chars).collect::<Vec<_>>()),
             semantic: Semantic::build(tissue, &rows),
+            semantic_window: contextual.then(|| Semantic::build(tissue, &window)),
             window: Lexical::build(&window),
             sessions: Lexical::build(&session_rows),
             session_ids,
@@ -377,12 +383,17 @@ impl<'a> EvidenceIndex<'a> {
         let s = self.semantic.score(self.tissue, &q);
         let w = self.window.score(&q);
         let session = self.sessions.score(&q);
+        let context = self
+            .semantic_window
+            .as_ref()
+            .map(|index| index.score(self.tissue, &count(query)));
         let mut ranks: Vec<_> = (0..self.memory.turns.len())
             .map(|i| {
+                let base = 0.7 * (0.55 * b[i] + 0.25 * c[i] + 0.2 * s[i])
+                    + 0.3 * (0.75 * w[i] + 0.25 * session[self.session_ids[i]]);
                 (
                     i,
-                    0.7 * (0.55 * b[i] + 0.25 * c[i] + 0.2 * s[i])
-                        + 0.3 * (0.75 * w[i] + 0.25 * session[self.session_ids[i]]),
+                    context.as_ref().map_or(base, |v| 0.65 * base + 0.35 * v[i]),
                 )
             })
             .filter(|(_, v)| *v > 0.)
@@ -462,5 +473,67 @@ mod tests {
         let s = p.score(&count("flower"));
         assert_eq!(s, [1., 0.]);
         assert!(count("the and").is_empty());
+    }
+    #[test]
+    fn semantic_windows_respect_boundaries_and_retractions() {
+        // A deterministic synthetic tissue, with disjoint memberships for
+        // the first three words. No external model or corpus needed.
+        let mut bytes = b"AXTI0001".to_vec();
+        bytes.extend([0; 32]);
+        for n in [2048u16, 2048, 32] {
+            bytes.extend(n.to_le_bytes());
+        }
+        for i in 0..2048u16 {
+            bytes.extend(i.to_le_bytes());
+        }
+        for i in 0..2048u16 {
+            let w = [
+                b'w',
+                b'a' + (i / 676) as u8,
+                b'a' + (i / 26 % 26) as u8,
+                b'a' + (i % 26) as u8,
+            ];
+            bytes.push(w.len() as u8);
+            bytes.extend(w);
+            for j in 0..32u16 {
+                bytes.extend((i % 64 * 32 + j).to_le_bytes());
+            }
+        }
+        let tissue = Tissue::restore(&bytes).unwrap();
+        let mut m = DialogueMemory::default();
+        m.observe(turn("a", "waaa")).unwrap();
+        m.observe(turn("b", "waab")).unwrap();
+        let mut foreign = turn("c", "waac");
+        foreign.session = 2;
+        m.observe(foreign).unwrap();
+        let query = count("waaa");
+        let baseline = EvidenceIndex::build(&m, &tissue);
+        assert!(baseline.semantic_window.is_none());
+        assert_eq!(baseline.semantic.score(&tissue, &query), [1., 0., 0.]);
+        let contextual = EvidenceIndex::build_contextual(&m, &tissue);
+        assert_eq!(
+            contextual
+                .semantic_window
+                .as_ref()
+                .unwrap()
+                .score(&tissue, &query),
+            [1., 1., 0.]
+        );
+        assert_eq!(
+            contextual.rank("", "the and", 5).unwrap(),
+            Vec::<usize>::new()
+        );
+        assert!(contextual.rank("", "waaa", 0).unwrap().is_empty());
+        assert!(contextual.rank("", "waaa", 65).is_err());
+        m.retract("a");
+        let contextual = EvidenceIndex::build_contextual(&m, &tissue);
+        assert_eq!(
+            contextual
+                .semantic_window
+                .as_ref()
+                .unwrap()
+                .score(&tissue, &query),
+            [0., 0.]
+        );
     }
 }

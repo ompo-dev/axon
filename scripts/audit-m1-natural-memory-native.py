@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import statistics
 import subprocess
+import sys
 import time
 
 def load(name,path):
@@ -18,7 +19,8 @@ a=load('dialogue','audit-m1-natural-dialogue.py')
 ram=load('process','audit-m1-sensory-native-process.py').ram
 ROOT=a.ROOT
 def main():
-    out=ROOT/'native';out.mkdir(exist_ok=False)
+    contextual='--contextual' in sys.argv
+    out=ROOT/('native-contextual-v1' if contextual else 'native');out.mkdir(exist_ok=False)
     data=a.load('conv.json');gold=json.loads((ROOT/'multiscale-records.json').read_text(encoding='utf8'))
     lookup={(r['conversation'],r['index'],r['style']):r for r in gold}
     tissue=a.t.ROOT/'tissue.axti';assert hashlib.sha256(tissue.read_bytes()).hexdigest()=='994a6bc21f650360c1c8074503c88b1af7b09a6424d83655dd1e0f6b03920555'
@@ -29,7 +31,8 @@ def main():
         if sid in a.DEV:continue
         turns=a.prepare(conv['conversation']);ids={r['id'] for r in turns};snap=out/(sid+'.json')
         snap.write_text(json.dumps(dict(version=1,turns=turns),ensure_ascii=False,separators=(',',':')),encoding='utf8')
-        start=time.perf_counter();p=subprocess.Popen([str(exe),str(tissue.resolve()),str(snap.resolve())],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding='utf-8',bufsize=1)
+        command=[str(exe),str(tissue.resolve()),str(snap.resolve())]+(['--contextual'] if contextual else [])
+        start=time.perf_counter();p=subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding='utf-8',bufsize=1)
         times=[];n=parity=0
         try:
             assert p.stdout.readline().strip()==f'READY\t{len(turns)}';startup=(time.perf_counter()-start)*1000
@@ -57,5 +60,5 @@ def main():
     for style,v in totals.items():a.emit(event='native_style',style=style,**v)
     assert len(records)==len(gold)
     file=out/'records.json';file.write_text(json.dumps(records,separators=(',',':')),encoding='utf8')
-    a.emit(event='native_total',n=len(records),exact_rank=full_parity,median_ms=statistics.median(wall),p95_ms=sorted(wall)[int(.95*len(wall))],sha256=hashlib.sha256(file.read_bytes()).hexdigest())
+    a.emit(event='native_total',n=len(records),exact_rank=full_parity,reference='historical_baseline' if contextual else 'offline_same_policy',median_ms=statistics.median(wall),p95_ms=sorted(wall)[int(.95*len(wall))],sha256=hashlib.sha256(file.read_bytes()).hexdigest())
 if __name__=='__main__':main()

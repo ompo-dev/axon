@@ -16,13 +16,17 @@ fn read(p: &str, max: u64) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<_> = std::env::args().collect();
-    if a.len() != 3 {
+    if a.len() != 3 && !(a.len() == 4 && a[3] == "--contextual") {
         return Err("tissue and memory".into());
     }
     let t = Tissue::restore(&read(&a[1], 4 * 1024 * 1024)?).map_err(|_| "invalid tissue")?;
     let m =
         DialogueMemory::restore(&read(&a[2], 8 * 1024 * 1024)?).map_err(|_| "invalid memory")?;
-    let idx = EvidenceIndex::build(&m, &t);
+    let idx = if a.len() == 4 {
+        EvidenceIndex::build_contextual(&m, &t)
+    } else {
+        EvidenceIndex::build(&m, &t)
+    };
     println!("READY\t{}", m.turns().len());
     io::stdout().flush()?;
     let stdin = io::stdin();

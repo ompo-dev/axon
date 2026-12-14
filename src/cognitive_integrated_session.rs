@@ -47,6 +47,7 @@ pub struct IntegratedSession<'a> {
     path_mode: PathMode,
     paths: Pathways,
     frames: Option<&'a FrameBank>,
+    contextual: bool,
 }
 impl<'a> IntegratedSession<'a> {
     pub fn new(
@@ -75,6 +76,7 @@ impl<'a> IntegratedSession<'a> {
             path_mode: PathMode::Off,
             paths: Pathways::default(),
             frames: None,
+            contextual: false,
         };
         s.rebuild_reasoning();
         Ok(s)
@@ -173,6 +175,12 @@ impl<'a> IntegratedSession<'a> {
         self.frames = Some(frames);
         self
     }
+    pub fn with_contextual_memory(mut self) -> Self {
+        self.contextual = true;
+        self.cache = None;
+        self.paths = Pathways::new(self.path_mode);
+        self
+    }
     pub fn stats(&self) -> (usize, u64, u64) {
         (self.memory.turns().len(), self.builds, self.replays)
     }
@@ -245,7 +253,10 @@ impl<'a> IntegratedSession<'a> {
             } else {
                 self.memory.scoped(scope)
             };
-            self.cache = Some((scope, EvidenceIndex::owned(view, self.tissue)));
+            self.cache = Some((
+                scope,
+                EvidenceIndex::owned(view, self.tissue, self.contextual),
+            ));
             self.paths = Pathways::new(self.path_mode);
             self.builds = self.builds.saturating_add(1);
         }

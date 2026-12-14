@@ -14609,6 +14609,53 @@ Teste direcionado: 2/2; biblioteca all-features: 307 aprovados, zero falhas,
 Nao houve nova medicao de linguagem, Qwen, energia ou suite integral.
 M1 permanece aberto; ganho restrito a continuidade da memoria estrutural.
 
+### 14.128 M1: contexto semantico de conversas e referencias implicitas (2026-12-14)
+
+Retomada explicita da frente LoCoMo-Conv (14.121, f829bc9), preservando
+14.122 e seguintes. Pesquisa: Chang/Chen, *When Users Don't Ask*,
+https://aclanthology.org/2026.findings-emnlp.1289/ e
+https://github.com/MiuLab/LoCoMo-Conv; Xu/Croft, *Improving the
+Effectiveness of Information Retrieval with Local Context Analysis*,
+https://doi.org/10.1145/333135.333138. Inspiracao em contexto e associacao,
+nao reproducao dos algoritmos dos artigos.
+
+`audit-m1-implicit-memory.py`: oito politicas predefinidas, mesmas 6124
+consultas/10 conversas da14.121; 1916 de desenvolvimento em3 conversas,
+4208 em7 conversas JA CONSUMIDAS. Nenhum gold, resposta ou estilo entra
+no scorer. Variantes: baseline; conteudo sem speaker 15/35%; janela
+semantica 15/35%; associacao lexical de dois passos 10/25%; combinada.
+Selecao pelo objetivo anterior (soma recall@5 + all@5) somente no dev.
+All@5 dev: 771,759,744,791,802,756,719,741. Escolhida janela35:
+0.65*baseline +0.35*cosine normalizado de tecido digerido sobre janela
+de ate3 turnos da mesma sessao; o canal semantico contextual recebe a
+pergunta sem concatenar speaker. Sem treino novo ou execucao Qwen.
+No conjunto consumido, all@5:1559,1538,1508,1579,1611,1539,1472,1493.
+Implícitas:117->120/1052; original539->556, dialog444->466,
+counterfactual459->469. Ganho absoluto52/4208, sem prova prospectiva;
+referencias implicitas continuam gargalo. Associacao lexical e remocao
+parcial do speaker pioraram no protocolo, nao foram promovidas.
+
+`EvidenceIndex::build_contextual` e `IntegratedSession::with_contextual_memory`
+sao opt-in; mesmo limite de turnos/consulta/k e mesma invalidacao de
+cache. O default permanece identico. Probe aceita --contextual;
+integrated probe AXON_CONTEXTUAL_MEMORY=1. Teste unitario verifica
+janela sem vazamento entre sessoes, retract/rebuild, recusa e cotas.
+Rust release: 4208 consultas, todos os agregados das quatro categorias
+iguais ao experimento offline selecionado; nao foi comparada a ordem
+exata com a mesma politica Python. Mediana IPC .20755ms, P95 .35860ms;
+maior WS34578432 B, pico51245056 B. Baseline historico .1241/.1923ms,
+WS23540000 B e pico35740000 B (medicoes historicas arredondadas).
+O ganho de recuperacao tem custo real; nao promover default nem afirmar
+superioridade geral. Nenhuma nova avaliacao de resposta livre, energia,
+digestao integral ou Qwen, nem suite integral de integracao.
+QA: 308 aprovados,0 falhas,25 ignorados; Clippy all-features lib+2
+exemplos -D warnings, release conversation_memory_probe e minimal lib check.
+M1 aberto. Memoria indexada nao equivale a compreensao generalizada.
+
+Recibos SHA256 `.axon-memory/m1-natural-dialogue-20261214/`:
+`implicit-memory-v1.json` 22013b8d6d5e64e06de6ce311d26cd2073c4283e5ab7cfc6c2fde275856a24f8;
+`native-contextual-v1/records.json` 2751eb0a324ee6562658130f3ed2ee8dcbcaaf33179ef94df1ccb2b90b956ec2.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
