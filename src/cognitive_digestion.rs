@@ -1,6 +1,7 @@
 //! Discrete candidate associations digested from foreign weights.
 //! Association is not a factual predicate. No teacher model is loaded.
 use crate::cognitive_hierarchy::Failure;
+use serde::Deserialize;
 use std::collections::HashMap;
 const MAX_WORDS: usize = 65535;
 const DEGREE: usize = 12;
@@ -101,9 +102,104 @@ impl Digestion {
         )
     }
 }
+/// Directional associations extracted offline; candidate lists are not
+/// validated facts. The session retains only the explicitly chosen relation.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RelationSnapshot {
+    source_sha: String,
+    edges: Vec<(String, String, Vec<String>)>,
+}
+pub struct Relations {
+    source: String,
+    edges: HashMap<(String, String), Vec<String>>,
+}
+impl Relations {
+    pub fn restore(bytes: &[u8]) -> Result<Self, Failure> {
+        if bytes.len() > 4 * 1024 * 1024 {
+            return Err(Failure::Budget);
+        }
+        let snapshot: RelationSnapshot =
+            serde_json::from_slice(bytes).map_err(|_| Failure::Invalid)?;
+        if snapshot.source_sha.len() != 64
+            || !snapshot.source_sha.bytes().all(|x| x.is_ascii_hexdigit())
+            || snapshot.edges.len() > 65535
+        {
+            return Err(Failure::Invalid);
+        }
+        let mut edges = HashMap::new();
+        let valid = |s: &str| !s.is_empty() && s.len() <= 160 && !s.chars().any(char::is_control);
+        for (r, w, v) in snapshot.edges {
+            if !valid(&r)
+                || !valid(&w)
+                || v.is_empty()
+                || v.len() > 5
+                || v.iter().any(|s| !valid(s))
+                || v.iter().enumerate().any(|(i, s)| v[..i].contains(s))
+                || edges.insert((r, w), v).is_some()
+            {
+                return Err(Failure::Invalid);
+            }
+        }
+        Ok(Self {
+            source: snapshot.source_sha,
+            edges,
+        })
+    }
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+    pub fn candidates(&self, relation: &str, word: &str) -> Option<&[String]> {
+        self.edges
+            .get(&(relation.to_owned(), word.to_owned()))
+            .map(Vec::as_slice)
+    }
+    pub fn session(&self) -> RelationSession<'_> {
+        RelationSession {
+            graph: self,
+            focus: None,
+        }
+    }
+}
+pub struct RelationSession<'a> {
+    graph: &'a Relations,
+    focus: Option<String>,
+}
+impl<'a> RelationSession<'a> {
+    pub fn query(&mut self, relation: Option<&str>, subject: &str) -> Option<&'a [String]> {
+        if let Some(r) = relation {
+            self.focus = None;
+            let result = self.graph.candidates(r, subject)?;
+            self.focus = Some(r.to_owned());
+            Some(result)
+        } else {
+            self.graph.candidates(self.focus.as_deref()?, subject)
+        }
+    }
+    pub fn reset(&mut self) {
+        self.focus = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn relation_context_and_reset() {
+        let bytes = format!(
+            r#"{{"source_sha":"{}","edges":[["r","a",["b"]],["r","c",["d"]]]}}"#,
+            "0".repeat(64)
+        );
+        let r = Relations::restore(bytes.as_bytes()).unwrap();
+        let mut s = r.session();
+        assert!(s.query(None, "a").is_none());
+        assert_eq!(s.query(Some("r"), "a").unwrap(), ["b"]);
+        assert_eq!(s.query(None, "c").unwrap(), ["d"]);
+        s.reset();
+        assert!(s.query(None, "c").is_none());
+        assert!(s.query(Some("absent"), "a").is_none());
+        assert!(s.query(None, "c").is_none());
+    }
     #[test]
     fn bounded_restore_and_unknown() {
         let mut b = b"AXDG0001".to_vec();

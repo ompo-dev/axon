@@ -13637,6 +13637,122 @@ b0bf29da4bf65c5e88a29ed2a89daedef077b2862ef302d7482a83d4b8d43b19;
 `records.json` no mesmo diretorio
 a2c18cde9104705c76f5bceab3a987c7867c6946b3723431055a155782fcc7ab.
 
+### 14.117 M1: digestao relacional direcional, contexto delimitado e controles mais fortes (2026-12-14)
+
+Meta do autor: superar o Qwen sem conserva-lo como motor. Pesquisas
+consultadas: ROTATE https://arxiv.org/abs/2604.06005, analise de pesos
+no espaco vocabular https://aclanthology.org/2023.acl-long.893/ e
+limites de analogia vetorial https://aclanthology.org/S17-1017/.
+Nao reproduz estes algoritmos, nem afirma recuperacao integral de
+conhecimento ou superioridade geral. Todo Qwen usado como controle
+e fonte de pesos, nunca dependencia da operacao do runtime AXON.
+
+`audit-m1-relational-digestion.py`: GGUF fixado da14.113,43436
+entradas alfabeticas, Google analogy corpus via gensim commit
+37f90ec121eb7cd401448a947e80953e0c53ccdc,603955 B SHA256
+8c29b3332afc46f3fb8be04cb5297bf96f39aa7131272dff57869b4485b22a36.
+Deduplica pares por14 familias,572 fontes (contadas por familia),
+413 fontes cobertas por entradas unicas do vocabulario; separa125
+fontes de calibracao,77 de selecao e211 de teste. O tipo de relacao
+e exemplos rotulados de calibracao sao fornecidos: nao extracao
+zero-shot nem aprendizagem sem qualquer supervisao. Metodo usa
+offset medio, regularizacao fechada de baixo rank e prior de tipo,
+sem gradiente, sem executar professor. Alvos em universo completo
+de43436 entradas, nao apenas candidatos corretos. Extracao
+transdutiva: o harness fornece palavras fonte da reserva para
+precomputar cinco candidatos por fonte, nao seus alvos verdadeiros.
+Modelo runtime nao generaliza para uma fonte que nao esteja no grafo.
+Selecao de metodo em validacao, test labels apenas para scoring.
+Primeira campanha159/211 top1,192 top5,79 vizinho simples; controle
+por permutar alvos teve159 porque offset medio e invariante a
+permutacao, controle inadequado para este metodo. Reteste --control
+com alvos aleatorios84/211, preserva159/211, payload17706 B,
+SHA256 f82d3cf3b8944667b5565f11fb9c2c2568ce656f6347173dfcb7bb134d111692,
+2.2544s de campanha CPU. Variante --extended agrega embeddings de
+variantes de grafia/espaco, centraliza e amplia transformacoes;
+24 combinacoes selecionadas por familia somente em validacao.
+Reteste163/211 top1,194 top5,79 vizinho,82 controle aleatorio;
+payload17767 B SHA256
+530f4c52edae140228418a89f25729963d0a6433d6c4f11a02a72df1f46c799d,
+13.3823s. Artefato contem strings e IDs implicitos de relacoes,
+nao vetores ou fatos verificados. Teste ja consumido, sem nova
+reserva independente; familias podem compartilhar palavras.
+Moedas continuam dificeis. Nao equiparar candidato a conhecimento
+factual certificado. Digestao nao aprende sintaxe livre ou conversa.
+
+`audit-m1-expanded-digestion.py`: amplia AXDG0001 de8192 para43436
+entradas, projecao aleatoria256 dimensoes, shortlist96 por cosseno,
+rerank com geometria original,12 vizinhos finais por entrada.
+521232 arcos,1370445 B, SHA256
+46a2c551b1f9b4a3b0f61e8e780d0ceb1959adf115fbe1bf85589aeb41aca9a2,
+26.6968s para snapshot. Descartados vetores; mantem strings/indices.
+SimLex cobertura460->964/999 e WordSim173->326/353; Spearman
+expandido.347959/.511450 em coberturas novas. Na intersecao antiga
+regressao .332475->.264273 e .610713->.510856, nao substituir grafo
+antigo como se fosse ganho universal. Nao distingue efeito do novo
+universo de candidatos de erro de busca aproximada. Sem medicao RAM
+de extracao ou do processo expandido.
+
+`src/cognitive_digestion.rs`: Relations restaura candidatos JSON
+com limites e validacao; RelationSession guarda explicitamente o
+foco relacional e responde novas fontes na mesma relacao, reseta
+contexto. Nao parser de linguagem livre, raciocinio de dialogo,
+aprendizagem de fatos de usuario ou memoria geral; formato separado
+por tab. Candidato ausente recusa; nao verifica verdade de um
+candidato presente. SHA do professor identifica fonte declarada,
+nao autenticacao. `relational_digestion_probe` e
+`audit-m1-relational-vs-qwen.py`: 211/211 listas nativas em paridade,
+teste reset e ausencia de foco. 84 consultas (6 por14 familias),
+amostra fixa independente do acerto, mas contida no test consumido.
+AXON usa campo relacao na primeira consulta e sujeito nas demais;
+Qwen recebe mesmos exemplos rotulados no prompt, sem candidatos
+extraidos. Qwen3-0.6B Q8 CPU4 threads contexto4096 temp0, cache.
+AXON inicial61/84,51/70 seguimentos,4/14 sequencias completas;
+Qwen chat2/84,1/70,0/14 (execucao em parte concomitante com QA Rust,
+latencia nao comparavel isoladamente). Controle mais forte
+--completion: Qwen completa pares diretamente, sem historico,
+62/84,53/70 nas posicoes subsequentes,6/14 grupos completos;
+nao chamar isto de conversa contextual do Qwen. Repeticao nativa
+61/84. --extended repete AXON com grafo novo e reutiliza respostas
+e tempos exatos do controle completion (assert de mesmas questoes),
+63/84,52/70,4/14. Ganho de um acerto no total, perde um nas
+posicoes subsequentes; nao significancia estatistica ou superioridade
+generalizada. Consulta transdutiva precomputada vs geracao online,
+sem custo de digestao no tempo de consulta. AXON extended mediana
+.01475ms, Qwen88.98355ms; WS4366336/1179729920 B, pico
+4386816/1179729920 B, private757760/906502144 B, startup6.2076/
+529.5355ms, CPU0 (abaixo resolucao Win32)/37.078125s. Comparacao
+de processos e funcionalidades delimitadas, nao de equivalencia
+de capacidades, nem inclui energia ou GPU. Professor desligado
+durante consulta AXON e apos controles.
+
+`audit-m1-digested-rewrite.py`: induz sufixos executaveis de pares
+rotulados e candidatos extraidos (sem rotular pseudopares), 9 familias
+gramaticais, divide fontes ja consumidas em pseudoexemplos e68
+novas para o indutor. Controle apenas calibracao28/68,35 emitidos;
+adicao de digestao25/68,26 emitidos,534 B de regras. NEGATIVO para
+acerto total, nao promover como habilidade. Aprendizagem de
+linguagem livre, conhecimento geral, memoria contextual e matematica
+nao demonstrados por este mecanismo. Nao repetiu a prova natural
+da14.116; seus resultados negativos continuam sendo os ultimos.
+M1 permanece aberto, nenhuma promocao ao DemandRuntime.
+QA release, Clippy all-features lib+exemplo -D warnings, biblioteca
+all-features289 passed/0 failed/25 ignored; AST e diff --check.
+Nao suite integral de integracao nem energia. Checkout principal
+preservado, experimentos no worktree de pesquisa.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-relational-digestion-20261214.log` c14fd54ba775a8ddd30075e3516c4f4b3ee06bbd5ddc19163fd720d5ab6a82db;
+`m1-relational-digestion-controlled-20261214.log` 2b1582e9e7a42d16638cdb44f01e1ded67ae9b451fd7e124675a8cec96e4c45f;
+`m1-relational-digestion-extended-20261214.log` dbf2314b0572a63a83cf4ba955c39761562e4a49e9e70128ff54890924c6aef6;
+`m1-expanded-digestion-20261214.log` 5aa70de69114d458728cf0babfb462f2d760574bab15960d14b210ee881eb28f;
+`m1-relational-vs-qwen-20261214.log` ea10c6db78b197f25e6620899507a23bdac654f931cafde16a6d9238dbada7b7;
+`m1-relational-vs-qwen-completion-20261214.log` 19f2d2e7aab99c7e7ed1ff561a077a39d9381acac4070631ea267f27aff28299;
+`m1-relational-vs-qwen-extended-20261214.log` 846962e1bd823f6795ddecf9c5fac2f7827eacea5b972280701eda4a7b5356eb;
+`m1-digested-rewrite-20261214.log` 802072285de0727477cb70799896381eeef8e87a24ac297b909528490acb1630;
+`m1-relational-clippy-20261214.log` ecf18da4fb650f90c8871a18a8094e05327124f7c9acc066fbcd73bc969478e2;
+`m1-relational-library-20261214.log` 0e8f81e949977012b913588d8e3b0dd667881c0cf0c9b39868abf79fa2805615.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
