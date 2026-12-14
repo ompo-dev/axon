@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 const MAX_TURNS: usize = 4096;
+const _: () = assert!(MAX_TURNS <= u16::MAX as usize);
 const MAX_BYTES: usize = 8 * 1024 * 1024;
 const K: usize = 2048;
 const STOP: &str = "a an the is was were are be been being of to in on at for from by with and or but as it this that these those i me my you your he him his she her they them their we our us do does did have has had can could would should will what which when where who how why about am s t";
@@ -192,7 +193,7 @@ fn merge(a: &mut Counts, b: &Counts) {
 }
 struct Lexical {
     n: usize,
-    postings: BTreeMap<String, Vec<(usize, f32)>>,
+    postings: BTreeMap<String, Vec<(u16, f32)>>,
 }
 impl Lexical {
     fn build(rows: &[Counts]) -> Self {
@@ -202,7 +203,7 @@ impl Lexical {
             .map(|r| r.values().sum::<u32>() as f32)
             .collect();
         let mean = (len.iter().sum::<f32>() / (n.max(1) as f32)).max(1.);
-        let mut postings: BTreeMap<String, Vec<(usize, f32)>> = BTreeMap::new();
+        let mut postings: BTreeMap<String, Vec<(u16, f32)>> = BTreeMap::new();
         for (i, row) in rows.iter().enumerate() {
             let den = 1.2 * (0.25 + 0.75 * len[i] / mean);
             for (w, &f) in row {
@@ -210,7 +211,7 @@ impl Lexical {
                 postings
                     .entry(w.clone())
                     .or_default()
-                    .push((i, 2.2 * f / (f + den)));
+                    .push((i as u16, 2.2 * f / (f + den)));
             }
         }
         for p in postings.values_mut() {
@@ -227,7 +228,7 @@ impl Lexical {
         for w in q.keys() {
             if let Some(p) = self.postings.get(w) {
                 for &(i, v) in p {
-                    s[i] += v;
+                    s[i as usize] += v;
                 }
             }
         }
@@ -243,21 +244,21 @@ fn scale(s: &mut [f32]) {
         }
     }
 }
-fn landmarks(t: &Tissue, row: &Counts) -> BTreeMap<usize, f32> {
-    let mut a = BTreeMap::new();
+fn landmarks(t: &Tissue, row: &Counts) -> Vec<(usize, f32)> {
+    let mut a = [0f32; K];
     for (w, &n) in row {
         if let Some(v) = t.memberships(w) {
             for &j in v {
-                *a.entry(j as usize).or_default() += n.min(2) as f32;
+                a[j as usize] += n.min(2) as f32;
             }
         }
     }
-    a
+    a.into_iter().enumerate().filter(|&(_, v)| v > 0.).collect()
 }
 struct Semantic {
     n: usize,
     idf: Vec<f32>,
-    postings: Vec<Vec<(usize, f32)>>,
+    postings: Vec<Vec<(u16, f32)>>,
 }
 impl Semantic {
     fn build(t: &Tissue, rows: &[Counts]) -> Self {
@@ -265,7 +266,7 @@ impl Semantic {
         let counts: Vec<_> = rows.iter().map(|r| landmarks(t, r)).collect();
         let mut df = vec![0usize; K];
         for row in &counts {
-            for &i in row.keys() {
+            for &(i, _) in row {
                 df[i] += 1;
             }
         }
@@ -273,16 +274,16 @@ impl Semantic {
             .iter()
             .map(|&d| (((n - d) as f32 + 0.5) / (d as f32 + 0.5)).ln_1p().sqrt())
             .collect();
-        let mut postings = vec![Vec::new(); K];
+        let mut postings: Vec<_> = df.iter().map(|&n| Vec::with_capacity(n)).collect();
         for (i, row) in counts.iter().enumerate() {
             let norm = row
                 .iter()
-                .map(|(&k, &v)| (v * idf[k]).powi(2))
+                .map(|&(k, v)| (v * idf[k]).powi(2))
                 .sum::<f32>()
                 .sqrt()
                 .max(1e-8);
-            for (&k, &v) in row {
-                postings[k].push((i, v * idf[k] / norm));
+            for &(k, v) in row {
+                postings[k].push((i as u16, v * idf[k] / norm));
             }
         }
         Self { n, idf, postings }
@@ -291,7 +292,7 @@ impl Semantic {
         let q = landmarks(t, q);
         let norm = q
             .iter()
-            .map(|(&k, &v)| (v * self.idf[k]).powi(2))
+            .map(|&(k, v)| (v * self.idf[k]).powi(2))
             .sum::<f32>()
             .sqrt()
             .max(1e-8);
@@ -299,7 +300,7 @@ impl Semantic {
         for (k, v) in q {
             let w = v * self.idf[k] / norm;
             for &(i, f) in &self.postings[k] {
-                s[i] += w * f;
+                s[i as usize] += w * f;
             }
         }
         scale(&mut s);
@@ -375,7 +376,7 @@ impl<'a> EvidenceIndex<'a> {
             return Err(Failure::Budget);
         }
         let q = count(&format!("{speaker} {query}"));
-        if q.is_empty() {
+        if q.is_empty() || k == 0 {
             return Ok(Vec::new());
         }
         let b = self.lex.score(&q);
@@ -398,8 +399,13 @@ impl<'a> EvidenceIndex<'a> {
             })
             .filter(|(_, v)| *v > 0.)
             .collect();
-        ranks.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        Ok(ranks.into_iter().take(k).map(|(i, _)| i).collect())
+        let order = |a: &(usize, f32), b: &(usize, f32)| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0));
+        if ranks.len() > k {
+            ranks.select_nth_unstable_by(k, order);
+            ranks.truncate(k);
+        }
+        ranks.sort_unstable_by(order);
+        Ok(ranks.into_iter().map(|(i, _)| i).collect())
     }
     pub(crate) fn turn_at(&self, i: usize) -> &Turn {
         &self.memory.turns[i]

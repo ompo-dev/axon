@@ -49,7 +49,7 @@ impl Rule {
         self.table & (1 << project(x, self.mask)) != 0
     }
 }
-#[derive(Default, Clone, Copy, Debug)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stats {
     pub observations: u64,
     pub fits: u64,
@@ -59,6 +59,18 @@ pub struct Stats {
     pub reuses: u64,
     pub revisions: u64,
     pub rejected: u64,
+}
+impl Stats {
+    fn merge(&mut self, other: Self) {
+        self.observations += other.observations;
+        self.fits += other.fits;
+        self.masks += other.masks;
+        self.projections += other.projections;
+        self.discoveries += other.discoveries;
+        self.reuses += other.reuses;
+        self.revisions += other.revisions;
+        self.rejected += other.rejected;
+    }
 }
 type Histogram = [[u16; 2]; 256];
 struct Trial {
@@ -207,15 +219,84 @@ impl Growth {
             return Err(Failure::Budget);
         }
         let c = self.cells.entry(id).or_default();
-        self.stats.observations += 1;
+        Self::observe_cell(c, self.arity, &mut self.stats, x, y);
+        Ok(())
+    }
+    /// Independent contexts may evaluate and consolidate their hypotheses
+    /// concurrently. Order within each context is preserved; no cross-context
+    /// feedback is permitted in this batch. Budgets are checked before mutation.
+    pub fn observe_batch(
+        &mut self,
+        observations: &[(u16, u8, bool)],
+        workers: usize,
+    ) -> Result<(), Failure> {
+        if workers == 0 || workers > 8 || observations.len() > 65_536 {
+            return Err(Failure::Budget);
+        }
+        let mut streams: BTreeMap<u16, Vec<(u8, bool)>> = BTreeMap::new();
+        for &(id, x, y) in observations {
+            streams.entry(id).or_default().push((x, y));
+        }
+        if self.cells.len()
+            + streams
+                .keys()
+                .filter(|&&id| !self.cells.contains_key(&id))
+                .count()
+            > MAX_CONTEXTS
+        {
+            return Err(Failure::Budget);
+        }
+        if streams.is_empty() {
+            return Ok(());
+        }
+        if workers == 1 || streams.len() == 1 {
+            for &(id, x, y) in observations {
+                self.observe(id, x, y)?;
+            }
+            return Ok(());
+        }
+        for &id in streams.keys() {
+            self.cells.entry(id).or_default();
+        }
+        let mut tasks: Vec<_> = self
+            .cells
+            .iter_mut()
+            .filter_map(|(id, cell)| streams.remove(id).map(|stream| (cell, stream)))
+            .collect();
+        let chunk = tasks.len().div_ceil(workers);
+        let arity = self.arity;
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = tasks
+                .chunks_mut(chunk)
+                .map(|part| {
+                    scope.spawn(move || {
+                        let mut stats = Stats::default();
+                        for (cell, stream) in part {
+                            for &(x, y) in stream.iter() {
+                                Self::observe_cell(cell, arity, &mut stats, x, y);
+                            }
+                        }
+                        stats
+                    })
+                })
+                .collect();
+            for handle in handles {
+                self.stats
+                    .merge(handle.join().expect("independent growth worker"));
+            }
+        });
+        Ok(())
+    }
+    fn observe_cell(c: &mut Cell, arity: u8, stats: &mut Stats, x: u8, y: bool) {
+        stats.observations += 1;
         if let Some(r) = c.active {
             c.failures = (c.failures << 1) | u16::from(r.apply(x) != y);
             if c.failures.count_ones() >= 5 {
                 c.active = None;
                 c.reset();
-                self.stats.revisions += 1;
+                stats.revisions += 1;
             }
-            return Ok(());
+            return;
         }
         // Validation observations are not used to select the frozen rule.
         if let Some(t) = &mut c.trial {
@@ -228,13 +309,13 @@ impl Growth {
             let covered = t.ones.iter().all(|&n| n >= 4 && t.n - n >= 4);
             if t.errors > (required.max(t.n) / 10).max(3) || t.n >= 256 && !covered {
                 c.trial = None;
-                self.stats.rejected += 1;
+                stats.rejected += 1;
             } else if t.n >= required && covered {
                 let rule = t.rule;
-                c.admit(rule, &mut self.stats);
-                return Ok(());
+                c.admit(rule, stats);
+                return;
             } else {
-                return Ok(());
+                return;
             }
         }
         if c.n >= MAX_EVIDENCE {
@@ -243,14 +324,13 @@ impl Growth {
         c.hist[x as usize][usize::from(y)] += 1;
         c.n += 1;
         if c.n >= 32 && c.n.is_multiple_of(if c.n <= 256 { 32 } else { 128 }) {
-            c.trial = Self::fit(c, self.arity, &mut self.stats).map(|rule| Trial {
+            c.trial = Self::fit(c, arity, stats).map(|rule| Trial {
                 rule,
                 n: 0,
                 errors: 0,
                 ones: [0; 8],
             });
         }
-        Ok(())
     }
     /// Store validated rules and historical alternatives, including dormant contexts.
     pub fn checkpoint(&self) -> Vec<u8> {
@@ -339,6 +419,47 @@ impl Growth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn independent_batches_preserve_serial_hypotheses_and_budgets() {
+        let mut serial = Growth::new(4).unwrap();
+        let mut parallel = Growth::new(4).unwrap();
+        for phase in 0..3 {
+            let rows: Vec<_> = (0..1024u16)
+                .flat_map(|i| {
+                    (0..8u16).map(move |id| {
+                        let x = i.wrapping_mul(173).wrapping_add(id * 31) as u8;
+                        let mask = 0x95u8.rotate_left(u32::from(id));
+                        (
+                            id,
+                            x,
+                            (!(x & mask).count_ones().is_multiple_of(2)) ^ (phase == 1),
+                        )
+                    })
+                })
+                .collect();
+            for &(id, x, y) in &rows {
+                serial.observe(id, x, y).unwrap();
+            }
+            parallel.observe_batch(&rows, 4).unwrap();
+            assert_eq!(serial.checkpoint(), parallel.checkpoint());
+            assert_eq!(serial.stats(), parallel.stats());
+            for id in 0..8 {
+                for x in 0..=255 {
+                    assert_eq!(serial.predict(id, x), parallel.predict(id, x));
+                }
+            }
+        }
+        let before = parallel.checkpoint();
+        let stats = parallel.stats();
+        let overflow: Vec<_> = (8..65).map(|id| (id, 0, false)).collect();
+        assert_eq!(parallel.observe_batch(&overflow, 4), Err(Failure::Budget));
+        assert_eq!(
+            parallel.observe_batch(&[(0, 1, true)], 0),
+            Err(Failure::Budget)
+        );
+        assert_eq!(parallel.checkpoint(), before);
+        assert_eq!(parallel.stats(), stats);
+    }
     #[test]
     fn dormant_archive_survives_checkpoint_without_reactivating() {
         let mut g = Growth::new(4).unwrap();

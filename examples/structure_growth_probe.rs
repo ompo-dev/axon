@@ -14,6 +14,10 @@ impl Random {
     }
 }
 fn main() {
+    if std::env::args().any(|a| a == "--batch") {
+        batch();
+        return;
+    }
     let fresh = std::env::args().any(|a| a == "--fresh");
     for noise in [0, 2, 5] {
         for arity in [2, 3, 4, 5] {
@@ -130,5 +134,52 @@ fn main() {
                 );
             }
         }
+    }
+}
+fn batch() {
+    // Independent fresh worlds, including non-representable five-bit parity.
+    let mut rng = Random(18_106_723);
+    let mut masks = [0u8; 32];
+    for (i, m) in masks.iter_mut().enumerate() {
+        let arity = 2 + i % 4;
+        while m.count_ones() < arity as u32 {
+            *m |= 1 << (rng.next() % 8);
+        }
+    }
+    let phases: Vec<_> = (0..3)
+        .map(|phase| {
+            (0..1024)
+                .flat_map(|_| (0..32u16).map(|id| (id, phase)))
+                .map(|(id, phase)| {
+                    let x = rng.next() as u8;
+                    let truth =
+                        (!(x & masks[id as usize]).count_ones().is_multiple_of(2)) ^ (phase == 1);
+                    (id, x, truth ^ (rng.next() % 100 < 2))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let mut reference = None;
+    for workers in [1, 2, 4, 8] {
+        let mut samples = Vec::new();
+        for _ in 0..5 {
+            let mut g = Growth::new(4).unwrap();
+            let start = Instant::now();
+            for rows in &phases {
+                g.observe_batch(rows, workers).unwrap();
+            }
+            samples.push(start.elapsed().as_secs_f64() * 1000.);
+            let result = (g.checkpoint(), g.stats());
+            if let Some(ref old) = reference {
+                assert_eq!(old, &result);
+            } else {
+                reference = Some(result);
+            }
+        }
+        samples.sort_unstable_by(f64::total_cmp);
+        println!(
+            "{{\"workers\":{workers},\"contexts\":32,\"observations\":98304,\"trials\":5,\"median_ms\":{},\"min_ms\":{},\"max_ms\":{},\"parity\":true}}",
+            samples[2], samples[0], samples[4]
+        );
     }
 }

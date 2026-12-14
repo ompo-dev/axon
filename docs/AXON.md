@@ -14656,6 +14656,74 @@ Recibos SHA256 `.axon-memory/m1-natural-dialogue-20261214/`:
 `implicit-memory-v1.json` 22013b8d6d5e64e06de6ce311d26cd2073c4283e5ab7cfc6c2fde275856a24f8;
 `native-contextual-v1/records.json` 2751eb0a324ee6562658130f3ed2ee8dcbcaaf33179ef94df1ccb2b90b956ec2.
 
+### 14.129 M1: eficiencia de memoria, hipoteses concorrentes e reserva externa (2026-12-14)
+
+`cognitive_conversation_memory.rs`: postings lexicais e semanticos usam
+u16 para id de turno (limite 4096 verificado em compilacao), pesos f32
+inalterados. Acumulacao em 2048 landmarks contiguos substitui a arvore
+por consulta/documento, emitindo os mesmos indices em ordem ascendente.
+Capacidade semantica reservada pelo df; selecao parcial top-k com o mesmo
+desempate deterministico. Nenhuma quantizacao dos pesos, poda de memoria
+ou mudanca de ranking intencional. `audit-m1-memory-efficiency.py` alterna
+ordem dos executaveis antigo/novo por conversa, ambos modos. Corpus
+LoCoMo-Conv ja consumido, 4208 consultas por executavel e modo, todas
+16832 ordenacoes coincidem exatamente com os respectivos registros
+historicos. Sem ganho de acuracia atribuido a essa otimizacao.
+
+Medidas IPC (us), WS/pico em bytes, startup mediano (ms):
+
+| Modo | Mediana | P95 | WS max | Pico max | Startup |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline antigo | 122.8 | 185.5 | 23670784 | 35614720 | 71.6518 |
+| Baseline compacto | 92.9 | 141.9 | 19431424 | 30629888 | 57.7253 |
+| Contextual antigo | 201.15 | 344.9 | 34115584 | 51056640 | 109.0683 |
+| Contextual compacto | 139.65 | 220.8 | 23621632 | 38416384 | 69.2391 |
+
+Contextual: -30.6% mediana, -36.0% P95, -30.8% WS e -24.8% pico.
+Ainda mais lento que baseline compacto; nao medir energia pelo tempo.
+`Growth::observe_batch`: ate8 workers e65536 observacoes por chamada,
+preflight de64 contextos, agrupamento por id, ordem por contexto preservada,
+nenhuma dependencia entre contextos admitida nesta API. Cada worker
+processa um conjunto disjunto, reutilizando observe_cell e consolidacao;
+estado e contadores deterministas. Nao paralelismo de hipoteses
+interdependentes de um unico contexto nem autonomia geral. Teste
+unitario compara serial e 4 workers em 3 fases, cotas sem mutacao.
+`structure_growth_probe --batch`: seed18106723,32 contextos, aridades2--5,
+paridade/ruido2%, lei/complemento/lei,98304 observacoes por rodada,
+5 repeticoes por 1/2/4/8 workers. Checkpoints e Stats iguais em todas.
+Medianas9.386/9.0926/6.7662/6.5646ms; min9.0505/8.8548/5.4919/5.7771ms;
+max9.6235/9.419/9.1289/14.2801ms. 8 workers -30.1% na mediana;
+nao superioridade de pior caso. Inclui agrupamento e criacao dos threads;
+exclui geracao de entradas e serializacao. Serial padrao preservado.
+
+Reserva publica nova: LongMemEval-S cleaned (ICLR2025), artigo
+https://arxiv.org/abs/2410.10813 e repositorio
+https://github.com/xiaowu0162/LongMemEval. Dataset fixado na revisao
+98d7416c24c778c2fee6e6f3006e7a073259d48f,277383467 bytes,
+SHA256 d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442.
+`audit-m1-longmemeval.py`: piloto congelado64 perguntas nao-abstencao,
+ordenadas por SHA256 do id, sem ajuste; historicos completos incluindo
+distratores. Somente texto/role/data/ordem ao Rust; gold fora do processo.
+All@5/all@10 de sessoes representadas nos primeiros5/10 TURNOS (nao
+ranking de sessoes e nao resposta correta). Baseline49/56, contextual48/57;
+hit5 ambos62/64; zero recusas. Temporal13/16 vs14/16 de20; multi-session
+9/13 vs8/14 de17; knowledge-update6/6 vs5/6 de6. Single-session assistant
+12/12, preference3/3 e user6/6 em ambos. Nenhuma interpretacao de data
+automatizada, nova inferencia temporal ou superioridade contextual geral.
+64 questoes consumidas, 436 restantes nao avaliadas; abstencao excluida
+do piloto por desenho, nao aprovada. Arquivo publico fonte local, nao
+incluido no Git. Nenhuma inferencia Qwen durante os experimentos.
+
+QA: biblioteca all-features309 aprovados,0 falhas,25 ignorados;
+Clippy lib+exemplos memory/growth -D warnings, minimal lib check,
+release dos dois probes. Sem suite integral, nova digestao ou energia.
+M1 permanece aberto; eficiencia e paralelismo limitado avancaram,
+compreensao natural, digestao integral e autonomia ainda sem demonstracao.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-natural-dialogue-20261214/memory-efficiency-v1.json` 448f8ba2c703f559cf8483a6eb19be629b1989fb04ab97a6bf8fcac8dadc7fd4;
+`m1-longmemeval-s-pilot-v1/pilot.json` f58cddff229328e0a3fb3adfd88cd4c277187d33f90f6a7cc602e43b127f108f.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
