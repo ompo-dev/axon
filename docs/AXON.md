@@ -12845,6 +12845,98 @@ processo verificados; suite Rust nao repetida nesta rodada. Sem
 promocao M1. Proximo limite: geracao nova fundamentada em conceitos,
 dialogo multi-turno e avaliacao independente contra modelos modernos.
 
+### 14.108 M1: substrato sensorial sem vocabulario e memoria binaria (2026-12-14)
+
+Diretriz do autor: AXON deve desenvolver um cerebro computacional, nao
+um LLM menor. Nucleo cognitivo nao depende de vocabulario BPE, objetivo
+de proximo token ou geracao autoregressiva. Linguagem como entrada/saida
+sensorial; memorias, conceitos, mecanismos causais e acoes como estado
+interno. Manter os laboratorios antigos para controles, nao assumir que
+geracao byte a byte resolva cognição. Orcamento em bytes de estado,
+conhecimento, executavel, memoria privada e working set separadamente.
+Nao prometer cerebro completo em KB nem superioridade sobre LLM sem
+testes equivalentes. Hardware/SO tem custos minimos independentes.
+Inspiracao: VSA/HDC (https://cis.taskforce.ieee.org/hdcvsa/about/;
+https://doi.org/10.1186/s40537-024-01010-8) e evidencias de limitacoes
+de tokenizacao (https://doi.org/10.1038/s41586-026-11111-4). Nao e
+implementacao integral desses modelos nem prova de biologicidade.
+
+`prepare-m1-sensory-memory.py` exporta Pira train1584/validation190/
+test191, mesmas particoes e hashes da14.107, fixture568594 B SHA256
+930f4b52d6bbf6a16f2b454a433aacb828b1f83aab8decc1352cba3c64088fa5.
+Test diagnostico ja consumido; sem rotulos test na selecao. Perguntas
+originais e respostas sao inseridas no banco avaliado; alvo da consulta
+e identificar a memoria por parafrase, nao inferir um fato novo.
+`examples/sensory_memory_probe.rs`: Rust std-only standalone, sem
+dependencias externas em inferencia, sem tokenizador/vocabulario.
+Entrada Unicode em fluxo, lowercase e separadores normalizados, quatro
+campos receptivos de2..5 caracteres, hash e contagens saturadas.
+Usa sinais discretos de caracteres, nao uma simulacao fisica continua.
+12 controles densos: dimensoes128..4096, pesos uniformes ou saliencia
+IDF aprendida; selecao por cobertura correta sob limite de erros e
+ausencia de alvo na validacao. Selecionado4096 uniforme (4096 B de
+ponderacao, nao pesos aprendidos), test178 top1,169 emissoes/167 corretas,
+13/191 emissoes incorretas sem alvo; traces783864 B, mediana.083ms.
+
+Variante `--packed`: 12 controles de512..16384 canais, um bit por
+canal ou duas bitplanes para contagens. Comparacao via intersecoes
+bitwise e popcount; dois planos reproduzem cosseno denso uniformemente
+ponderado (delta0 nas191 comparacoes de pares). Selecao somente pela
+validacao: 1024 canais,1 bit,128 B/trace+8 B norma, limiar.53,margem.05;
+validacao166/167 recuperacoes corretas,8 falsas emissoes sem alvo.
+Test178 top1,172 emissoes/170 corretas,16/191 sem alvo (regressao
+vs8/191 do encoder anterior); traces25976 B sem strings/headers/heap,
+mediana.0048ms,p95.0068ms em consultas no mesmo processo. Banco
+serializado completo de191 pares originais pergunta/resposta36957 B,
+sem pesos de rede; reconstroi traces ao carregar. Exportacao exclusiva
+AXPK0001, sem sobrescrever, leitura limitada. SHA256 do banco
+23b2c56091f4fa1a115461cbbea4a90c39962e4a82d7b467604e9a95db6c0b50.
+`--serve BANK` le perguntas em stdin, emite RECALL/ABSTAIN e indice
+do registro (na implementacao o status literal e RECALLED). Nao gera
+respostas, nem aprende novas memorias na sessao; banco demonstrativo
+somente leitura. Nao substitui o diario episodico nem DemandRuntime.
+
+Variante `--plastic`: 24 candidatos de512..4096 canais, ganho em4
+classes quantizadas por estatisticas locais de frequencia/coativacao
+das parafrases de treino. Selecionado1024, log-razao de coativacao vs
+acaso, ganhos2/3/4/5, limiar.5,margem.04. 512 B de mascaras aprendidas
+(mais configuracao), traces25976 B. Validacao169/170 corretas,9 sem alvo;
+test179 top1,174 emissoes/173 corretas,16/191 sem alvo. Melhora cobertura
+mas mantem falso recall na ausencia, nao promover; treino em lote
+de estatisticas, nao plasticidade integral online. Apenas a variante
+binaria fixa foi exportada e servida. Nenhuma capacidade de conversacao
+livre, inferencia geral ou autonomia comprovada por este teste.
+
+`audit-m1-sensory-native-process.py` verifica191 consultas em processo
+Rust real e corresponde cada resposta emitida ao registro original.
+Primeira build standalone otimizada: executable282624 B, startup10.454ms,
+working set apos consultas4718592 B, private commit774144 B,
+latencia interna mediana.00605ms, roundtrip.0174ms. Reteste apos
+incluir variante plastica: executable311296 B, startup9.304ms,
+working set4263936 B, private commit770048 B, mediana interna.0063ms,
+roundtrip.0217ms,172 emissoes/170 corretas. Medida Win32 pontual,
+nao pico sob carga, inclui custos SO/runtime. Estado e banco em KB,
+processo ainda em MB; comparavel apenas a funcao de recall anterior
+(54.05 MB WS Python, .3896ms), nao ao modo gerador de224.90 MB com
+funcionalidade distinta. Nenhuma medicao energetica.
+rustfmt, rustc -D warnings opt-level3 target-cpu=native, clippy example
+-D warnings e contratos do processo passaram. Suite Rust integral
+nao repetida; exemplo/script/docs, sem alterar checkout principal.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-sensory-memory-20261214.log` 28b7d579eb4535f8dc917c54c16a4f8425248081b4efbdb4e40f7efbdfefd566;
+`m1-sensory-packed-20261214.log` 236aeff395d0914cf77ab2e17dc438b2a55c32dbfacb29422e2fb46506ecdfb8;
+`m1-sensory-plastic-20261214.log` 0ea6e1401f1eac618d363da14653213c4f2854cdb718209ec287459d636099eb;
+`m1-sensory-native-process-20261214.log` ef64fbe2cb2e4c92f227765a7849097e0e4cc119ed4e461a783f1ff31a67f442;
+`m1-sensory-native-retest-20261214.log` 607090d108c31eaeec9150ee3f86fac7fa8217620cfc53fdbcf9b85bc00dd7b4.
+
+Proxima hipotese: acoplar sinais sensoriais a conceitos que nascem por
+experiencia e a hipoteses causais executaveis, com composicao e escolha
+de acoes sem copiar respostas prontas. Separar expressao de pensamento.
+Medir capacidade por byte, generalizacao independente, falsos recalls,
+latencia e energia; nao perseguir tamanho isolado em prejuizo da tarefa.
+M1 e os tres objetivos permanecem abertos.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
