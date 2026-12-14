@@ -13580,6 +13580,63 @@ Recibos SHA256 `.axon-memory/`:
 `m1-weight-digestion-controlled-20261214.log` 5e801461e4cbcfd0669e2ab39dcb35efc8cfb90c3c55ef4b44dc081bd8851a7b;
 `m1-digested-native-20261214.log` f46da8ba87c83746e69a8d12b6ef3aca8b38fabd2bdc10b53ffff1b8b29919aa.
 
+### 14.116 M1: comparacao prospectiva do grafo digerido com Qwen original (2026-12-14)
+
+`audit-m1-digested-vs-qwen.py`: mesmo PC i7-13650HX, 34 consultas por
+sistema, protocolo congelado antes das respostas. Qwen Q8_0 b6500 CPU
+4 threads, contexto4096, temperatura0, cache, template sem thinking,
+limites24/32/96 tokens (fatos/dialogo/abertas), gramatica A/B para
+associacoes. AXDG0001 original da14.115 sem modificacoes, sem fatos
+ou exemplos adicionados. Executa AXON e encerra antes de iniciar Qwen,
+Qwen encerra ao final. Nao e comparacao de arquiteturas equivalentes:
+AXDG e grafo de associacoes, nao agente conversacional. Um adaptador
+generico consulta scores dos dois pares e escolhe o maior; empate ou
+palavra desconhecida recusa. Qwen recebe as mesmas opcoes em linguagem
+natural. As perguntas abertas e os turnos de dialogo chegam diretamente
+ao probe AXDG (sem parser de linguagem ou estado conversacional).
+Qwen recebe o historico de respostas reais em cada dialogo, sem corrigir
+erros anteriores. Isso mede a interface atual e a falta de capacidade
+do grafo, nao a qualidade de uma hipotetica integracao de linguagem.
+
+12 associacoes com ancoras inglesas, opcoes A/B alternadas: AXON7
+corretas,0 incorretas emitidas,5 recusas (2 empates e3 vocabulario
+ausente); Qwen8 corretas,4 erradas,0 recusas. Mediana IPC AXON
+.0413ms (duas consultas por questao),.045ms entre acertos, Qwen HTTP
+106.7444ms. Qwen escolheu A10/12 vezes; amostra pequena, nao prova
+superioridade semantica geral nem compara cobertura equivalente.
+8 questoes curtas factuais/matematica/logica: AXON0/8,8 UNKNOWN;
+Qwen2/8 por correspondencia literal normalizada,3/8 por leitura do
+conteudo (23*4=92 e correto). 12 turnos em3 dialogos de4: AXON0/12,
+12 UNKNOWN; Qwen4/12 literais,7/12 por conteudo (12*3=36, as duas
+cores iniciais). Qwen falha em atualizar nome, saldo de livros e
+troca de bicicletas. Nenhum dialogo de4 turnos inteiramente correto.
+2 abertas: AXON UNKNOWN ambas; Qwen explicacao do gelo parcialmente
+adequada mas imprecisa e repete pedido de conselho sem responde-lo.
+Avaliacao qualitativa manual apos teste, nao juiz cego ou metrica
+validada de fluencia. Total objetivo32: AXON7/32, Qwen14/32 literal,
+18/32 conteudo. Nao agregar abertas como acertos objetivos.
+
+Medianas por categoria AXON/Qwen ms: fatos .02005/121.7719;
+dialogo .01935/505.8153; abertas .01535/1127.8301. Latencia de UNKNOWN
+nao e velocidade de geracao. Startup7.1793/559.5294ms; WS final
+5521408/1183096832 B, pico5738496/1200185344 B, private commit
+2203648/912121856 B. Arquivos250529/639446688 B; executaveis
+208384/4977152 B (Qwen depende tambem de DLLs). CPU time apos startup
+0.0/43.765625s (zero abaixo da resolucao Win32, nao custo nulo).
+Nao mede energia, GPU, consumo de todo o sistema ou carga simultanea.
+Sem alteracao do motor, AST e diff --check do harness verificados;
+suite Rust nao repetida. M1 permanece aberto. O grafo conserva parte
+das associacoes, mas digestao nao preservou fatos relacionais, operacoes
+executaveis ou memoria de dialogo neste teste. Nenhum acesso ao Qwen
+durante operacao AXON. Nao concluir equivalencia a LLM com base em bytes.
+
+Recibos SHA256: `.axon-memory/m1-digested-vs-qwen-20261214.log`
+b0bf29da4bf65c5e88a29ed2a89daedef077b2862ef302d7482a83d4b8d43b19;
+`m1-weight-digestion-20261214/comparison-20261214/protocol.json`
+40989e380aad4eaae4246e821a003b9453ce9b1d5aaa6276844d47c2e6a80df2;
+`records.json` no mesmo diretorio
+a2c18cde9104705c76f5bceab3a987c7867c6946b3723431055a155782fcc7ab.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
