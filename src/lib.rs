@@ -31,6 +31,8 @@ pub mod cognitive_relational_tissue;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_angular_tissue;
 #[cfg(feature = "curriculum")]
+pub mod cognitive_entailment;
+#[cfg(feature = "curriculum")]
 pub mod cognitive_semantic_frames;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_conversation_memory;

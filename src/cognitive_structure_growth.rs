@@ -181,25 +181,10 @@ impl Growth {
         if c.active.is_some() || c.trial.is_some() {
             return Ok(None);
         }
-        let masks: Vec<_> = (0..=255u8).filter(|m| m.count_ones() == 2).collect();
-        let mut groups = [[0u32; 4]; 28];
-        for (x, v) in c.hist.iter().enumerate() {
-            let n = u32::from(v[0]) + u32::from(v[1]);
-            if n == 0 {
-                continue;
-            }
-            for (i, &m) in masks.iter().enumerate() {
-                groups[i][project(x as u8, m)] += n;
-            }
-        }
+        let scores = pair_scores(&c.hist);
         Ok(offers.iter().copied().min_by_key(|&x| {
-            let score: u32 = masks
-                .iter()
-                .enumerate()
-                .map(|(i, &m)| groups[i][project(x, m)])
-                .sum();
             let n = c.hist[x as usize];
-            (score, u32::from(n[0]) + u32::from(n[1]))
+            (scores[x as usize], u32::from(n[0]) + u32::from(n[1]))
         }))
     }
     fn fit(c: &Cell, max: u8, s: &mut Stats) -> Option<Rule> {
@@ -472,9 +457,72 @@ impl Growth {
         Ok(g)
     }
 }
+// Convolution on the eight-bit Boolean cube. The kernel counts pairs of
+// equal coordinates: C(8 - popcount(x xor y), 2). Its Walsh spectrum has
+// only degrees 0, 1 and 2, with coefficients 7, 7/4 and 1/4. Scale by 4
+// to keep the transform integer and use a single exact final division.
+fn pair_scores(hist: &Histogram) -> [u32; 256] {
+    fn transform(a: &mut [i32; 256]) {
+        let mut step = 1;
+        while step < 256 {
+            for chunk in a.chunks_exact_mut(step * 2) {
+                let (l, r) = chunk.split_at_mut(step);
+                for (x, y) in l.iter_mut().zip(r) {
+                    let (u, v) = (*x, *y);
+                    *x = u + v;
+                    *y = u - v;
+                }
+            }
+            step *= 2;
+        }
+    }
+    let mut a = std::array::from_fn(|i| i32::from(hist[i][0]) + i32::from(hist[i][1]));
+    transform(&mut a);
+    for (i, v) in a.iter_mut().enumerate() {
+        *v *= match i.count_ones() {
+            0 => 28,
+            1 => 7,
+            2 => 1,
+            _ => 0,
+        };
+    }
+    transform(&mut a);
+    // The multiplier above is the normalized spectrum, scaled by 4;
+    // the unnormalized inverse transform therefore leaves only that factor.
+    // Maximum numerator is 4 * 28 * MAX_EVIDENCE, fits i32.
+    a.map(|x| {
+        debug_assert!(x >= 0 && x % 4 == 0);
+        (x / 4) as u32
+    })
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pair_convolution_matches_all_projected_marginals() {
+        let mut state = 0x58123401u32;
+        for count in [0, 1, 16, 64, 256, 1024] {
+            let mut hist = [[0u16; 2]; 256];
+            for _ in 0..count {
+                state = state.wrapping_mul(1664525).wrapping_add(1013904223);
+                hist[(state >> 16 & 255) as usize][(state >> 31) as usize] += 1;
+            }
+            let got = pair_scores(&hist);
+            for x in 0..=255u8 {
+                let mut expected = 0;
+                for m in 0..=255u8 {
+                    if m.count_ones() == 2 {
+                        for (y, v) in hist.iter().enumerate() {
+                            if project(x, m) == project(y as u8, m) {
+                                expected += u32::from(v[0]) + u32::from(v[1]);
+                            }
+                        }
+                    }
+                }
+                assert_eq!(got[x as usize], expected);
+            }
+        }
+    }
     #[test]
     fn independent_batches_preserve_serial_hypotheses_and_budgets() {
         let mut serial = Growth::new(4).unwrap();

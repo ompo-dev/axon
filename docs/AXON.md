@@ -14926,6 +14926,92 @@ Recibos SHA256 `.axon-memory/`:
 `m1-coqa-reader-v1/qwen-matched-v2.json` 2114fcd97d753c05ce285cc5f18264e64dcb73744dbdbc3ffba213b2a35af970;
 `m1-longmemeval-s-pilot-v1/abstention-retrieval.json` af81a6da02dd6e3ef98950e7a1be6e52d21686117f21221a12a51432dd5c4065.
 
+### 14.132 M1: inferencia textual, composicao por papeis e exploracao eficiente (2026-12-14)
+
+`cognitive_entailment.rs`: propostas probabilisticas de tres classes,
+nao consequencias certificadas. Classificador nativo,4096 vetores de3
+pesos float32, aquisicao SGD online, limites64 tokens/8192B, AXEN0001
+49161B. Controles lexical (coberturas direcionais, identidade, residuos),
+ordered (LCS, subsequencias, bigramas, polaridade explicita, ordem) e
+angular (mesmo AXSG, melhores correspondencias direcionais e alinhamento
+ponderado monotono). Nenhuma LLM no runtime. Negacao como feature nao
+significa escopo logico. Nao integrado ao banco de fatos ou resposta.
+
+SICK (Marelli et al., LREC2014; https://zenodo.org/records/2787612),
+SICK.zip217584B SHA256 da272af924399fc2de4889ed55383e38822c10d16c4a949a89d597d09a0b7912.
+HANS (McCoy/Pavlick/Linzen ACL2019 https://aclanthology.org/P19-1334/),
+repo tommccoy1/hans rev7299f6f657089ce06a0f98e7e81f8d0f5b7741ce,
+eval blob e042af242b19708d9c0256c713e873415c0b58a1,
+SHA256 c55b62feef9913070e88f38938dc2492018c945ac81f70139346472494124e79.
+`audit-m1-entailment.py`:4439 treino,495 calibracao,4906 teste SICK;
+8 epocas35512 exposicoes por politica, zero recusas. HANS30000
+inteiro, sem treino HANS nessa etapa, p(entailment) vs p(restante).
+Nenhum parse, subcase ou gold na inferencia. Restart16/16 por variante.
+SICK teste: lexical4064/4906, ordered4065, angular4084;
+pares exatos novos (4867, ignorando direcao para checar overlap)
+4031/4033/4051; pares de originais distintos de treino+cal (1130)
+932/922/925. Nao alegar independencia das sentencas individuais.
+Limiar seletivo escolhido na cal (>=20 emissoes,>=90% precisao):
+.67/.8/.8; teste lexical3278/3658, ordered2930/3182, angular3016/3266
+corretas entre emissoes (89.61/92.08/92.35%, coberturas74.56/64.86/66.57%).
+Mediana IPC SICK24.1/27.3/48.5us. HANS15141/16224/16081 de30000;
+na classe nao-entailment apenas244/1511/1321 de15000; subsequence
+5000/10000 em todos. Generalizacao insuficiente; sem promocao.
+
+Diagnostico adicional de papeis: `audit-m1-role-abstraction.py`,
+HANS train oficial30000, blob d7742467d217a174d2c342596b72d3120701f38a,
+SHA256 49245bd5fdb0b185dcbfbf48f0f16513c62ad5bc9fad0b8800dc48d6818ee5cf.
+Aprende lexico POS das folhas de parse de treino; inferencia usa apenas
+texto e identidades canonicas de variaveis entre as duas sentencas.
+Regras com>=5 exemplos unanimes. Eval HANS JA CONSUMIDA na etapa anterior;
+nenhum par textual exato se repete entre treino e eval, mas templates
+sao compartilhados. POS estrito:133 termos, raw0 emissoes, noun1543/1543,
+noun-verb2740/2740 de30000. Agrupamento posterior NN*/VB* (diagnostico
+motivado por ambiguidade de flexoes):167 termos, noun15447/15447,
+noun-verb28000/28000 com273 regras, cobertura93.33%;2000 recusas.
+Banco Python coarse35581B; nao runtime Rust. Subdivisao por seis
+familias excluidas (6000 casos): noun-verb coarse145 emissoes,0 corretas,
+5855 recusas. Assim, 100% precisao dentro de templates conhecidos
+nao prova composicao nem confiabilidade fora deles.
+
+`audit-m1-role-transfer.py`: tentativa de generalizar com learner ordered
+nativo sobre texto raw ou variaveis POS aprendidas somente de fit.
+Separacao por familias:20 treino20000,4 cal4000,6 teste6000 (HANS ja
+consumido);8 epocas160000 exposicoes por modo. Teste em familias
+conhecidas19619/19952/19952 de20000 (raw/noun/noun-verb), mas em
+familias excluidas2797/1421/787 de6000. Calibracao seletiva .88/.5/.83;
+precisao nas excluidas35.19/23.68/12.88% com4513/6000/4038 emissoes.
+Falha clara de transferencia, inclusive excesso de confianca. Nao
+promover abstracao ou classificador ao runtime como semantica confiavel.
+
+Exploracao ativa: `suggest_balanced` antes contava coincidencias nos28
+pares de bits repetidamente. Kernel C(8-popcount(x xor y),2), espectro
+Walsh normalizado escalado por4 =28 para grau0,7 grau1,1 grau2,0 demais.
+Duas transformadas inteiras calculam exatamente os256 scores, sem
+alterar desempate, evidencias ou validador. Primeiro teste falhou por
+normalizacao 1024 em vez de4; corrigido antes de benchmark. Teste
+comparou256 scores em6 histogramas (ate1024 observacoes) com todas
+projecoes diretas. `audit-m1-active-efficiency.py`:5 pares alternados
+de exe antigo/novo,24 condicoes cada (240 registros comparados),
+campos exceto tempo exatamente iguais ao controle. Medianas ativas
+ruido2%: aridade2 6.6284->7.0623ms (regressao6.55%),3 8.89->8.7865,
+4 19.9866->16.4016 (-17.94%),5 304.2907->107.876 (-64.55%).
+Aridade5 permanece fora da classe: velocidade de recusa, nao nova
+capacidade; politica ativa continua opcional e ainda custa mais que
+passiva. Sem medicao energetica.
+
+QA:314 aprovados,0 falhas,25 ignorados na biblioteca all-features;
+Clippy lib+entailment/growth -D warnings, minimal lib check, release
+dos dois probes. M1 segue aberto; nenhuma suite integral, nova
+conversa livre, digestao funcional integral ou autonomia geral.
+
+Recibos SHA256 `.axon-memory/m1-entailment-v1/`:
+`campaign.json` 4c458cd7b19c480cfbd9dd4121e4e5b265fb7a27e91fe99ab1a680777b30c840;
+`role-abstraction.json` 6c96af4a6b105072d3becaa7c1eb412b8a8a9ef51a97dd3a05f45c20b06ef98b;
+`role-abstraction-coarse.json` 9b08884317641d2dbc8689c764d7c0f7f5e66736fa8252b1f29787a03ccb3099;
+`role-transfer.json` a34c463a4f5ac0428f1b75f2a0916bd7c47aecf5b47bdbd243711be14fabda6d;
+`active-efficiency.json` 7c36fde62705406a7636ed394d9a779fdaf9182fc7c26c61ea3393d3956234ce.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
