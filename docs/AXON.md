@@ -15012,6 +15012,98 @@ Recibos SHA256 `.axon-memory/m1-entailment-v1/`:
 `role-transfer.json` a34c463a4f5ac0428f1b75f2a0916bd7c47aecf5b47bdbd243711be14fabda6d;
 `active-efficiency.json` 7c36fde62705406a7636ed394d9a779fdaf9182fc7c26c61ea3393d3956234ce.
 
+### 14.133 M1: continuidade integral de Growth, fronteira de cinco variaveis e grafos semanticos adquiridos (2026-12-14)
+
+Growth: novo `continuation`/`resume` preserva histogramas em aquisicao,
+hipoteses em validacao, contadores de validacao, arquivo, regra ativa,
+janela de drift e Stats, diferentemente de `checkpoint` (arquivo
+compacto de regras consolidadas). AXGC0002 com limites de72KiB e64
+contextos, campos/flags/cotas validados. AXGC0001 foi apenas formato
+local intermediario antes de ampliar tabelas para32bits; nao publicado.
+Sem WAL, autenticacao ou garantia de persistencia fisica de arquivo.
+`structure_growth_probe --continuation`: seed612837311,32 mundos por
+condicao,6144 observacoes por mundo,3 fases lei/complemento/lei,2%
+ruido, capacidades4/5 e intervalos31/127/511. 1179648 observacoes
+pareadas,16512 restauracoes, estado completo e predicoes identicos ao
+processo sem reinicio. Snapshot max1164B no teste de um contexto.
+Checkpoint compacto a cada31 ou127 observacoes: nenhuma predicao
+emitida em196608 por condicao; completo em capacidade4 180483 certas,
+317 erradas,15808 recusas; capacidade5 170012 certas,308 erradas,26288
+recusas. Intervalo511: compacto difere24/792 predicoes de4/5.
+Paridade de retomada nao significa acuracia perfeita nem continuidade
+de todos os subsistemas do AXON.
+
+Fronteira Growth: tabelas u32, maximo5 variaveis de8 entradas,32
+combinacoes por regra; AXGR0003 para capacidade5, formato AXGR0002
+inalterado ate4 e leitura AXGR0001/2 preservada. `--frontier5` seed
+817394213,64 mundos por condicao,2048 observacoes/fase,3 fases,
+tabelas aleatorias essenciais aridade4/5 e paridade6 fora da classe.
+192 fases,49152 consultas exaustivas finais por condicao. A 2% ruido,
+capacidade4/5 em leis de5:0/191 fases inteiramente certas,
+1640/49136 consultas corretas,152/16 erradas,47360/0 recusas.
+Tempo agregado no host107.3381/25.3211ms (mesmo loop e comparacao).
+Ruido0%:0/190 fases exatas;5%:0/186. Leis de4 com2%:187/192
+em ambas, com resultados identicos; leis de6 recusadas em todas as
+condicoes. Ampliacao nao prova descoberta irrestrita, nem representa
+aridade6. Artefato compacto medio28.3125B em5 variaveis/2%.
+
+COGS (Kim/Linzen EMNLP2020, https://aclanthology.org/2020.emnlp-main.731/),
+repositorio najoungkim/COGS rev165a7b669eade971fa47bf568a2e51925360fed8.
+`audit-m1-cogs-graphs.py`: treino24155 linhas (24012 sentencas com
+formas logicas e143 primitivas), dev3000, teste3000, gen21000 (21
+familias). Formas logicas supervisionam lexico e arestas na aquisicao;
+nenhuma forma logica, posicao semantica gold ou categoria de teste entra
+na inferencia. Comparador de molde global abstrai palavras por classes
+N/V/P adquiridas; variante local fatoriza fragmentos por ancora, offsets
+relativos de slots, janela literal e fronteiras. Raio1..6 e politica
+majoritaria/unanime escolhidos por acertos dev; selecionado raio6 com
+backoff e maioria. Sem gramatica linguistica predefinida, mas esquema
+de grafo, supervisao logica e priors de slots/contexto fornecidos.
+Metrica propria: igualdade de conjunto de arestas e identidades lexicais,
+nao leaderboard oficial de strings COGS. Dev molde2798/3000, local2857;
+teste2795/2854 de3000. Gen15085/17031 de21000 (71.833/81.10%);
+emissoes16443/19666 e precisao91.74/86.60%. PP recursion e CP recursion
+0->731/1000 cada; obj_pp_to_subj_pp0/1000 em ambos. Falhas de papeis
+verbais/transferencia ainda relevantes. Estruturas sinteticas inglesas,
+nao semantica geral; esta reserva agora consumida.
+`export-m1-cogs-graphs.py` congela artefato de731 formas lexicais,
+8729 fragmentos e856821B, reconstruido apenas do treino com politica
+ja escolhida no dev. `cognitive_semantic_graph.rs` GraphBank Rust
+valida cotas2MiB/128 tokens, lexico/fragmentos, offsets, recusas.
+`audit-m1-cogs-native.py` paridade exata em24000 entradas test/gen
+incluindo recusas e grafo completo; acertos2854/17031, emissoes
+2990/19666; mediana IPC19.5/20.4us, P9529.2/55.5us. Nao runtime
+default, sem Qwen no parser, sem evidencia de digestao integral.
+
+`audit-m1-cogs-realization.py`: diagnostico reverso experimental Python,
+canoniza nos por raiz e travessia por papeis, sem usar ordem original
+dos tokens; renomeacao dos IDs verificavel em cada entrada. Aprende
+992 moldes de grafo,2022 mapas morfologicos por contexto e640 mapas
+lexicais de fallback exclusivamente de24012 sentencas de treino.
+Entradas de avaliacao sao grafos gold (nao pipeline texto->texto),
+COGS ja consumido. Teste3000:2938 emissoes,2032 identicas a referencia,
+2907 roundtrips iguais pelo parser experimental. Gen21000:12119
+emissoes,7166 identicas,11407 roundtrips. Mediana6.4us no gerador
+Python (exclui canonizacao, IPC e parser). Igualdade de referencia e
+limite inferior sob multiplas verbalizacoes; roundtrip mede consistencia
+com parser imperfeito, nao correcao independente. Recusas nas familias
+recursivas e primitivas; nao conversacao livre. Nenhum modelo gerador
+promovido ao motor principal.
+
+QA:316 testes biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy lib+probes growth/graph -D warnings, compilacao minima e release
+dos probes. M1 permanece aberto: digestao funcional integral do Qwen,
+conversa aberta, autonomia geral, semantica composicional fora da
+gramatica avaliada, energia e suite integral ainda nao certificados.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-growth-continuation-v1/continuation.jsonl` f667864c2046c69e8a5875169133edc9f0fb9bd0e831b35a0a3e887d8998ec9f;
+`m1-growth-continuation-v1/frontier.jsonl` 69366ed9fc39b1feb9c1cc305399a435d838ee1ad49c7d204c5eebad3a917ad8;
+`m1-cogs-v1/graph-campaign.json` 8a24489ffa3bf07cddab0b73b9ceec5134264338d382f2a24366aad203949a53;
+`m1-cogs-v1/graphs.axcg.json` ec20563a782a01f025711dfe50510d174a22634cb784657dbc225262c84dd3b4;
+`m1-cogs-v1/native.json` 892c1e3e5ecd960d56e0b683b650d849385b84c91bee69d59990dca09e0f693b;
+`m1-cogs-v1/realization.json` c162dbe6604ae4f566ba6c5bf88c9eb251240f85f64fa964d1f8d6eb87a05ee4.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

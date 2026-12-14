@@ -179,6 +179,11 @@ name = "entailment_probe"
 path = "examples/entailment_probe.rs"
 required-features = ["curriculum"]
 
+[[example]]
+name = "semantic_graph_probe"
+path = "examples/semantic_graph_probe.rs"
+required-features = ["curriculum"]
+
 [[bin]]
 name = "axon-uic-curriculum-lab"
 path = "src/bin/axon_uic_curriculum_lab.rs"

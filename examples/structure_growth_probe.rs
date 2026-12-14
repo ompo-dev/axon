@@ -14,6 +14,14 @@ impl Random {
     }
 }
 fn main() {
+    if std::env::args().any(|a| a == "--frontier5") {
+        frontier5();
+        return;
+    }
+    if std::env::args().any(|a| a == "--continuation") {
+        continuation();
+        return;
+    }
     let v2 = std::env::args().any(|a| a == "--active-v2");
     if v2 || std::env::args().any(|a| a == "--active") {
         active(v2);
@@ -138,6 +146,158 @@ fn main() {
                     bytes as f64 / 32.
                 );
             }
+        }
+    }
+}
+fn frontier5() {
+    // Frozen fresh worlds, arbitrary essential tables for 4/5 variables;
+    // six-variable parity is deliberately outside both model classes.
+    for arity in [4u32, 5, 6] {
+        for noise in [0, 2, 5] {
+            for capacity in [4u8, 5] {
+                let (mut exact, mut correct, mut wrong, mut unknown, mut admitted, mut reuse) =
+                    (0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
+                let (mut pre_correct, mut pre_wrong, mut pre_unknown) = (0u64, 0u64, 0u64);
+                let mut bytes = 0;
+                let mut elapsed = 0.;
+                for seed in 0..64u64 {
+                    let mut rng = Random(817_394_213 + seed * 97_331 + u64::from(arity) * 12_113);
+                    let mut mask = 0u8;
+                    while mask.count_ones() < arity {
+                        mask |= 1 << (rng.next() % 8);
+                    }
+                    let mut table = 0u32;
+                    if arity < 6 {
+                        let count = 1 << arity;
+                        loop {
+                            table = rng.next() & ((1u64 << count) - 1) as u32;
+                            if (0..arity).all(|j| {
+                                (0..count)
+                                    .any(|i| ((table >> i) ^ (table >> (i ^ (1 << j)))) & 1 != 0)
+                            }) {
+                                break;
+                            }
+                        }
+                    }
+                    let law = |x: u8, phase: usize| {
+                        let mut p = 0;
+                        let mut bit = 0;
+                        for j in 0..8 {
+                            if mask & (1 << j) != 0 {
+                                p |= usize::from(x & (1 << j) != 0) << bit;
+                                bit += 1;
+                            }
+                        }
+                        (if arity == 6 {
+                            !p.count_ones().is_multiple_of(2)
+                        } else {
+                            (table >> p) & 1 != 0
+                        }) ^ (phase == 1)
+                    };
+                    let mut g = Growth::new(capacity).unwrap();
+                    let t = Instant::now();
+                    for phase in 0..3 {
+                        for _ in 0..2048 {
+                            let x = rng.next() as u8;
+                            let y = law(x, phase);
+                            match g.predict(0, x) {
+                                Some(v) if v == y => pre_correct += 1,
+                                Some(_) => pre_wrong += 1,
+                                None => pre_unknown += 1,
+                            };
+                            g.observe(0, x, y ^ (rng.next() % 100 < noise)).unwrap();
+                        }
+                        let mut good = 0;
+                        for x in 0..=255 {
+                            match g.predict(0, x) {
+                                Some(v) if v == law(x, phase) => {
+                                    correct += 1;
+                                    good += 1
+                                }
+                                Some(_) => wrong += 1,
+                                None => unknown += 1,
+                            }
+                        }
+                        exact += u64::from(good == 256);
+                        admitted += u64::from(g.rule(0).is_some());
+                        let checkpoint = g.checkpoint();
+                        let restored = Growth::restore(&checkpoint).unwrap();
+                        for x in 0..=255 {
+                            assert_eq!(g.predict(0, x), restored.predict(0, x));
+                        }
+                    }
+                    elapsed += t.elapsed().as_secs_f64() * 1000.;
+                    reuse += g.stats().reuses;
+                    bytes += g.checkpoint().len();
+                }
+                println!(
+                    "{{\"arity\":{arity},\"noise\":{noise},\"capacity\":{capacity},\"phases\":192,\"exact\":{exact},\"admitted\":{admitted},\"correct\":{correct},\"wrong\":{wrong},\"unknown\":{unknown},\"pre_correct\":{pre_correct},\"pre_wrong\":{pre_wrong},\"pre_unknown\":{pre_unknown},\"reuses\":{reuse},\"mean_bytes\":{},\"ms\":{elapsed}}}",
+                    bytes as f64 / 64.
+                );
+            }
+        }
+    }
+}
+fn continuation() {
+    // Same experience stream for uninterrupted, compact restart and exact
+    // restart; no prospective outcome is used to choose restart times.
+    for capacity in [4u8, 5] {
+        for interval in [31usize, 127, 511] {
+            let (
+                mut restores,
+                mut max_bytes,
+                mut compact_diff,
+                mut compact_correct,
+                mut full_correct,
+                mut full_wrong,
+                mut full_unknown,
+                mut compact_wrong,
+                mut compact_unknown,
+            ) = (0usize, 0usize, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64, 0u64);
+            let start = Instant::now();
+            for seed in 0..32u64 {
+                let mut rng = Random(612_837_311 + seed * 13_117 + u64::from(capacity) * 997);
+                let mut mask = 0u8;
+                while mask.count_ones() < u32::from(capacity) {
+                    mask |= 1 << (rng.next() % 8);
+                }
+                let mut baseline = Growth::new(capacity).unwrap();
+                let mut full = Growth::new(capacity).unwrap();
+                let mut compact = Growth::new(capacity).unwrap();
+                for step in 0..6144 {
+                    let x = rng.next() as u8;
+                    let y = (!(x & mask).count_ones().is_multiple_of(2)) ^ (step / 2048 == 1);
+                    let observed = y ^ (rng.next() % 100 < 2);
+                    assert_eq!(baseline.predict(0, x), full.predict(0, x));
+                    match full.predict(0, x) {
+                        Some(v) if v == y => full_correct += 1,
+                        Some(_) => full_wrong += 1,
+                        None => full_unknown += 1,
+                    };
+                    match compact.predict(0, x) {
+                        Some(v) if v == y => compact_correct += 1,
+                        Some(_) => compact_wrong += 1,
+                        None => compact_unknown += 1,
+                    };
+                    compact_diff += u64::from(compact.predict(0, x) != full.predict(0, x));
+                    baseline.observe(0, x, observed).unwrap();
+                    full.observe(0, x, observed).unwrap();
+                    compact.observe(0, x, observed).unwrap();
+                    if (step + 1) % interval == 0 {
+                        let b = full.continuation();
+                        max_bytes = max_bytes.max(b.len());
+                        full = Growth::resume(&b).unwrap();
+                        compact = Growth::restore(&compact.checkpoint()).unwrap();
+                        assert_eq!(baseline.continuation(), full.continuation());
+                        restores += 1;
+                    }
+                }
+                assert_eq!(baseline.continuation(), full.continuation());
+            }
+            println!(
+                "{{\"capacity\":{capacity},\"interval\":{interval},\"worlds\":32,\"observations\":196608,\"restores\":{restores},\"max_bytes\":{max_bytes},\"compact_diff\":{compact_diff},\"full_correct\":{full_correct},\"full_wrong\":{full_wrong},\"full_unknown\":{full_unknown},\"compact_correct\":{compact_correct},\"compact_wrong\":{compact_wrong},\"compact_unknown\":{compact_unknown},\"parity\":true,\"ms\":{}}}",
+                start.elapsed().as_secs_f64() * 1000.
+            );
         }
     }
 }
