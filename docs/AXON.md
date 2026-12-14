@@ -13515,6 +13515,71 @@ Recibos SHA256 `.axon-memory/`:
 `m1-adaptive-minimal-20261214.log` b869576292896645a38c6dd42c3601a3443f886413f70076308e1d2cb7948e9b;
 `m1-native-language-process-clippy-20261214.log` c5f9716ca253f0ee2141829f975f8b4b3216f7647bae0f21cbba966c4e7b1e5c.
 
+### 14.115 M1: digestao estrutural de pesos externos, sem executar o professor (2026-12-14)
+
+Diretriz do autor: decompor pesos de outros modelos e reorganizar seu
+conteudo em estruturas proprias do AXON; nao API de inferencia, copia
+de rede, distilacao por respostas ou simples compressao de pesos.
+Inspiracao em interpretabilidade mecanicista: Geva et al. (2021/2022),
+https://aclanthology.org/2021.emnlp-main.446/ e
+https://arxiv.org/abs/2203.14680; ROTATE https://arxiv.org/abs/2604.06005
+(extracao no espaco de pesos sem forward). Nao reproduz ROTATE.
+Nao ha prova de recuperacao integral do conhecimento de um LLM.
+
+`audit-m1-weight-assimilation.py`: leitura direta de GGUF v3 Q8_0
+fixado pelo SHA256 da14.113; 310 tensores, embedding1024x151936.
+Importador interpreta metadados BPE somente na fronteira, filtra
+43436 entradas alfabeticas, projeta em64 dimensoes e agrega campos
+de caracteres. Sem treino/forward do professor. Artefato261506 B,
+payload278528 B,2.916s. NEGATIVO: Pira test191 (ja consumido),
+lexical178 top1; direto135, pesos embaralhados140; mistura selecionada
+na validacao177, inferior a lexical178. Nao promover nem conservar
+estes vetores no runtime cognitivo.
+
+`audit-m1-weight-digestion.py`: seleciona8192 entradas por ordem de
+ID do vocabulario (inclui fragmentos e formas flexionadas, nao8192
+conceitos verificados). Extrai12 vizinhos por cosseno do embedding,
+98304 arcos dirigidos. Sonda estatica gate/up/down em128 unidades
+por camada0/7/14/21/27,640 grupos de8 entradas e8 saidas candidatas.
+Nao forward do Transformer, sem gradientes ou respostas; projecao
+estatica ignora contexto, atencao e dinamica residual. JSON619019 B
+SHA256 e0f5af14665ef6338398eca1a3fe4d3280f1726034c4e43d088b9b109bd7f3b1,
+1.8033s incluindo verificacao do arquivo, leitura e extracao, exclui
+benchmark. Pesos descartados da representacao de runtime. Qwen
+original continua armazenado no PC para novos controles.
+SimLex-999 e WordSim-353 (gensim commit37f90ec121eb7cd401448a947e80953e0c53ccdc,
+hashes fixados no script), avaliados depois de congelar grafo.
+Cobertura460/999 e173/353, respectivamente. Spearman nas intersecoes:
+embedding.419623/.649294; grafo discreto.332475/.610713; controle de
+permutacao de rotulos preservando topologia.044460/.045806; ortografia
+-.015396/-.090933. Pontuacao grafo: Jaccard de vizinhos + adjacencias
+diretas em ambas direcoes. Nao interpretar correlacao como acuracia.
+MLP grupos.048908/.074880 vs saidas permutadas.045343/.075166;
+relacoes MLP.039491/.019849 vs permutadas.021300/.050235. NEGATIVO:
+nao evidencia suficiente de ganho dos grupos, nao importar no runtime.
+Primeira leitura do benchmark falhou por formato de cabecalho; reteste
+e controles corrigidos, mesmo grafo byte a byte. Nao selecao por rotulos.
+As associacoes incluem erros e fragmentos, nao sao fatos, causalidade,
+regras de linguagem ou prova de compreensao semantica generalizada.
+
+`export-m1-digested-knowledge.py` exporta apenas grafo de associacoes
+AXDG0001,250529 B, SHA256 3eb6e4f97fb31a744821688d2cfef9d403367ff1e8e9a2301245195c63946862.
+`src/cognitive_digestion.rs` valida limites, formato, nomes unicos,
+indices, duplicatas, self-edges, trailing bytes. Proveniencia SHA
+do professor no cabecalho, nao autenticacao do artefato. Runtime
+sem vetores ou pesos importados, sem LLM. Probe Rust e audit nativo:
+1024/1024 listas e633/633 scores iguais ao grafo Python, desconhecido
+recusado; mediana IPC14.4us, p95 18.1us, startup36.14ms, WS6242304 B,
+private commit2203648 B, medicao Win32 pontual, nao energia. Estado
+serializado nao RAM. Sem teste de conversacao, conhecimento factual
+ou transferencia de capacidade completa. Biblioteca experimental,
+nao DemandRuntime; M1 aberto. Clippy all-features lib+exemplo passou.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-weight-assimilation-20261214.log` 4b786d74274d1b837a648c893d3e3ab85aa1627b0adb2b7d96b4027860c0accb;
+`m1-weight-digestion-controlled-20261214.log` 5e801461e4cbcfd0669e2ab39dcb35efc8cfb90c3c55ef4b44dc081bd8851a7b;
+`m1-digested-native-20261214.log` f46da8ba87c83746e69a8d12b6ef3aca8b38fabd2bdc10b53ffff1b8b29919aa.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

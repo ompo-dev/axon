@@ -109,6 +109,11 @@ name = "compositional_language_probe"
 path = "examples/compositional_language_probe.rs"
 required-features = ["curriculum"]
 
+[[example]]
+name = "digested_knowledge_probe"
+path = "examples/digested_knowledge_probe.rs"
+required-features = ["curriculum"]
+
 [[bin]]
 name = "axon-uic-curriculum-lab"
 path = "src/bin/axon_uic_curriculum_lab.rs"
