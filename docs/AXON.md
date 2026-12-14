@@ -13753,6 +13753,127 @@ Recibos SHA256 `.axon-memory/`:
 `m1-relational-clippy-20261214.log` ecf18da4fb650f90c8871a18a8094e05327124f7c9acc066fbcd73bc969478e2;
 `m1-relational-library-20261214.log` 0e8f81e949977012b913588d8e3b0dd667881c0cf0c9b39868abf79fa2805615.
 
+### 14.118 M1: tecido relacional generalizavel, morfologia aberta e memoria de eventos adquirida (2026-12-14)
+
+Pesquisa consultada: VSA/HDC https://doi.org/10.1007/s10462-025-11181-2;
+https://www.nature.com/articles/s44335-026-00100-5 (VSA e ARC, 2026-10-01);
+https://proceedings.mlr.press/v306/shao26i.html (inducao de habilidades,
+ICML 2026); ROTATE https://arxiv.org/abs/2604.06005 e os limites de
+weight-space programming https://arxiv.org/abs/2611.08070. Codigo de
+referencia publico https://github.com/ijoffe/ARC-VSA-2026. Nao reproduz
+esses trabalhos ou reivindica superioridade cientifica geral.
+
+Continua trabalho pendente da rodada anterior. `audit-m1-relational-tissue.py`
+digere o embedding Qwen da14.113 em 2048 marcos escolhidos sem rotulos,
+32 indices de membros por cada uma das43436 entradas alfabeticas.
+AXTI0001 3111985 B SHA256
+994a6bc21f650360c1c8074503c88b1af7b09a6424d83655dd1e0f6b03920555,
+2.4178s. Congela antes de ler BATS. Nao retencao de vetores originais;
+representacao discreta de informacao geometrica, nao compreensao integral
+do Transformer. Programas relacionais calculam contagens de diferencas
+entre membros e alvos e consultam todo vocabulario na hora. Sem cache de
+respostas por fonte de test. BATS via marzena/bats revisao
+276f0c6f22cbc5acfd0d93730568d7e545dff68d,532524 B SHA256
+0e2cd4323c5484aee7330415b50366e693e12d5a3fb2f27ac487d3c829380ab4.
+36 familias elegiveis,1363 fontes cobertas,332 calibracao,261 validacao,
+770 test. Primeiro controle incorreto: negacao do minimo inteiro
+causava overflow, 2 acertos. Corrigido,266/770 top1,400 top5;
+vizinho38, offset geometrico original326. Nao mascarar falha inicial.
+`audit-m1-tissue-composition.py`: aprende edicoes prefixo/sufixo por
+maior trecho comum, com condicoes e contagem de evidencias. Seleciona
+rota discreta/ortografica/hibrida na validacao. BATS consumido:
+426/770 top1,511 top5; so ortografia356. Modelo de programas35906 B.
+MATS espanhol do repositorio ATILF-UMR7118/MATS revisao
+76845154f1f92b25f6a30556d7132ca75bca3087,12 arquivos fixados por
+git blob no script, apenas2 familias elegiveis por cobertura;
+10/15 top1,15/15 top5. Native785/785 listas em paridade.
+Controle Qwen CPU4 threads Q8_0 raw completion,76 consultas
+amostradas (72 EN/4 ES),AXON40/76 vs Qwen54/76,medianas
+.39535/114.8825ms; WS native EN13312000 B e Qwen1180549120 B.
+
+`audit-m1-open-composition.py`: inclui fontes ausentes do vocabulario,
+edicoes produzem palavras sem lookup obrigatorio. Primeira tentativa
+reprovada na restauracao Rust pois BATS contem alvos vazios;
+excluidos alvos vazios antes de nova particao. Resultados limpos:
+EN40 familias,400 fit/400 val/1200 test,565 acertos,1031 emitidos,
+147 fontes OOV,20 corretas OOV; ES12 familias,120/120/360,180 acertos,
+238 emitidos,245 OOV,121 corretas OOV. Particao diferente da campanha
+filtrada; nao comparar acertos como ganho pareado. 46458/16388 B
+programas EN/ES. `cognitive_relational_tissue.rs` valida e executa
+contagens, rankings, edicoes abertas; harness `relational_tissue_probe`
+mantem foco explicito. 1560/1560 listas/recusas em paridade, mediana
+roundtrip EN.01995ms ES.0168ms, p95 .5137/.4401ms, WS12886016/
+12304384 B. Qwen mesmas104 consultas e exemplos, sem fonte de respostas
+do AXON,49/80 EN e10/24 ES (59/104); AXON35/80 EN e13/24 ES
+(48/104),mediana .0171/255.44725ms. Qwen WS1182580736 B. Resultado
+global inferior em acerto; inclui recusas e palavras sintetizadas.
+Sem promocao de equivalencia funcional ou conversa natural.
+
+`audit-m1-event-grammar.py`: bAbI toy tasks via RawthiL/babi_tasks
+revisao37f7914597816ab37438f56580c2639d299111cf, quatro parquets
+fixados por SHA256 no script. 900 exemplos QA task11 fit,100 val.
+Aprende slot variavel da pergunta, categorias de entidade/valor dos
+exemplos supervisionados,5 quadros explicitos,40 implicitos.
+Bias do programador: fragmentos delimitados por espaco, slots,
+foco mais recente, politica primeiro/ultimo registro ou sem foco.
+Sem dicionario manual de nomes, verbos ou pronomes, sem LLM/gradiente;
+nao digestao da capacidade de dialogo do Qwen. Seleciona ultimo
+registro (100/100 val vs16 primeiro,0 sem foco). 2477 B modelo
+SHA256 b55f189ea80bf75e75a636545dc664e3e0b5f35e1f882e4df885b7df7582ee2e,
+1.3186s incluindo carga fit/val. Congela antes de abrir reservas.
+Task11 test1000/1000, task1 test1000/1000 (sem treinar task1),
+zero pares passagem/pergunta identicos ao fit/val. Controle renomeia
+entidades/locais por simbolos novos, ambos1000/1000. Renomeacoes
+correlacionadas com originais, nao4000 problemas independentes.
+`cognitive_event_grammar.rs` executa quadros adquiridos, estado
+limitado4096 entidades, foco e revisao, recusa ambiguidades; sem
+memoria persistente ou entendimento de texto arbitrario. Eventos
+nao reconhecidos podem deixar informacao anterior desatualizada;
+nao verificador de verdade. `event_grammar_probe` usa OBS/ASK e reset.
+4000/4000 respostas native com paridade, revisoes intercaladas
+sem reset passam. Mediana .0992ms incluindo observacoes+consulta IPC,
+p95 .1619ms, WS4657152 B, private741376 B, startup38.32ms,
+CPU .171875s para replay e teste intercalado.
+Qwen Q8 CPU4, raw completion mesmas64 passagens/perguntas (32 originais,
+32 renomeadas), sem exemplos de treino no prompt,6/64 estritos;
+normalizacao adicional de resposta curta (artigos e prefixos declarativos)
+16/32 originais e7/32 renomeadas,23/64; AXON64/64. Medianas amostra
+.1045/740.1439ms, Qwen WS1196134400 B. Nao comparacao de treino
+equivalente; Qwen recebe passagem inteira e AXON programa especializado
+aprendido; sem avaliacao natural de dialogo livre, sem GPU ou energia.
+Parte do controle Qwen concorrente a QA Rust, tempos indicativos.
+
+`audit-m1-event-semantic-transfer.py`: integra marcos do tecido a
+interpretacao de quadros com um literal desconhecido. Retira uma
+variante lexical de todos os quadros por vez (journeyed/moved/travelled/went,
+extraidas de grupo de variacao observado); limita substituicao a posicoes
+com >=2 alternativas observadas, seleciona limiar na validacao com
+negativos sinteticos. Teste consumido,2915 casos agregados sobrepostos:
+literal1272,aceitacao cega2572,ortografia2280,semantica2244.
+Falsas admissoes em160 corrupcoes de validacao: cego136,ortografia8,
+semantica0. Negativos nao sao reserva independente; nao inferir
+taxa real de falsos positivos. Semantica nao supera ortografia em
+acerto total e rejeita journeyed completamente. Nao promover transfer
+ao runtime operacional. M1 aberto: linguagem livre e digestao integral
+continuam nao demonstradas. As duas novas bibliotecas sao experimentais,
+nao DemandRuntime. QA: release dos exemplos, Clippy all-features lib+2
+exemplos -D warnings, biblioteca291 passed/0 failed/25 ignored,
+minimal lib check e AST/diff. Nao suite completa de integracao. Build
+release do event probe antes de ajuste equivalente de Clippy.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-relational-tissue-retest-20261214.log` e0af1c4f5f4e55594855a1b1df902e9e69ced2f6a54e26633af081d21cbf9fd7;
+`m1-tissue-composition-retest-20261214.log` 48d0dc49e24da9db49af7f6e69b97a63bfc7edd7cce4560b27b4646da9d5a660;
+`m1-tissue-native-20261214.log` f43cb91a128b7cd4edc2af110c6339805af8a6620b182b2e461989a6c9c88893;
+`m1-open-composition-clean-20261214.log` f7a7ab964cad2be75121db8c589107fd6a507dc3d18a9cb475be1dc924a270da;
+`m1-tissue-native-open-clean-20261214.log` 3d67a908fadb1bed29980890fb48195fa3e8531470aa4918cd76d16af3831096;
+`m1-event-grammar-20261214.log` 640ca0bfca21d4ba9da5cbc5a76864942ffe28d1324b6466a5aa159f33f59dde;
+`m1-event-native-20261214.log` c0cf23e4145d9077e1145fbe1fa5a72ca89ceb3e8053ec9b0a9dd590ea03ab48;
+`m1-event-semantic-transfer-20261214.log` 388206fcbb73a661a6d7d15ecec78d40b3a733d8621d246adcd11235d6e0f7d9;
+`m1-event-clippy-final-20261214.log` 13ef168389097c7dba33f648027355fefc8aa02fb17d378e0e06580f5bb9e110;
+`m1-event-library-20261214.log` 303a591129e1fb2cc92321d0b471f6317832eb641c46c80e8d5c9a77be6ca094;
+`m1-event-minimal-20261214.log` 4562d81d0b13d5ba4f2246fe14db75fb8b3c565fc10a6cb7ceb2f2b399b980bd.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

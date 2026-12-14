@@ -119,6 +119,16 @@ name = "relational_digestion_probe"
 path = "examples/relational_digestion_probe.rs"
 required-features = ["curriculum"]
 
+[[example]]
+name = "relational_tissue_probe"
+path = "examples/relational_tissue_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "event_grammar_probe"
+path = "examples/event_grammar_probe.rs"
+required-features = ["curriculum"]
+
 [[bin]]
 name = "axon-uic-curriculum-lab"
 path = "src/bin/axon_uic_curriculum_lab.rs"

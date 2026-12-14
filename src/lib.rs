@@ -24,6 +24,10 @@ pub mod cognitive_grounding;
 pub mod cognitive_language;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_digestion;
+#[cfg(feature = "curriculum")]
+pub mod cognitive_relational_tissue;
+#[cfg(feature = "curriculum")]
+pub mod cognitive_event_grammar;
 #[cfg(feature = "text-workflows")]
 pub mod constructive_lab;
 pub mod cumulative;
