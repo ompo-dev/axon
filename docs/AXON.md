@@ -14503,6 +14503,94 @@ Recibos SHA256 `.axon-memory/`:
 `m1-semantic-native-build-20261214.log` e8a28feca216f779f110bba6ff781d1f40c08480e4225a09b06dd7f3f052d3b2;
 `m1-semantic-native-minimal-20261214.log` c545b6ac457597fa5e9fd09f324adeb77dde8b2e6c990f60e95cfa56b1f1aab4.
 
+### 14.126 M1: crescimento de estruturas e relatos semanticos fundamentados (2026-12-14)
+
+Pesquisa: aprendizagem de juntas Booleanas (https://doi.org/10.1016/j.tcs.2017.12.032),
+variaveis relevantes (https://www1.cs.columbia.edu/~rocco/papers/stoc03juntas.html)
+e selecao por comprimento de descricao (https://doi.org/10.1007/s10618-022-00846-z).
+Inspiracao em busca de suportes e parcimonia, nao reproducao dos algoritmos
+dos artigos nem implementacao exata de MDL.
+
+`cognitive_structure_growth.rs`: Growth adquire tabelas de verdade a
+partir de histogramas de observacoes, procurando subconjuntos dos oito
+atributos (ate quatro relevantes, 163 mascaras incluindo vazio).
+Classe fornecida de 0--4 variaveis, nao busca irrestrita de mecanismos.
+Cada regra consolidada mascara u8+tabela u16; ate64 contextos e4
+regras arquivadas por contexto. Busca local, max1024 observacoes por
+histograma, sem gradiente ou professor. Seleciona maioria por estado,
+testa candidato congelado em observacoes seguintes; detecta drift
+por5 erros nas ultimas16 observacoes e tenta arquivo antes de nova
+busca. AXGR0001 guarda regras ativas e arquivo, nao estado transitorio.
+Primeira versao: 91/96 e84/96 fases exatas (3/4 variaveis, ruido2%).
+Otimizacao v2 encontrou falha em fluxo ordenado: variavel nao
+explorada ignorada (mascara21 em vez de149); teste unitario falhou.
+V3 exige ao menos4 observacoes de ambos valores de cada atributo
+na selecao e validacao, custo heuristico 8*erros+2^aridade, tabela
+compartilhada de projecoes64KiB, busca menos frequente apos256
+observacoes. Validacao minima32 ou64 e maxima256, tolerancia10%.
+Cobertura marginal nao prova cobertura conjunta ou validade universal.
+
+`structure_growth_probe`: 32 mundos por aridade/ruido, tres fases
+(lei, complemento, lei), 1024 observacoes por fase, 98304 por condicao;
+96 fases e24576 consultas exaustivas posteriores. Prequential contra
+lei limpa, recusas contabilizadas. Controle Guarded da14.124, Growth
+limitado2 e Growth4. Funcoes arbitrarias essenciais 2/3/4; negativo
+paridade5. Seeds iniciais793489+29711*i+1003*aridade, reserva
+--fresh 7972019+83117*i+2009*aridade. Ruido0/2/5%, mesmo stream
+por politica. Reteste v3 no stream inicial: fases exatas 3/4
+94/83,96/88,92/89 respectivamente; reserva nova96/86,96/90,96/95.
+Com2% reserva nova Guarded0/192 vs Growth4 186/192 fases exatas;
+consultas3 variaveis7840->24576/24576,4 variaveis1520->24000/24576.
+Acertos prequential4 variaveis9686->76726, erros1939->722,
+recusas86679->20856. Tempos agregados em ms 3 variaveis
+3.2895->2.0329,4 variaveis4.0367->4.7548. Duas variaveis
+Guarded94417 vs Growth4 91697 acertos, ambos96/96 fases.
+Growth4 em5% reserva nova4 variaveis95/96 fases; checkpoint
+medio22.1875 B. Negativo paridade5: nenhuma resposta emitida
+em98304 observacoes por condicao nos tres ruidos da reserva
+nova, nao garantia para toda funcao fora da classe. Custo
+negativo no stream antigo ruido5% 198.8888->31.3539ms.
+Tempo exclui inicializacao/checkpoint, nao medicao de energia.
+Restauro testado, Growth ainda separado do runtime linguistico.
+
+`FrameBank::report_query`: compoe quadros adquiridos com sujeito
+de consulta, extrai valor por prefixo/sufixo e prefere padrao
+mais especifico; recusa empate de valores. `IntegratedSession::with_frames`
+habilita Reports de observacoes textuais no escopo consultado.
+Resposta Reported inclui valor normalizado e turno bruto de origem,
+nao afirmacao de verdade; sem inferir negacao, temporalidade, ironia
+ou confiabilidade. Consulta cloze reconhecida sem relato retorna
+Unknown, nao tenta adivinhar. Le a memoria canonica atual (revisoes
+e remocoes refletidas); ate k relatos por ordem de armazenamento.
+Opt-in AXON_FRAME_PATH no probe, sem alteracao do default.
+
+`audit-m1-integrated-reports.py`: 256 consultas cloze de sujeitos
+reservados, seed621711, amostra condicionada a existencia de
+outro quadro do predicado. Observacoes sinteticas renderizadas
+com outro quadro aprendido e objeto anotado, nao fatos digeridos.
+101/256 corretas,101 emitidas,0 extracoes incorretas observadas;
+101/101 escopo, revisao e retracao. Outras155 nao emitiram relato
+estruturado; nao cobertura de conversa livre. Mediana IPC .08715ms,
+WS13033472 B, pico16175104 B. Regressoes com opt-in desligado:
+7999/7999 raciocinio,7776/7776 revisoes, restauro,4208/4208
+rankings naturais (1559 all@5). QA 306 passed/0 failed/25
+ignored, Clippy lib+2 exemplos all-features, release, minimal
+lib check, AST/diff-check. Nao suite integral de integracao,
+novo controle Qwen, digestao adicional ou medida energetica.
+M1 continua aberto.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-structure-growth-20261214.log` 97efd76f47c8144b3e2d4471695b9187fb81ff3c05a26e8a03201962afff93ea;
+`m1-growth-final-library-20261214.log` 931d62368c507cdd15f0b5f6373d45831cf64063f038e13c7fea38f7a9656c60;
+`m1-growth-v3-20261214.log` 9cf4390365ae0fb79233ce41b6ea57861372e373866994558b04a1fdf9d77cd6;
+`m1-growth-v3-fresh-20261214.log` 13296b81454cc873b617313bfd9adb91ac20d70b90a747666e6b82a165b5b1d3;
+`m1-integrated-reports-20261214.log` aac12356e514ce830f9f00ebb5dd1a560dc7ab86f79f870dbe90eea3b102cbef;
+`m1-growth-integration-20261214.log` 5fdca650e00905b96c174f7b3be36d09a9bc68fb56da1fecb1415402bd17ab98;
+`m1-growth-v3-clippy-20261214.log` 1101db21f7bcf22b513d77ab667804dab409cb0132ea0bf86814ff121d7c3df5;
+`m1-growth-v3-library-20261214.log` 54323247a4cfbffc796821d64db318eddfb3218b38d13a6889b653dd7a790c73;
+`m1-growth-v3-build-20261214.log` e8a28feca216f779f110bba6ff781d1f40c08480e4225a09b06dd7f3f052d3b2;
+`m1-growth-v3-minimal-20261214.log` 6d77f64dfc8c5325b90fdbe05d8be367bdd578bcccec24f275c5ffee7d03dd6e.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

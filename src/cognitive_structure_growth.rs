@@ -1,0 +1,360 @@
+//! Grow a compact rule from observations rather than enumerate every
+//! possible truth table. The search space is subsets of eight attributes;
+//! prospective evidence gates consolidation. No global retraining.
+use crate::cognitive_hierarchy::Failure;
+use std::collections::BTreeMap;
+
+const MAX_CONTEXTS: usize = 64;
+const MAX_EVIDENCE: u32 = 1024;
+const VALIDATE: u32 = 64;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rule {
+    mask: u8,
+    table: u16,
+}
+const fn project_bits(x: u8, mut mask: u8) -> usize {
+    let mut index = 0;
+    let mut bit = 1;
+    while mask != 0 {
+        let k = mask.trailing_zeros();
+        index |= ((x & (1 << k) != 0) as usize) * bit;
+        bit <<= 1;
+        mask &= mask - 1;
+    }
+    index
+}
+const fn make_projections() -> [[u8; 256]; 256] {
+    let mut table = [[0; 256]; 256];
+    let mut m = 0;
+    while m < 256 {
+        let mut x = 0;
+        while x < 256 {
+            table[m][x] = project_bits(x as u8, m as u8) as u8;
+            x += 1;
+        }
+        m += 1;
+    }
+    table
+}
+static PROJECTIONS: [[u8; 256]; 256] = make_projections();
+fn project(x: u8, mask: u8) -> usize {
+    PROJECTIONS[mask as usize][x as usize] as usize
+}
+impl Rule {
+    pub fn arity(self) -> u32 {
+        self.mask.count_ones()
+    }
+    pub fn apply(self, x: u8) -> bool {
+        self.table & (1 << project(x, self.mask)) != 0
+    }
+}
+#[derive(Default, Clone, Copy, Debug)]
+pub struct Stats {
+    pub observations: u64,
+    pub fits: u64,
+    pub masks: u64,
+    pub projections: u64,
+    pub discoveries: u64,
+    pub reuses: u64,
+    pub revisions: u64,
+    pub rejected: u64,
+}
+type Histogram = [[u16; 2]; 256];
+struct Trial {
+    rule: Rule,
+    n: u32,
+    errors: u32,
+    ones: [u32; 8],
+}
+struct Cell {
+    hist: Box<Histogram>,
+    n: u32,
+    active: Option<Rule>,
+    archive: Vec<Rule>,
+    trial: Option<Trial>,
+    failures: u16,
+}
+impl Default for Cell {
+    fn default() -> Self {
+        Self {
+            hist: Box::new([[0; 2]; 256]),
+            n: 0,
+            active: None,
+            archive: Vec::new(),
+            trial: None,
+            failures: 0,
+        }
+    }
+}
+impl Cell {
+    fn reset(&mut self) {
+        self.hist.fill([0; 2]);
+        self.n = 0;
+        self.trial = None;
+        self.failures = 0;
+    }
+    fn admit(&mut self, rule: Rule, s: &mut Stats) {
+        if self.archive.contains(&rule) {
+            s.reuses += 1;
+        } else {
+            s.discoveries += 1;
+        }
+        self.archive.retain(|&r| r != rule);
+        self.archive.push(rule);
+        if self.archive.len() > 4 {
+            self.archive.remove(0);
+        }
+        self.active = Some(rule);
+        self.reset();
+    }
+}
+pub struct Growth {
+    arity: u8,
+    cells: BTreeMap<u16, Cell>,
+    stats: Stats,
+}
+impl Growth {
+    pub fn new(arity: u8) -> Result<Self, Failure> {
+        if arity > 4 {
+            return Err(Failure::Invalid);
+        }
+        Ok(Self {
+            arity,
+            cells: BTreeMap::new(),
+            stats: Stats::default(),
+        })
+    }
+    pub fn rule(&self, id: u16) -> Option<Rule> {
+        self.cells.get(&id)?.active
+    }
+    pub fn predict(&self, id: u16, x: u8) -> Option<bool> {
+        self.rule(id).map(|r| r.apply(x))
+    }
+    pub fn stats(&self) -> Stats {
+        self.stats
+    }
+    fn fit(c: &Cell, max: u8, s: &mut Stats) -> Option<Rule> {
+        s.fits += 1;
+        let rows: Vec<_> = c
+            .hist
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v[0] + v[1] > 0)
+            .collect();
+        // A rule fitted while some input coordinates never vary cannot
+        // establish that those coordinates are irrelevant.
+        for bit in 0..8 {
+            let ones: u32 = rows
+                .iter()
+                .filter(|(x, _)| x & (1 << bit) != 0)
+                .map(|(_, v)| u32::from(v[0]) + u32::from(v[1]))
+                .sum();
+            if ones < 4 || c.n - ones < 4 {
+                return None;
+            }
+        }
+        // Try familiar rules before creating a more expensive structure.
+        for &r in c.archive.iter().rev() {
+            let error: u32 = rows
+                .iter()
+                .map(|&(x, v)| u32::from(v[usize::from(!r.apply(x as u8))]))
+                .sum();
+            s.projections += rows.len() as u64;
+            if error * 16 <= c.n {
+                return Some(r);
+            }
+        }
+        let mut best: Option<(u32, Rule)> = None;
+        for arity in 0..=max {
+            if best.is_some_and(|(score, _)| score <= 1 << arity) {
+                break;
+            }
+            for mask in 0..=255u8 {
+                if mask.count_ones() != u32::from(arity) {
+                    continue;
+                }
+                s.masks += 1;
+                s.projections += rows.len() as u64;
+                let mut groups = [[0u32; 2]; 16];
+                for &(x, v) in &rows {
+                    let p = &mut groups[project(x as u8, mask)];
+                    p[0] += u32::from(v[0]);
+                    p[1] += u32::from(v[1]);
+                }
+                let g = &groups[..1 << arity];
+                if g.iter().any(|v| v[0] + v[1] < 3 || v[0].abs_diff(v[1]) < 2) {
+                    continue;
+                }
+                let error = g.iter().map(|v| v[0].min(v[1])).sum::<u32>();
+                if error * 8 > c.n {
+                    continue;
+                }
+                let table = g
+                    .iter()
+                    .enumerate()
+                    .fold(0u16, |t, (i, v)| t | (u16::from(v[1] > v[0]) << i));
+                let score = 8 * error + (1 << arity);
+                if best.is_none_or(|(e, _)| score < e) {
+                    best = Some((score, Rule { mask, table }));
+                }
+            }
+        }
+        best.map(|(_, r)| r)
+    }
+    pub fn observe(&mut self, id: u16, x: u8, y: bool) -> Result<(), Failure> {
+        if !self.cells.contains_key(&id) && self.cells.len() >= MAX_CONTEXTS {
+            return Err(Failure::Budget);
+        }
+        let c = self.cells.entry(id).or_default();
+        self.stats.observations += 1;
+        if let Some(r) = c.active {
+            c.failures = (c.failures << 1) | u16::from(r.apply(x) != y);
+            if c.failures.count_ones() >= 5 {
+                c.active = None;
+                c.reset();
+                self.stats.revisions += 1;
+            }
+            return Ok(());
+        }
+        // Validation observations are not used to select the frozen rule.
+        if let Some(t) = &mut c.trial {
+            t.n += 1;
+            t.errors += u32::from(t.rule.apply(x) != y);
+            for (bit, n) in t.ones.iter_mut().enumerate() {
+                *n += u32::from(x & (1 << bit) != 0);
+            }
+            let required = if t.rule.arity() <= 2 { 32 } else { VALIDATE };
+            let covered = t.ones.iter().all(|&n| n >= 4 && t.n - n >= 4);
+            if t.errors > (required.max(t.n) / 10).max(3) || t.n >= 256 && !covered {
+                c.trial = None;
+                self.stats.rejected += 1;
+            } else if t.n >= required && covered {
+                let rule = t.rule;
+                c.admit(rule, &mut self.stats);
+                return Ok(());
+            } else {
+                return Ok(());
+            }
+        }
+        if c.n >= MAX_EVIDENCE {
+            c.reset();
+        }
+        c.hist[x as usize][usize::from(y)] += 1;
+        c.n += 1;
+        if c.n >= 32 && c.n.is_multiple_of(if c.n <= 256 { 32 } else { 128 }) {
+            c.trial = Self::fit(c, self.arity, &mut self.stats).map(|rule| Trial {
+                rule,
+                n: 0,
+                errors: 0,
+                ones: [0; 8],
+            });
+        }
+        Ok(())
+    }
+    /// Store only validated active rules and their historical alternatives.
+    pub fn checkpoint(&self) -> Vec<u8> {
+        let mut b = b"AXGR0001".to_vec();
+        b.push(self.arity);
+        b.push(self.cells.values().filter(|c| c.active.is_some()).count() as u8);
+        for (&id, c) in &self.cells {
+            if let Some(r) = c.active {
+                b.extend(id.to_le_bytes());
+                b.push(r.mask);
+                b.extend(r.table.to_le_bytes());
+                b.push(c.archive.len() as u8);
+                for h in &c.archive {
+                    b.push(h.mask);
+                    b.extend(h.table.to_le_bytes());
+                }
+            }
+        }
+        b
+    }
+    pub fn restore(bytes: &[u8]) -> Result<Self, Failure> {
+        if bytes.len() < 10 || bytes.len() > 2048 || !bytes.starts_with(b"AXGR0001") {
+            return Err(Failure::Invalid);
+        }
+        let mut g = Self::new(bytes[8])?;
+        let n = bytes[9] as usize;
+        if n > MAX_CONTEXTS {
+            return Err(Failure::Invalid);
+        }
+        let mut i = 10;
+        fn rule(b: &[u8], arity: u8) -> Result<Rule, Failure> {
+            if b.len() != 3 {
+                return Err(Failure::Invalid);
+            }
+            let mask = b[0];
+            let table = u16::from_le_bytes([b[1], b[2]]);
+            if mask.count_ones() > u32::from(arity)
+                || u32::from(table) >= (1u32 << (1 << mask.count_ones()))
+            {
+                return Err(Failure::Invalid);
+            }
+            Ok(Rule { mask, table })
+        }
+        for _ in 0..n {
+            let h = bytes.get(i..i + 6).ok_or(Failure::Invalid)?;
+            i += 6;
+            let id = u16::from_le_bytes([h[0], h[1]]);
+            let r = rule(&h[2..5], g.arity)?;
+            let count = h[5] as usize;
+            if count == 0 || count > 4 || g.cells.contains_key(&id) {
+                return Err(Failure::Invalid);
+            }
+            let mut c = Cell {
+                active: Some(r),
+                ..Cell::default()
+            };
+            for _ in 0..count {
+                let h = rule(bytes.get(i..i + 3).ok_or(Failure::Invalid)?, g.arity)?;
+                i += 3;
+                if c.archive.contains(&h) {
+                    return Err(Failure::Invalid);
+                }
+                c.archive.push(h);
+            }
+            if !c.archive.contains(&r) {
+                return Err(Failure::Invalid);
+            }
+            g.cells.insert(id, c);
+        }
+        if i != bytes.len() {
+            return Err(Failure::Invalid);
+        }
+        Ok(g)
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn expands_and_reuses() {
+        let mut g = Growth::new(4).unwrap();
+        let law = |x: u8| !(x & 0x95).count_ones().is_multiple_of(2);
+        for _ in 0..4 {
+            for x in 0..=255 {
+                g.observe(1, x, law(x)).unwrap();
+            }
+        }
+        assert_eq!(g.rule(1).unwrap().mask, 0x95);
+        let b = g.checkpoint();
+        let r = Growth::restore(&b).unwrap();
+        for x in 0..=255 {
+            assert_eq!(r.predict(1, x), Some(law(x)));
+        }
+        assert!(Growth::restore(&b[..b.len() - 1]).is_err());
+        for _ in 0..4 {
+            for x in 0..=255 {
+                g.observe(1, x, !law(x)).unwrap();
+            }
+        }
+        for _ in 0..4 {
+            for x in 0..=255 {
+                g.observe(1, x, law(x)).unwrap();
+            }
+        }
+        assert!(g.stats().reuses > 0);
+    }
+}

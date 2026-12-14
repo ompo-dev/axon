@@ -6,12 +6,17 @@ use crate::{
     cognitive_hierarchy::Failure,
     cognitive_pathways::{PathMode, PathStats, Pathways},
     cognitive_relational_tissue::Tissue,
+    cognitive_semantic_frames::FrameBank,
 };
 use serde::Serialize;
 
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Response {
+    Reported {
+        scope: u32,
+        reports: Vec<(String, Turn)>,
+    },
     Derived {
         value: String,
         scope: u32,
@@ -41,6 +46,7 @@ pub struct IntegratedSession<'a> {
     replays: u64,
     path_mode: PathMode,
     paths: Pathways,
+    frames: Option<&'a FrameBank>,
 }
 impl<'a> IntegratedSession<'a> {
     pub fn new(
@@ -68,6 +74,7 @@ impl<'a> IntegratedSession<'a> {
             replays: 0,
             path_mode: PathMode::Off,
             paths: Pathways::default(),
+            frames: None,
         };
         s.rebuild_reasoning();
         Ok(s)
@@ -162,6 +169,10 @@ impl<'a> IntegratedSession<'a> {
     pub fn path_stats(&self) -> PathStats {
         self.paths.stats()
     }
+    pub fn with_frames(mut self, frames: &'a FrameBank) -> Self {
+        self.frames = Some(frames);
+        self
+    }
     pub fn stats(&self) -> (usize, u64, u64) {
         (self.memory.turns().len(), self.builds, self.replays)
     }
@@ -205,6 +216,26 @@ impl<'a> IntegratedSession<'a> {
                 scope,
                 reason: "insufficient_state",
             });
+        }
+        if let Some(frames) = self.frames
+            && let Some(query) = frames.report_query(question)?
+        {
+            let reports = self
+                .memory
+                .turns()
+                .iter()
+                .filter(|t| scope == 0 || t.session == scope)
+                .filter_map(|t| query.extract(&t.text).map(|v| (v, t.clone())))
+                .take(k)
+                .collect::<Vec<_>>();
+            return if reports.is_empty() {
+                Ok(Response::Unknown {
+                    scope,
+                    reason: "no_direct_report",
+                })
+            } else {
+                Ok(Response::Reported { scope, reports })
+            };
         }
         // Only the requested scope is indexed, including its own IDF.
         // A retrieved message is evidence, never a synthesized answer.

@@ -4,6 +4,7 @@ use axon_uic::{
     cognitive_integrated_session::IntegratedSession,
     cognitive_pathways::PathMode,
     cognitive_relational_tissue::Tissue,
+    cognitive_semantic_frames::FrameBank,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -66,9 +67,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok("off") | Err(_) => PathMode::Off,
         _ => return Err("invalid path mode".into()),
     };
+    let frames = match std::env::var("AXON_FRAME_PATH") {
+        Ok(path) => Some(FrameBank::restore(&read(&path, 1024 * 1024)?).map_err(|_| "frames")?),
+        Err(_) => None,
+    };
     let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope)
         .map_err(|_| "session")?
         .with_paths(mode);
+    if let Some(f) = &frames {
+        s = s.with_frames(f);
+    }
     let stdin = io::stdin();
     let mut r = stdin.lock();
     let mut line = String::new();
@@ -110,6 +118,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 s = IntegratedSession::new(DialogueMemory::default(), &t, &g, &p, Some(&j), scope)
                     .map_err(|_| "reset")?
                     .with_paths(mode);
+                if let Some(f) = &frames {
+                    s = s.with_frames(f);
+                }
                 json!({"ok":true})
             }
             Err(_) => json!({"error":"invalid command"}),
