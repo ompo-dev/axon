@@ -12,6 +12,8 @@ pub mod change;
 pub mod cli;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_cycle;
+#[cfg(feature = "curriculum")]
+pub mod cognitive_dialogue;
 #[cfg(feature = "text-workflows")]
 pub mod constructive_lab;
 pub mod cumulative;

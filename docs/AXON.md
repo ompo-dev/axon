@@ -12425,6 +12425,107 @@ fixos, recuperacao de linguagem natural com proveniencia e extracao
 aprendida. Nao generalizacao semantica ampla, conversa tipo LLM ou
 evolucao cognitiva autonoma integral. Sem M1/M2 aprovados ou promocao.
 
+### 14.102 M1: leitor alinhado, diario e plasticidade nativa (2026-12-11/14)
+
+Branch isolada `research/axon-cognitive-development-20261211`, base
+65279eb; primeira publicacao 81fe4a6. Nao incorpora as demais alteracoes
+locais do checkout principal. Mantem objetivos de linguagem e aprendizado
+continuo; nao aprova M1 nem M2. Treino Python permanece laboratorio.
+
+`scripts/audit-m1-aligned-neurons.py`: leitor neural de alinhamento local
+entre pergunta e documento, embeddings aprendidos, inicio/fim de span e
+alternativa nula. PyTorch CPU2.9.1, sem pesos externos. 9022 exemplos
+treinaveis de14000 amostrados,500 selecao,3 geracoes,2 candidatos cada.
+Campanha v1: 170/1000 EM e F1 .26725 SQuAD (mesma amostra da cascata
+117->132), oracle757; 4/464 EM e F1 .09307 LARI (oracle73).
+974959 parametros,2 adaptadores residuais. Reteste da normalizacao de
+negativos corrigido, mas v3 interrompido antes de exportar encoder e
+avaliar; nao atribuir resultados externos a ele. V1 permanece referencia
+historica com limitacao de normalizacao. LARI PROPOR2026 e corpus com
+validacao humana de perguntas/respostas produzidas com auxilio de modelo,
+nao exclusivamente anotacao humana: https://aclanthology.org/2026.propor-1.110/.
+
+`audit-m1-neural-utterances.py`: BPE2048 aprendido, GRU128, atencao e
+ponteiro/copia, 11854 pares e4051295 tokens de corpus;536225 parametros,
+1 adaptador, selecao em 271 exemplos e34 dialogos. F1 .10916 e0/100 EM
+na primeira campanha, sem fluencia. NLL condicional 3.03366 contra
+16.47346 com fonte/pergunta trocadas; nao prova raciocinio.
+
+`src/cognitive_dialogue.rs` e binario experimental `axon-cognitive`
+(feature curriculum): reutiliza EpisodeStore, evidencia com fonte,
+episodio e offsets UTF-8, revisao/retracao, conflito, ranker neuronal e
+gate de relevancia treinado. O comando session aceita JSONL; nao executa
+instrucoes encontradas nos documentos. Nao e gerador livre nem substitui
+DemandRuntime. `prepare-m1-native-dialogue.py`, `audit-m1-native-dialogue.py`
+e `fetch-m1-grounded-corpus.py` preparam entradas e ensaios. Corpus
+SQuAD e LARI fixados por revisao e SHA; pesos e dados em .axon-memory.
+7744 exemplos, 6 geracoes,18 candidatos,2 aceitos,2 unidades; selecao
+194->208/375, retencao51->52/125, SQuAD559->580/1000 frases com gold.
+LARI122/464 antes/depois. Gate treinado em documentos pareados/trocados;
+337/374 pares aceitos,372/374 trocas rejeitadas na calibracao.
+200 consultas em25 documentos, processos separados: sem gate200 emissoes,
+182 fontes corretas,110 evidencias,30 recusas sem fonte-alvo; com gate
+185 emissoes,180 fontes,106 evidencias,171 recusas. 0 erros em ambos,
+contrato conflito/reinicio passou. Politica gated48477 B serializados,
+nao RAM total. Fonte irrelevante pode passar; conflito limitado ao mesmo
+documento identificado, nao certifica semantica ou verdade.
+
+`resume PARENT TRAIN VALID RETENTION OUTPUT SEED` continua pesos salvos,
+rejeita experiencias identicas entre particoes (incluindo ordem das
+opcoes), preserva arquivo pai e gate; piso de retencao por campanha.
+7834 novos pares (exclui identidade contexto/pergunta da primeira
+amostra),18 candidatos,2 admitidos internamente. Selecao208->210/375,
+retencao52->53/125; SQuAD580->575/1000, LARI122->122/464. Nao promover
+candidato com regressao externa. Teste de particoes repetidas recusado
+sem gravar saida; gate identico. Nao impede sobreposicao semantica,
+nem garante piso historico global entre campanhas.
+Clippy -D warnings, check minimo, build release e suite biblioteca
+curriculum 280 passed,0 failed,25 ignored em2026-12-14. Nao suite
+integral all-features. Checkout principal intacto.
+
+### 14.103 M1: plasticidade seletiva sem apagar pesos (2026-12-14)
+
+Referencias: [Progressive Networks](https://arxiv.org/abs/1606.04671),
+[PackNet](https://arxiv.org/abs/1711.05769),
+[CoSyn-RNN preprint](https://pmc.ncbi.nlm.nih.gov/articles/PMC13596205/),
+[Pointer-Generator](https://aclanthology.org/P17-1099/),
+[plasticidade de redes crescentes preprint](https://arxiv.org/abs/2608.01475).
+Inspiracao, nao implementacao integral nem prova de biologicidade.
+`audit-m1-utterance-evolution.py`: 600 lotes iguais por descendente,
+alinhamento de copia BPE, cobertura de atencao e replay de dialogos.
+Selecao120: pai0 EM/F1.09611/repeticoes45; continuacao15/.22815/6,
+cobertura14/.22366/4. Ambos rejeitados por degradar NLL dialogo retido
+9.41088->12.77091/12.80880. Beam4 reduz repeticao mas piora F1; pai
+mantido. Dev diagnostico100 com fonte recuperada, nao gold.
+
+`audit-m1-scoped-plasticity.py`: congela todos os pesos do pai, cresce
+65920 parametros em projecao da consulta, estado e gate; novo circuito
+ativo somente no marcador explicito de resposta fundamentada. Nao
+aprende roteamento autonomo. Duas tentativas anteriores exigiam igualdade
+numerica bit a bit e falharam; v3 usa tolerancia 1e-4 para saidas e
+1e-5 bits/token, verifica igualdade exata de cada tensor herdado.
+800 passos de24 exemplos, selecao por F1 em120 retidos; 2 checkpoints
+superaram recorde anterior, escolhido passo800. Pai0/120 EM,F1.09611,
+45 repeticoes; filho10/120,F1.19903,18 repeticoes. Dev100 pareado:
+pai0 EM,F1.07395,29 repeticoes; filho3 EM,F1.12650,21 repeticoes,
+91 respostas em ambos. Retencao de34+19 dialogos: 4607080 valores,
+erro max7.62939453125e-6, todos os tensores antigos iguais; NLL selecao
+9.4108795434 inalterado. 602145 parametros totais. Testes de tarefas
+delimitadas, nao fluencia generalizada. Pesos congelados impedem
+esquecimento por desenho fora do escopo, nao garantem transferencia.
+
+Recibos SHA256 em `.axon-memory/`:
+`m1-aligned-neurons-20261211.log` 527e0536fc4dc7814ff16102360a1bd520cae9767c4a2ef6b38811197b53811d;
+`m1-neural-utterances-20261211.log` 9979977b93557af3fbd5992b17cabbab35efb049c5e3bb53b199f1fa68071e7a;
+`m1-native-evolution-20261211.log` 40fcb7181ce872e8aeb2c9f5bc51948cc53563823313a0e16fdd2e9feb5b0e41;
+`m1-native-gate-20261211.log` 0d16933f00ff7dd4b4448da7782b25428a33d4bb8a7e26c0682ad14ed571e678;
+`m1-native-resume-20261214.log` f26ed0294c9e1fb65bd8a15c3ba901df10fc438230672268d60de76da6bb7d68;
+`m1-utterance-evolution-20261214.log` c93c37b93017b3423e823f2a8c12de44d8bbbc22517c7f4b7d460abcf1b6dc24;
+`m1-scoped-plasticity-v3-20261214.log` 736117ae313798036757702f20a604672424b0ae50f8ea807ac90ddf512d2264.
+Checkpoint scoped `m1-grounded-language-20261211/scoped-plasticity-20261214-v3/model.pt`,
+SHA256 2b5e67f7e995abcb7531c78ebec5e47653fad683214e6da145ff3a0b24093796.
+Nao promover checkpoints generativos por NLL isolada. M1 permanece aberto.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
