@@ -12526,6 +12526,36 @@ Checkpoint scoped `m1-grounded-language-20261211/scoped-plasticity-20261214-v3/m
 SHA256 2b5e67f7e995abcb7531c78ebec5e47653fad683214e6da145ff3a0b24093796.
 Nao promover checkpoints generativos por NLL isolada. M1 permanece aberto.
 
+### 14.104 M1: transferencia do leitor para novos pares e dominio (2026-12-14)
+
+`audit-m1-reader-resume.py` herda encoder, vocabulario e checkpoint v1;
+nao reconstroi embeddings. Amostra12000 novos pares por identidade
+contexto/pergunta excluindo a amostra v1,7779 treinaveis; replay1251.
+3 geracoes,2 descendentes por geracao,200 passos por candidato de32
+exemplos; mesmo pool e seed para mutacao e controle. Selecao375,
+retencao125 por titulo separado. Piso de retencao historico na campanha.
+Tres geracoes admitidas, adaptadores2->2->3->4, parametros974959->981167.
+F1 selecao.28037->.30184->.30784->.33568; piso retencao.22967->.26661.
+SQuAD diagnostico1000 EM170->184,F1.26725->.29696,oracle757;
+LARI464 EM4->9,F1.09307->.12811,oracle73.
+Nova fonte de teste [Pira 2.0](https://github.com/C4AI/Pira), revisao
+4666d88f1ecec8c3662de3ffaa0d313d924529c2, licenca CC BY4.0;
+227 pares oficiais de test.csv, pergunta/resposta em portugues,
+contexto traduzido, referencia original e validada quando presente.
+SHA256 29013cdc302139e18f0610d549321b203b1cb01bf901e90f796a24bb58d78841.
+Nenhum par Pira no treino ou selecao; agora teste consumido. EM3->8,
+F1.10770->.13982,oracle42/227, respostas211->214. Metricas locais por
+tokens alfanumericos, nao protocolo oficial nem comparacao direta
+com baselines publicados. Limite de span e traducao restringem oracle;
+ausencia de span nao prova ausencia de evidencia. Alta taxa de emissao
+apesar da baixa exatidao; exige abstencao e geracao abstrativa melhores.
+Recibo `.axon-memory/m1-reader-resume-20261214.log` SHA256
+04cbd5b0339a414b8dde961f2b794ad26c6db0a03e54f668992081be23382cb5.
+Checkpoint `m1-grounded-language-20261211/aligned-resume-20261214/gen2.pt`
+SHA256 dbdbf8cb5d99a970ac7e4b3a667493e9dc777f04e439796ab5fdfb60ccb2d737.
+Ganhos nos tres corpora, mas ainda distantes de compreensao geral;
+laboratorio CPU isolado, nao integrado ao motor nativo nem promovido M1.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
