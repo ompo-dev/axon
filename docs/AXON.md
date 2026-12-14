@@ -13111,6 +13111,90 @@ percepcao natural e invariancia, modalidade linguistica fundamentada,
 hierarquias aprendidas, predicao/planejamento com incerteza, avaliacao
 publica independente. M1 e os tres objetivos ainda abertos.
 
+### 14.111 M1: plasticidade de transicoes em fluxo, reparo perceptivo e experimentacao ativa (2026-12-14)
+
+Investigacao de inferencia booleana e aprendizagem em fluxo, inspirada
+em https://academic.oup.com/bib/article/27/5/bbag499/8796218 e
+https://pmc.ncbi.nlm.nih.gov/articles/PMC9622863/ (perturbacoes de redes),
+https://pmc.ncbi.nlm.nih.gov/articles/PMC7512337/ (drift). Nao reproduz
+algoritmos dos artigos nem afirma novidade mundial. Sem gradientes,
+tokenizacao linguistica ou next-token neste laboratorio.
+
+`audit-m1-online-concept-rules.py`: reutiliza o tecido sensorial e
+vinculos da14.110. Contagens u8 de resultado por conceito alvo, fonte,
+configuracao de dois bits e pista de acao; bancos separados de treino
+e validacao. Decaimento pela metade antes de contador atingir overflow,
+apenas no circuito atualizado. Nao armazena exemplos brutos no aprendiz
+online; o harness guarda exemplos para controle batch. Consolida com
+mesma penalidade e desempate deterministico da referencia em lote.
+12 novos mundos,24 motivos latentes,12 pistas de acao previamente
+aprendidas sem rotulos, duas fases de6 pistas,480 fit/120 validacao
+por fase, mesmas observacoes entre controles. 143/143 tabelas iguais
+ao batch; 72/72 tabelas da primeira fase preservadas na segunda.
+Retencao de contextos disjuntos, nao drift da propria lei; consolidacao
+em fronteiras fornecidas pelo host, nao agendamento autonomo.
+Estado de contagens medio108320 B, regras compactadas logicas67.25 B
+(exclui cabecalhos, representacoes sensoriais e RAM). Tempos somados
+online1.18242s vs batch1.70814s; online inclui atualizacoes e consolidacao,
+batch apenas fit, ambos excluem percepcao. Comparacao nao mede memoria
+total do processo nem amortizacao de treino em fluxo longo.
+
+Reparo perceptivo por descida discreta de energia: reavalia inclusao
+ou remocao de um conceito em ate6 passagens, penaliza sensores falsos
+e quantidade de conceitos ativos. Sem rotulo de entidade ou resultado
+alvo. Reaprende regras com essa percepcao e testa novas cenas de9..12
+motivos, ruido.008. 1152 alvos por horizonte1/5/15. Batch e online
+simples927/769/620 acertos exatos; online+reparo1000/825/643.
+F1 reparado.994939/.988086/.977396. Tempo somado de reparo+aprendizagem
+20.94423s, inclui decodificacao refinada (diferente da medicao simples).
+Ganho modesto no horizonte longo, maior custo; nao promover sem
+otimizacao. 10368 recibos. Mundos sintéticos OR, operadores booleanos
+de ate duas entradas; nao linguagem natural nem cognição geral.
+
+`export-m1-online-concept-rules.py` e `examples/online_concept_rules_probe.rs`:
+fixture independente AXRL0001,8 novos mundos no limite de conceitos
+ja identificados e pistas indexadas, nao pipeline sensorial integral.
+1200 observacoes/mundo;96/96 tabelas e1024/1024 previsoes iguais a
+Python,680/1024 resultados de horizonte15 exatamente corretos.
+Estado de contagens max110592 B, regras compactadas max72 B,
+tempo de treino+consolidacao6.9852ms, inferencia .0641ms acumulados
+para1024 sequencias, exclui parse, carga, compilacao e percepcao.
+Teste de10000 atualizacoes verifica decaimento sem overflow, nao
+estabilidade ou aprendizagem ilimitada. rustc release -D warnings,
+Clippy example -D warnings, biblioteca curriculum280 passed/0 failed/
+25 ignored. Nao suite all-features, sem medida de energia.
+Fixture124375 B SHA256 e1edb28b2baca271f7e3966bdbab26a380f78b7c7e21c82c9b6964544c3bdab2.
+
+`audit-m1-active-rule-experience.py`:16 mundos novos, conceitos e
+pistas indexadas fornecidos, leis ocultas. 40 observacoes fit+20
+validacao por pista. Escolhe antes da resposta real uma de16 cenas
+candidatas de1..8 conceitos, maximizando cobertura de configuracoes
+raras; controle aleatorio usa a primeira cena do mesmo pool. Terceiro
+controle amostra cenas9..15, prior de densidade distinto, nao mesmo
+pool. Validacao comum, teste9..12 conceitos, 2048 alvos por horizonte
+1/5/15/40. Cobertura de configuracoes (inclui combinacoes impossiveis
+de fonte=alvo): aleatorio.92661, ativo.97832, balanceado.97915.
+Acertos aleatorio1922/1558/1161/986; ativo1952/1655/1345/1170;
+balanceado1945/1644/1297/1162. Horizonte40, bit accuracy.966187/
+.973124/.972473 respectivamente. Ganho ativo sobre aleatorio184
+acertos/2048, sem aumentar observacoes com resposta; exige avaliar
+16 candidatos por intervencao. 24576 recibos,14.1884s campanha.
+Nao demonstra ganho fim-a-fim sensorial, nem selecao de objetivos
+autonomos; simulador permite preparar estados arbitrarios no pool.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-online-concept-rules-20261214.log` 65f98a9d4cd94816555827fb6466980ed25eeea7c04704b7ec7966fb12db5bfe;
+`m1-online-concept-rules-native-20261214.log` 65d938845d4c4dc6c842cbaa0b39a0415d1ea9376854b840b13f4d18eadc4979;
+`m1-active-rule-experience-20261214.log` c2a8d0d2d3d272dd42cb07228b67eb52b4e6180c207094af15176e7d11c4cfe4.
+Records JSON respectivos online e active:
+1dc029dfe1c93c66d6c306fc320b890b6e9cc0174b7c8d05bb20762d0d5026fe;
+daa09c6e005ffc41652bc650c6e681cba29e758b760130d0f493a5edc959331a.
+Proximos gargalos: selecionar dependencias por incerteza e verificar
+em estados mais diversos; compactar contagens de treino e consolidar
+por evidencia local; adaptar leis dentro do mesmo contexto; adquirir
+hierarquias e percepcao natural, integrar linguagem fundamentada.
+Exemplos e scripts separados do runtime operacional, M1 aberto.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
