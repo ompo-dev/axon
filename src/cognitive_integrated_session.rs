@@ -3,16 +3,23 @@
 use crate::{
     cognitive_conversation_memory::{DialogueMemory, EvidenceIndex, Turn},
     cognitive_event_grammar::{Grammar, ProjectionProgram, RelationalProgram, RelationalSession},
+    cognitive_graph_memory::{GraphMemory, Matches},
     cognitive_hierarchy::Failure,
     cognitive_pathways::{PathMode, PathStats, Pathways},
     cognitive_relational_tissue::Tissue,
     cognitive_semantic_frames::FrameBank,
+    cognitive_semantic_graph::GraphBank,
 };
 use serde::Serialize;
 
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Response {
+    GraphReported {
+        scope: u32,
+        value: String,
+        reports: Vec<(Turn, usize)>,
+    },
     Reported {
         scope: u32,
         reports: Vec<(String, Turn)>,
@@ -48,6 +55,7 @@ pub struct IntegratedSession<'a> {
     paths: Pathways,
     frames: Option<&'a FrameBank>,
     contextual: bool,
+    graphs: Option<(&'a GraphBank, GraphMemory)>,
 }
 impl<'a> IntegratedSession<'a> {
     pub fn new(
@@ -77,6 +85,7 @@ impl<'a> IntegratedSession<'a> {
             paths: Pathways::default(),
             frames: None,
             contextual: false,
+            graphs: None,
         };
         s.rebuild_reasoning();
         Ok(s)
@@ -114,6 +123,9 @@ impl<'a> IntegratedSession<'a> {
     pub fn observe(&mut self, turn: Turn) -> Result<(), Failure> {
         let scope = turn.session;
         self.memory.observe(turn)?;
+        if let Some((bank, index)) = &mut self.graphs {
+            index.upsert(bank, self.memory.turns().last().unwrap());
+        }
         self.invalidate(scope);
         if scope == self.reasoning_scope && self.sound {
             // Append is incremental. Any unrecognized or exhausted event
@@ -135,6 +147,12 @@ impl<'a> IntegratedSession<'a> {
             .ok_or(Failure::Invalid)?
             .session;
         self.memory.revise(id, text)?;
+        if let Some((bank, index)) = &mut self.graphs {
+            index.upsert(
+                bank,
+                self.memory.turns().iter().find(|t| t.id == id).unwrap(),
+            );
+        }
         self.invalidate(scope);
         if scope == self.reasoning_scope {
             self.rebuild_reasoning();
@@ -153,6 +171,9 @@ impl<'a> IntegratedSession<'a> {
         };
         if !self.memory.retract(id) {
             return false;
+        }
+        if let Some((_, index)) = &mut self.graphs {
+            index.remove(id);
         }
         self.invalidate(scope);
         if scope == self.reasoning_scope {
@@ -174,6 +195,13 @@ impl<'a> IntegratedSession<'a> {
     pub fn with_frames(mut self, frames: &'a FrameBank) -> Self {
         self.frames = Some(frames);
         self
+    }
+    pub fn with_graphs(mut self, bank: &'a GraphBank) -> Self {
+        self.graphs = Some((bank, GraphMemory::from_turns(bank, self.memory.turns())));
+        self
+    }
+    pub fn graph_stats(&self) -> Option<(usize, usize, u64, u64)> {
+        self.graphs.as_ref().map(|(_, index)| index.stats())
     }
     pub fn with_contextual_memory(mut self) -> Self {
         self.contextual = true;
@@ -214,6 +242,9 @@ impl<'a> IntegratedSession<'a> {
         )?;
         past.frames = self.frames;
         past.contextual = self.contextual;
+        if let Some((bank, _)) = &self.graphs {
+            past = past.with_graphs(bank);
+        }
         past.ask(scope, speaker, question, k)
     }
     pub fn ask(
@@ -276,6 +307,42 @@ impl<'a> IntegratedSession<'a> {
             } else {
                 Ok(Response::Reported { scope, reports })
             };
+        }
+        if let Some((bank, index)) = &mut self.graphs {
+            match index.ask(bank, scope, speaker, question, k)? {
+                Matches::Unsupported => {}
+                Matches::Absent => {
+                    return Ok(Response::Unknown {
+                        scope,
+                        reason: "no_graph_report",
+                    });
+                }
+                Matches::Conflict => {
+                    return Ok(Response::Unknown {
+                        scope,
+                        reason: "conflicting_graph_reports",
+                    });
+                }
+                Matches::Reports(bindings) => {
+                    let value = bindings[0].1.lemma.clone();
+                    let reports = bindings
+                        .into_iter()
+                        .map(|(id, b)| {
+                            self.memory
+                                .turns()
+                                .iter()
+                                .find(|t| t.id == id)
+                                .map(|t| (t.clone(), b.source_position))
+                                .ok_or(Failure::Invalid)
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    return Ok(Response::GraphReported {
+                        scope,
+                        value,
+                        reports,
+                    });
+                }
+            }
         }
         // Only the requested scope is indexed, including its own IDF.
         // A retrieved message is evidence, never a synthesized answer.

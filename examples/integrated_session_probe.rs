@@ -5,6 +5,7 @@ use axon_uic::{
     cognitive_pathways::PathMode,
     cognitive_relational_tissue::Tissue,
     cognitive_semantic_frames::FrameBank,
+    cognitive_semantic_graph::{GraphBank, MAX_BYTES},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -49,6 +50,7 @@ enum Command {
     Snapshot,
     Stats,
     PathStats,
+    GraphStats,
     Reset,
     Exit,
 }
@@ -78,11 +80,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(path) => Some(FrameBank::restore(&read(&path, 1024 * 1024)?).map_err(|_| "frames")?),
         Err(_) => None,
     };
+    let graphs = match std::env::var("AXON_GRAPH_PATH") {
+        Ok(path) => {
+            Some(GraphBank::restore(&read(&path, MAX_BYTES as u64)?).map_err(|_| "graphs")?)
+        }
+        Err(_) => None,
+    };
     let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope)
         .map_err(|_| "session")?
         .with_paths(mode);
     if let Some(f) = &frames {
         s = s.with_frames(f);
+    }
+    if let Some(g) = &graphs {
+        s = s.with_graphs(g);
     }
     let contextual = std::env::var("AXON_CONTEXTUAL_MEMORY").as_deref() == Ok("1");
     if contextual {
@@ -135,12 +146,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 json!({"turns":n,"index_builds":builds,"reasoning_replays":replays})
             }
             Ok(Command::PathStats) => serde_json::to_value(s.path_stats())?,
+            Ok(Command::GraphStats) => json!(s.graph_stats()),
             Ok(Command::Reset) => {
                 s = IntegratedSession::new(DialogueMemory::default(), &t, &g, &p, Some(&j), scope)
                     .map_err(|_| "reset")?
                     .with_paths(mode);
                 if let Some(f) = &frames {
                     s = s.with_frames(f);
+                }
+                if let Some(g) = &graphs {
+                    s = s.with_graphs(g);
                 }
                 if contextual {
                     s = s.with_contextual_memory();

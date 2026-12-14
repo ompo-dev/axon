@@ -17,7 +17,7 @@ def load(name,path):
 a=load('natural','audit-m1-natural-dialogue.py')
 ram=load('process','audit-m1-sensory-native-process.py').ram
 ROOT=Path('.axon-memory/m1-babi-state-20261214')
-OUT=ROOT/('integrated-retest' if '--retest' in sys.argv else 'integrated')
+OUT=ROOT/('integrated-graph-retention' if '--graph-retention' in sys.argv else 'integrated-retest' if '--retest' in sys.argv else 'integrated')
 EXE=Path.home()/'OneDrive/Documents/GitHub/axon/target/release/examples/integrated_session_probe.exe'
 MODELS=[a.t.ROOT/'tissue.axti',ROOT/'grammar.json',ROOT/'relations-v2/program.json',ROOT/'projections/program.json']
 def emit(**v):print(json.dumps(v),flush=True)

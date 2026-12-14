@@ -15260,6 +15260,108 @@ Recibos SHA256 `.axon-memory/m1-slog-v1/`:
 `native-v3-compat-v4.json` 67b2ee9cea7b641a16b4485aeddaa72246c101dcc2a5fb3dd70968d8466d32a0;
 `graph-binding-v1.json` e72f31d29f673faad42741ae67c23134c764469fb6031b1383bff549c245165c.
 
+### 14.136 M1: memoria semantica incremental integrada e assimilacao contextual (2026-12-14)
+
+`cognitive_graph_memory.rs` deriva grafos de declaracoes da mesma
+DialogueMemory autoritativa. `IntegratedSession::with_graphs`, opt-in
+via AXON_GRAPH_PATH no probe: observa/revisa/retrata somente a entrada
+afetada; snapshot raw existente reconstruido na restauracao e ask_at;
+sem formato paralelo de verdade nem persistencia do indice derivado.
+Assinatura comutativa u64 de multiconjunto lexical sem o alvo, numero
+de nos e arestas; cada hipotese de alvo produz uma chave de tamanho
+constante. Colisao so amplia candidatos, nunca substitui a verificacao
+exata do grafo. `Graph::bind` separa ausente, unico, ambiguo, preservando
+API `bind_unique`; ambiguidade ou valores divergentes bloqueiam relato,
+inclusive fora de top-k. Sessao/autor explicitamente filtrados no caminho
+de grafo; outros caminhos mantem contratos antigos. Relatos nao sao
+verdade, nem uniao de eventos distintos. Resposta GraphReported inclui
+lema, Turn original e posicao. Limitado a declaracoes com ponto isolado,
+perguntas interpretaveis com '?' isolado e vinculo de grafo inteiro;
+parser imperfeito, sem negacao geral nem dialogo natural. Relatos com
+mesmo lema nao garantem identidade fisica; ausencia de interpretacao
+nao certifica ausencia de evidencia. Cotas raw anteriores mantidas.
+
+`audit-m1-integrated-graphs.py`: controle single-evidence consumido
+720 pares, 2160 consultas apos observe/revise/retract; conflitos,
+autor/sessao, ask_at, snapshot/restart e escala. 2682 verificacoes no
+primeiro build; mediana IPC55.2us. Reteste final2686,56.8us; escala
+65/257/1025/2049 grafos, 128 consultas por tamanho,128 verificacoes
+exatas em cada, medianas30.3/28.9/29.4/30.9us, ingestao2.59/9.14/34.94/
+71.38ms (inclui IPC), autores dos distratores filtrados. Cenario de
+chaves densas512 relatos iguais:512 verificacoes,489.5us uma consulta
+incluindo chamadas de stats; conflito posterior detectado apesar de k=1,
+revisao/retracao restauram resposta. Nao speedup contra scan equivalente;
+custo de candidatos, busca de Turn e pior caso ainda cresce. Nenhuma
+energia/RSS medida nesta campanha grafos.
+`audit-m1-integrated-session.py --graph-retention`: extensao desligada,
+7999/7999 raciocinios,7776/7776 revisoes em16 mundos, snapshot544B,
+4208/4208 rankings LoCoMo-Conv preservados, all@5 1559/4208, mediana
+IPC164.85us (retrieval, nao resposta). Controles anteriores consumidos.
+
+Assimilacao funcional experimental: inspiracao em distilacao de
+representacoes https://aclanthology.org/2022.naacl-main.169/ e
+https://aclanthology.org/2020.emnlp-main.365/; nao reproducao dos modelos.
+`audit-m1-contextual-assimilation.py` Qwen3-0.6B-Q8_0 fixado SHA
+9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031,
+llama-server local CPU4, pooling last, ativacoes finais de1024 dimensoes
+obtidas por forward real,1709 frases. SICK TRAIN1536 frases unicas,
+TEST173 frases/119 pares sem frase identica a qualquer TRAIN;
+SICK ja consumido em outras campanhas. PCA64 centrada ajustada somente
+no treino, regressao ridge lambda0.5 sobre2048 bins FNV unigramas/bigramas
+assinados e normalizados, pesos int8. Sem rótulos humanos no fit;
+modelo do aluno nao armazena frases nem executa professor. Artefato
+AXCT0001 de131120B, extracao real~248s incluindo startup/fit;
+fit ridge+quantizacao0.132s exclui PCA e extracao. Alinhamento medio
+vetorial0.626836; Spearman similaridade aluno/professor projetado
+0.746802 vs controle lexical0.652397; gold SICK professor integral
+0.452008, projetado0.442284, aluno0.502527, lexical0.518169. Transferencia
+parcial de geometria, nao preservacao funcional integral. `ContextualTissue`
+Rust: soma inteira esparsa, escala global cancela no cosseno; 8192 bytes,
+256 tokens ASCII, artefato de dimensoes fixas e validacao de cotas;
+hash externo verificado pela auditoria. `audit-m1-contextual-native.py`
+119 pares, erro max2.134e-7 contra Python, IPC mediana14.4us/P9518.2us.
+Nao integrado ao caminho de respostas; representacao rasa e limitada.
+
+`audit-m1-contextual-external.py` STS12 mteb/sts12-sts rev
+3a51344839ec620dd3b753e0945bdf6c7e37af3e, test.jsonl.gz118060B,
+3108 pares; excluidos561 por qualquer frase normalizada coincidente
+com SICK completo ou STS-B validation anterior. 2547 restantes,
+0 recusas, mediana IPC20.0us. Spearman gold aluno0.365418 vs
+lexical0.409940. Resultado negativo em reserva externa, sem ajuste;
+nao promover. Pretraining overlap do Qwen e demais fontes historicas
+nao excluido. Fonte https://huggingface.co/datasets/mteb/sts12-sts.
+
+`audit-m1-contextual-hybrid.py`: diagnostico posterior Python usando
+mesmas ativacoes em cache e tecido angular AXSG0001 anterior. Calibra
+familia usando256 frases TRAIN reservadas (1280 fit), pares aleatorios
+seed438192 e geometria do professor, nao gold. Spearman calib hashed
+0.520213, angular0.528933, ordered0.560079, hybrid0.624759; escolhido
+hybrid: concatenacao hashed2048, angular512, metades posicionais e
+produto elemento a elemento de vizinhos1536. Refit1536, int8 262144B
+de pesos (requer tambem tecido angular3.11MB). SICK aluno/professor
+0.746802->0.824412, gold0.502527->0.498989; STS12 consumido
+0.365391->0.472984 vs lexical0.410015 e angular estatico0.522921.
+Melhora fidelidade, mas nao supera melhor baseline semantico;
+nao promove, nao runtime nativo hybrid, nao teste independente.
+
+QA biblioteca318 aprovados,0 falhas,25 ignorados; Clippy lib/probes
+integrated_session e contextual_tissue -D warnings, check minimo,
+build release ambos. M1 aberto: memoria de grafo integrada e
+transferencia contextual parcial mensuravel; falta generalizacao
+aberta, assimilacao integral, geracao/dialogo livre, autonomia geral,
+energia e suite integral. Master preservada, branch pesquisa.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-slog-v1/integrated-graphs-v1.json` 1b0a90a50b4ccff652c0368181e9e57b2d1db8bbf16981cf4e44e0d0a6b39780;
+`m1-slog-v1/integrated-graphs-v1-retest.json` af25ad6e41ae69d38e281de24f2eafac1fa2a2e32daa437efe4922c84ca959fd;
+`m1-contextual-assimilation-v1/teacher.npz` de551bed09d2497fcebb8e331848ec5f185514539b9b3ee225c6954a85fe4aeb;
+`m1-contextual-assimilation-v1/student.axct` 3602c81845917b49e582c5212bcef5b8d7b4200127652745355b39d1598159a0;
+`m1-contextual-assimilation-v1/campaign.json` e3c3dbc0c1046d80e276af4e33a0fa37675772237a5d37bc2b1c638f7992fe75;
+`m1-contextual-assimilation-v1/native.json` 9a6f22d6066fe8dd0709c9d34d3fbb965f1d2ae78799bc6ac63d7b762080fa08;
+`m1-contextual-assimilation-v1/sts12-test.jsonl.gz` 948c9e948049722ea0772c5594d9e9d8f9bdae517bda705375f19f1876a0387a;
+`m1-contextual-assimilation-v1/external-sts12.json` 65cfa90495f4d3f803a8b39ab907251c87238a0d89ee15cdfa4e1bd970eec92f;
+`m1-contextual-assimilation-v1/hybrid-diagnostic.json` 955ad867a30579216a2f387e80ca819b3704dcbf8d687b420241060855b323c1.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

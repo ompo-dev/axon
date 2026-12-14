@@ -35,6 +35,10 @@ pub mod cognitive_entailment;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_semantic_graph;
 #[cfg(feature = "curriculum")]
+pub mod cognitive_graph_memory;
+#[cfg(feature = "curriculum")]
+pub mod cognitive_contextual_tissue;
+#[cfg(feature = "curriculum")]
 pub mod cognitive_semantic_frames;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_conversation_memory;

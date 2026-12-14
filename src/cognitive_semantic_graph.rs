@@ -46,11 +46,22 @@ pub struct GraphBinding {
     pub source_position: usize,
     pub lemma: String,
 }
+pub enum BindingResult {
+    Absent,
+    Unique(GraphBinding),
+    Ambiguous,
+}
 impl Graph {
     /// Exact whole-evidence binding, modulo node IDs and the unary noun
     /// predicate on the requested entity. Never flatten embedded reports,
     /// join unrelated observations, or silently choose an ambiguous answer.
     pub fn bind_unique(&self, query: &Graph) -> Result<Option<GraphBinding>, Failure> {
+        Ok(match self.bind(query)? {
+            BindingResult::Unique(v) => Some(v),
+            _ => None,
+        })
+    }
+    pub fn bind(&self, query: &Graph) -> Result<BindingResult, Failure> {
         fn valid(g: &Graph) -> bool {
             !g.lexicon.is_empty()
                 && g.lexicon.len() <= MAX_TOKENS
@@ -73,7 +84,7 @@ impl Graph {
         }
         if self.lexicon.len() != query.lexicon.len() || self.lexicon.values().any(|(_, w)| w == "?")
         {
-            return Ok(None);
+            return Ok(BindingResult::Absent);
         }
         let vars: Vec<_> = query
             .lexicon
@@ -81,13 +92,13 @@ impl Graph {
             .filter(|(_, (_, w))| w == "?")
             .collect();
         if vars.len() != 1 || vars[0].1.0 != "P" {
-            return Ok(None);
+            return Ok(BindingResult::Absent);
         }
         let gap = *vars[0].0;
         if query.edges.iter().any(|(x, _, y)| *x == gap && *y < 0)
             || !query.edges.iter().any(|(_, _, y)| *y == gap as i16)
         {
-            return Ok(None);
+            return Ok(BindingResult::Absent);
         }
         let mut result = None;
         let mut budget = 16384usize;
@@ -187,7 +198,7 @@ impl Graph {
             };
             if search.visit(0, &mut mapping, &mut used, &mut budget)? {
                 if result.is_some() {
-                    return Ok(None);
+                    return Ok(BindingResult::Ambiguous);
                 }
                 result = Some(GraphBinding {
                     source_position: target,
@@ -195,7 +206,7 @@ impl Graph {
                 });
             }
         }
-        Ok(result)
+        Ok(result.map_or(BindingResult::Absent, BindingResult::Unique))
     }
 }
 fn word(s: &str) -> bool {
