@@ -12657,6 +12657,97 @@ com hierarquias aprendidas. Separar estado aprendido, estado ambiental,
 trabalho e energia medida. Integrar no DemandRuntime so apos reservas
 independentes, recuperacao e contratos. M1 e os tres objetivos abertos.
 
+### 14.106 M1: heranca de hipoteses executaveis e reparo estrutural (2026-12-14)
+
+Inspiracao em AutoSINDy (https://arxiv.org/abs/2605.09696),
+Library Design and Support Recovery (https://arxiv.org/abs/2612.11976,
+07/12/2026) e Bayesian Symbolic Regression
+(https://proceedings.mlr.press/v337/boussif26a.html). Nao implementacao
+integral nem comparacao direta com PySR/SINDy. Objetivo: herdar forma
+da lei, nao somente pesos, e discriminar hipoteses por experiencias.
+
+`audit-m1-law-induction.py`: quatro sensores, gramatica fixa de sete
+operacoes (sin,cos,tanh,softsign,square,add,mul), custo de arvore<=5,
+deduplicacao numerica em sondas independentes (nao prova equivalencia).
+5314 expressoes,24 mundos fonte com5 familias de composicao e
+coeficientes/permutacoes aleatorios,256 fit/128 selecao, ruido.001.
+Busca residual ortogonal com refit e penalidade de complexidade
+inspirada em MDL (nao codigo universal). Mediana MSE fonte1.10035e-6.
+74 termos herdados, sem coeficientes. 56 novos mundos,32 fit/32 selecao,
+teste256 em [-2,2], fit[-.8,.8], selecao[-1,1], ruido.005 no fit/selecao.
+40 mundos de familias conhecidas: busca completa MSE mediano.23415,
+heranca de termos.58293, biblioteca aleatoria pareada1.23798,
+polinomio grau3 1.71946. Apenas2/40 da heranca com MSE<.001,
+4/40 da busca. Heranca de termos isolados nao foi suficiente.
+8 composicoes novas e8 fora da gramatica: nenhum MSE<.001.
+
+`audit-m1-hypothesis-inheritance.py`: poda exaustiva de subconjuntos
+dos <=8 termos descobertos por mundo fonte, validacao independente;
+132 estruturas unicas apos permutar sensores,148 termos distintos.
+Nao herda pesos, rotulos de familia nem dados brutos para o alvo.
+70 novos mundos (seeds diferentes da campanha anterior), 8 observacoes
+iniciais comuns+24 aleatorias ou escolhidas por desacordo de16
+hipoteses plausiveis entre96 sondas/rodada, mesmas32 de selecao.
+Todas observacoes em[-1,1], teste512 em[-2,2]; ruido.005 apenas
+fit/selecao. A escolha ativa observa o resultado real da sonda,
+nao rotulo nem equacao do simulador. 350 recibos.
+50 mundos de composicoes ancestrais, MSE mediano e sucessos<.001:
+polinomio1.411866 0/50; estruturas aleatorias pareadas.967643 0/50;
+busca5314 termos.021353 16/50; heranca estrutural aleatoria1.03375e-5
+47/50; heranca ativa7.24298e-6 50/50. Mediana 2948x menor que busca
+completa. Composicoes novas10 e fora da gramatica10: zero sucessos
+em todos os controles. Nao alegar descoberta de leis arbitrarias.
+O controle de busca tem mesma quantidade de observacoes, nao mesmo
+trabalho computacional; custo ancestral nao incluido no alvo.
+
+`audit-m1-hypothesis-repair.py`: novo reserve60 mundos,64 fit/32 selecao
+em[-1,1], teste512 em[-2,2]. Cresce5670 termos de subarvores aprendidas,
+composicoes de ate7 nos; tenta substituir/acrescentar termos a
+estruturas candidatas, 3 geracoes, feixe limitado. Novo fit quando
+erro de selecao supera8e-5 (limiar fixado, nao calibracao garantida).
+30 familias conhecidas: heranca/reparo29/30 sucessos, uma emissao
+incorreta; busca expandida12/30. 18 casos de tres composicoes
+nao presentes no treino ancestral (familias5,7,8, seis cada):
+heranca0/18, busca expandida5/18, reparo8/18 (5,1,2 por familia).
+Mediana MSE1.06420->.20722; busca expandida.18882, portanto reparo
+ganha em sucessos, nao em todas as metricas. Reparo aceita11/18,
+3 desses com MSE>=.001. 12 casos fora da gramatica (mesma familia
+de exp e descontinuidade, seeds novos): rejeita12/12, zero sucessos.
+Total reparo aceita41/60,37 corretos no criterio,4 falsos confiantes.
+Rejeicao por ajuste em faixa conhecida nao garante extrapolacao.
+Exemplo recuperado seed5: sin(x1+x2)*x3, tanh(x0*x3), x1 e bias;
+MSE4.31771e-6 em entradas independentes. A linguagem de operadores
+continua definida pelo host, nao descoberta dos operadores primitivos.
+
+`export-m1-hypotheses.py` e `examples/hypothesis_probe.rs`: exporta
+70 modelos de heranca ativa (inclusive os que falharam), DAGs com
+subexpressoes compartilhadas, max15 nos observados. Interpretador
+Rust experimental com limites128 nos/16 termos, dependencias anteriores,
+entradas finitas e checagem de resultados. Nao altera VM numerica
+de producao. 4480 avaliacoes novas de paridade com Python, delta max
+3.552713678800501e-15, tres contratos negativos, loop0.1846ms
+(exclui parse/build, nao benchmark geral nem consumo de energia).
+Build release e Clippy example -D warnings passaram. A suite completa
+nao foi repetida nesta rodada: apenas exemplos/scripts/docs alterados.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-law-induction-20261214.log` 17f128170ab5587e96f574aba0445ec8bd710126a23b245841bbead26673736a;
+`m1-hypothesis-inheritance-20261214.log` 45cb2e4dc6c2136bebcf078af0038808aed62606c36ddfa8baa18ef106199a2e;
+`m1-hypothesis-repair-20261214.log` bb70e58ec860d3efd51c1a81760c15bc94cbe67daf88d25668ceb0da58b29ee2;
+`m1-hypotheses-native-20261214.log` 8df6df2bf606ab8d38a9e03346548d21a1fcdd953c0a2cb69370583308436251.
+`records.json` nos tres subdiretorios na ordem acima:
+a91353237f73b45bb92d2d8422e9305b2190c728b458b57ec86f47760c0645f1;
+bbbf95e3696c73571fae038ef34dab5d21db9e74683824267ec0822d34eb4492;
+301858fc7b110d69cc5db4c9ba02be8efb1ced6b2d17f448a15912c1dff9dfb8.
+Fixture nativo 13c89e26a1052df32113b48c769c15c8274739b5f51e22f17961cc11994d7cf7.
+
+Hipotese promissora: memoria de estruturas completas, simetria,
+intervencoes discriminativas e reparo composicional. Reservas desta
+rodada agora consumidas; avaliar benchmark publico e novas familias,
+incerteza estrutural sob extrapolacao, custo ancestral amortizado e
+aprendizagem de primitivas antes de integrar DemandRuntime. Sem M1/M2,
+consciencia, mente sintetica integral ou superioridade geral demonstrada.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
