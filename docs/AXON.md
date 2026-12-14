@@ -13874,6 +13874,101 @@ Recibos SHA256 `.axon-memory/`:
 `m1-event-library-20261214.log` 303a591129e1fb2cc92321d0b471f6317832eb641c46c80e8d5c9a77be6ca094;
 `m1-event-minimal-20261214.log` 4562d81d0b13d5ba4f2246fe14db75fb8b3c565fc10a6cb7ceb2f2b399b980bd.
 
+### 14.119 M1: composicao de eventos relacionais, transferencia e retencao (2026-12-14)
+
+Referencias verificadas: bAbI https://arxiv.org/abs/1502.05698 e
+https://github.com/facebookarchive/bAbI-tasks; decomposicao relacional
+https://ijcai.org/proceedings/2025/504; aprendizado a partir de falhas
+https://github.com/logic-and-learning-lab/Popper; DreamCoder
+https://doi.org/10.1098/rsta.2022.0050; pesquisa temporal recente
+https://doi.org/10.1016/j.neunet.2026.108582. Inspiracao conceitual,
+nao reproducao dos algoritmos nem afirmacao de recorde.
+
+`audit-m1-relational-events.py`: reutiliza grammar.json da14.118,
+aprende quadros de interacao com objetos, escolhe operacoes em classe
+explicita ignorar/vincular/fixar/transferir por evidencias QA e busca
+coordenada, aprende rotulos de cardinalidade e perguntas. Operacoes
+e tipos de consulta sao bias fornecido; nao descoberta de computacao
+arbitraria, nem extracao destas capacidades dos pesos Qwen. bAbI
+tasks2/3/7/8 via mesma revisao da14.118, hashes dos12 parquets no
+script. 3600 fit,400 validacao,3999 testes apos exclusao de1 par
+passagem/pergunta repetido. Primeira versao16 quadros,998 B,
+3439/3600 fit,385/400 val,3818/3999 test (contagem818/999).
+Falha explicada pela ausencia de eventos ternarios. --transfer
+19 quadros,3 com receptor;3369 fit inicial,3600 apos busca,
+400/400 val,3999/3999 test (1000 localizacao,1000 temporal,
+999 contagem,1000 conjunto). Teste reutilizado apos diagnostico,
+nao reserva confirmatoria independente. 1161 B SHA256
+594760e6b4f4627fa43fb0f45d1b8c8696b91558e83c35fbffee2ad1e9184496,
+1.9529s carga local/inducao/validacao, nao download inicial.
+
+`RelationalProgram`/`RelationalSession` em `cognitive_event_grammar.rs`
+reutilizam Session da14.118. Ligacao objeto->portador ou local fixo,
+registro de ultimo predecessor distinto por par objeto/local, consulta
+de conjuntos e contagem. Limites256 objetos ativos,65536 predecessores,
+4096 entidades no pai, arquivos64KiB; observacao nao reconhecida
+marca sessao incerta e recusa consultas ate reset. Nao certifica
+consistencia fisica de eventos fornecidos; operacoes do simulador
+sao classe fixa, cardinalidades fora dos rotulos aprendidos recusadas.
+`relational_event_probe`: OBS/ASK, reset, sem modelo externo.
+Native3999/3999 com paridade Python, medianas passage+query IPC
+.22325/.645/.1292/.1293ms por task2/3/7/8. Retencao4000/4000 nas
+duas tarefas anteriores e suas variantes renomeadas sem reaprendizado.
+Total7999 replays, artefatos3638 B, WS4239360 B, private696320 B,
+startup7.5025ms, CPU .625s em replay (nao energia).
+
+`audit-m1-relational-worlds.py`:32 sementes83100..83131, cada mundo
+8 pessoas,12 locais,12 objetos com nomes novos,160 eventos aleatorios
+apos8 iniciais;5376 eventos validos, cinco consultas intercaladas
+por passo, mais32 consultas apos evento desconhecido. Oraculo de
+historico integral, sem mapa comprimido de predecessores. 25632/25632
+comportamentos corretos,21294 respostas e4338 recusas esperadas;
+person5120/5120,object5120 (469 abstencoes),chain5120 (3729),
+count5120 (108),list5120,unknown32 recusas. Nao 25632 respostas
+emitidas nem 25632 problemas independentes. Linguagem gerada dos
+quadros conhecidos, nao generalizacao de sintaxe livre. Mediana
+IPC consulta .0141ms p95 .0153ms, exclui ingestao de eventos;
+WS4894720 B. records SHA256
+d3da7e98e8643e3c79eb0570bee9b01d2245b8b5ea081cc7d95fd5ef7997bedf.
+
+Qwen3-0.6B Q8_0 CPU4 threads, mesmo benchmark32 amostras fixas,
+8 por tarefa, AXON encerra antes de iniciar professor. Raw completion
+sem exemplos, ctx4096:0/32 estrito, com erros de formato, nao
+interpretar como ausencia de competencia. Controle fortalecido
+`audit-m1-relational-event-qwen-control.py`, duas demonstracoes de
+treino por tarefa e GBNF com valores validos vindos somente do treino,
+ctx8192, temp0 cache. Qwen14/32 (3/5/2/4), AXON32/32, mesma
+amostra ja consumida. Medianas end-to-end .195/745.3781ms;
+Qwen WS1675907072 B, pico1696595968 B, private1376813056 B,
+startup769.4728ms. Qwen baseline WS1208111104 B, mediana869.8641ms.
+Contextos e treinamento distintos, programa especializado treinado
+em3600 exemplos; nao equivalencia funcional. Sem GPU/energia e
+sem teste de conversacao natural nesta rodada.
+
+`audit-m1-event-projections.py`: novo teste task5, utiliza quadros
+ternarios congelados e aprende perguntas como projecoes com
+restricoes de igualdade e selecao primeiro/ultimo evento. 900 fit,
+100 val,5 regras,253 B SHA256
+936e0e6a09ad11e2bc66a74c80c4bb6d6676168bf19274c03c68f90582960547,
+1.3441s;900/900 fit,98/100 val,998/1000 test, mediana Python
+.04815ms. Teste novo, sem reparo pelos rotulos do test. Nao portado
+para Rust nem comparado ao Qwen; falhas permanecem. Aprendizagem
+supervisionada e operadores predefinidos, nao digestao de conversacao.
+QA: release, Clippy all-features lib+exemplo -D warnings,
+292 passed/0 failed/25 ignored em lib all-features, AST e diff-check.
+Nao suite integral de integracao. M1 permanece aberto; nao DemandRuntime,
+sem promocao a motor definitivo, checkout principal preservado.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-relational-events-20261214.log` ec5e3136c2d5dd8e287f625266b7c3d7304d1d2f4d128170235d5453f9cd98b1;
+`m1-relational-events-transfer-20261214.log` 7abdeddf50c3799b469fb77ac61b6d2afd2b6737d1e383a631edf87c61a8e47d;
+`m1-relational-worlds-20261214.log` 165eb9fbda8afd1ad94ec80a017a87d28d17d5d4d1b2ed80d49fba37241dbefe;
+`m1-relational-event-native-20261214.log` f80cdeec95dfeee96340cb9c5c49b78c031994e4f5d782526070ca05d817a3bb;
+`m1-relational-event-qwen-control-20261214.log` a43191ab64a207903e63ef989bff6dc5ff08450e78797041ed8adb783ad6af8a;
+`m1-event-projections-20261214.log` 291724b42a0431e069e286fcfd16f55bc96ebbdcb381d591e9a187ef9cfa4fc4;
+`m1-relational-event-clippy-20261214.log` 6a89d52db4a2edd61192faee4f51f6684651b5c5718c156c1b245bb06d1b5df0;
+`m1-relational-event-library-20261214.log` 89e4f354b491229988aff874fe373f86599b855c5637a06a0791424514e0857a.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

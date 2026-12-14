@@ -141,9 +141,275 @@ impl Session<'_> {
             .and_then(|(e, _)| self.state.get(e?).map(String::as_str)))
     }
 }
+// Compositional extension: reuse the acquired movement grammar and bind
+// objects to entities or fixed locations. The operation family is supplied
+// by the developer; its assignment to acquired frames is learned offline.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RelationalProgram {
+    patterns: Vec<Vec<String>>,
+    ops: Vec<u8>,
+    questions: BTreeMap<String, Vec<String>>,
+    count: BTreeMap<usize, String>,
+    empty: String,
+}
+const RECEIVER: &str = "@receiver";
+const MAX_OBJECTS: usize = 256;
+const MAX_HISTORY: usize = 65536;
+fn slots<'a>(p: &[String], w: &[&'a str]) -> Option<[Option<&'a str>; 3]> {
+    if p.len() != w.len() {
+        return None;
+    }
+    let mut out = [None; 3];
+    for (a, &b) in p.iter().zip(w) {
+        let i = match a.as_str() {
+            ENTITY => 0,
+            VALUE => 1,
+            RECEIVER => 2,
+            v if v == b => continue,
+            _ => return None,
+        };
+        if out[i].is_some_and(|v| v != b) {
+            return None;
+        }
+        out[i] = Some(b);
+    }
+    Some(out)
+}
+impl RelationalProgram {
+    pub fn restore(bytes: &[u8]) -> Result<Self, Failure> {
+        if bytes.len() > 65536 {
+            return Err(Failure::Budget);
+        }
+        let p: Self = serde_json::from_slice(bytes).map_err(|_| Failure::Invalid)?;
+        let check = |v: &[String], e: usize, a: usize, r: usize| {
+            !v.is_empty()
+                && v.len() <= 128
+                && v.iter().all(|s| valid(s))
+                && v.iter().filter(|s| s.as_str() == ENTITY).count() == e
+                && v.iter().filter(|s| s.as_str() == VALUE).count() == a
+                && v.iter().filter(|s| s.as_str() == RECEIVER).count() == r
+        };
+        if p.patterns.is_empty()
+            || p.patterns.len() > 512
+            || p.patterns.len() != p.ops.len()
+            || p.questions.len() != 4
+            || p.count.len() > MAX_OBJECTS + 1
+            || !valid(&p.empty)
+            || p.count.iter().any(|(&n, s)| n > MAX_OBJECTS || !valid(s))
+        {
+            return Err(Failure::Invalid);
+        }
+        for (v, &op) in p.patterns.iter().zip(&p.ops) {
+            if op > 3 || !check(v, 1, 1, usize::from(op == 3)) {
+                return Err(Failure::Invalid);
+            }
+        }
+        for k in ["object", "chain", "count", "list"] {
+            if !p
+                .questions
+                .get(k)
+                .is_some_and(|v| check(v, 1, usize::from(k == "chain"), 0))
+            {
+                return Err(Failure::Invalid);
+            }
+        }
+        Ok(p)
+    }
+    pub fn session<'a>(&'a self, parent: &'a Grammar) -> RelationalSession<'a> {
+        RelationalSession {
+            p: self,
+            parent: parent.session(),
+            objects: BTreeMap::new(),
+            last: BTreeMap::new(),
+            previous: BTreeMap::new(),
+            tainted: false,
+        }
+    }
+}
+#[derive(Clone)]
+enum Binding {
+    Held(String),
+    Fixed(String),
+}
+pub struct RelationalSession<'a> {
+    p: &'a RelationalProgram,
+    parent: Session<'a>,
+    objects: BTreeMap<String, Binding>,
+    last: BTreeMap<String, String>,
+    previous: BTreeMap<(String, String), String>,
+    tainted: bool,
+}
+impl RelationalSession<'_> {
+    pub fn reset(&mut self) {
+        self.parent.reset();
+        self.objects.clear();
+        self.last.clear();
+        self.previous.clear();
+        self.tainted = false;
+    }
+    fn locate(&self, o: &str) -> Option<&str> {
+        match self.objects.get(o)? {
+            Binding::Held(e) => self.parent.state.get(e).map(String::as_str),
+            Binding::Fixed(v) => Some(v),
+        }
+    }
+    pub fn observe(&mut self, s: &str) -> Result<bool, Failure> {
+        if self.tainted {
+            return Ok(false);
+        }
+        let w = sentence(s)?;
+        if w.contains(&RECEIVER) {
+            return Err(Failure::Invalid);
+        }
+        let mut candidates = BTreeSet::new();
+        for (p, &op) in self.p.patterns.iter().zip(&self.p.ops) {
+            if let Some([Some(e), Some(v), r]) = slots(p, &w) {
+                candidates.insert((op, e, v, r));
+            }
+        }
+        // A single acquired operation or a movement; reject uncertain
+        // observations instead of continuing to answer from stale state.
+        let movement = self
+            .parent
+            .grammar
+            .explicit
+            .iter()
+            .any(|p| parse(p, &w).is_some())
+            || (self.parent.focus.is_some()
+                && self
+                    .parent
+                    .grammar
+                    .implicit
+                    .iter()
+                    .any(|p| parse(p, &w).is_some()));
+        if candidates.len() + usize::from(movement) != 1 {
+            self.tainted = true;
+            return Ok(false);
+        }
+        if movement {
+            if !self.parent.observe(s)? {
+                self.tainted = true;
+                return Ok(false);
+            }
+        } else {
+            let (op, e, v, r) = candidates.into_iter().next().unwrap();
+            if !self.objects.contains_key(v) && self.objects.len() >= MAX_OBJECTS {
+                self.tainted = true;
+                return Err(Failure::Budget);
+            }
+            match op {
+                0 => (),
+                1 => {
+                    self.objects
+                        .insert(v.to_owned(), Binding::Held(e.to_owned()));
+                }
+                2 => {
+                    if let Some(loc) = self.parent.state.get(e) {
+                        self.objects
+                            .insert(v.to_owned(), Binding::Fixed(loc.clone()));
+                    } else {
+                        self.objects.remove(v);
+                    }
+                }
+                3 => {
+                    self.objects.insert(
+                        v.to_owned(),
+                        Binding::Held(r.ok_or(Failure::Invalid)?.to_owned()),
+                    );
+                }
+                _ => return Err(Failure::Invalid),
+            }
+        }
+        let changed: Vec<_> = self
+            .objects
+            .keys()
+            .filter_map(|o| {
+                let loc = self.locate(o)?;
+                if self.last.get(o).is_some_and(|x| x == loc) {
+                    None
+                } else {
+                    Some((o.clone(), loc.to_owned()))
+                }
+            })
+            .collect();
+        for (o, loc) in changed {
+            if let Some(old) = self.last.insert(o.clone(), loc.clone()) {
+                let key = (o, loc);
+                if self.previous.len() >= MAX_HISTORY && !self.previous.contains_key(&key) {
+                    self.tainted = true;
+                    return Err(Failure::Budget);
+                }
+                self.previous.insert(key, old);
+            }
+        }
+        Ok(true)
+    }
+    pub fn ask(&self, s: &str) -> Result<Option<String>, Failure> {
+        if self.tainted {
+            return Ok(None);
+        }
+        let w = sentence(s)?;
+        let mut result = BTreeSet::new();
+        if let Some(v) = self.parent.ask(s)? {
+            result.insert(v.to_owned());
+        }
+        for (k, p) in &self.p.questions {
+            let Some([Some(e), v, None]) = slots(p, &w) else {
+                continue;
+            };
+            let value = match k.as_str() {
+                "object" => self.locate(e).map(str::to_owned),
+                "chain" => {
+                    v.and_then(|loc| self.previous.get(&(e.to_owned(), loc.to_owned())).cloned())
+                }
+                "count" | "list" => {
+                    let held: Vec<_> = self
+                        .objects
+                        .iter()
+                        .filter_map(|(o, b)| {
+                            matches!(b,Binding::Held(v) if v==e).then_some(o.as_str())
+                        })
+                        .collect();
+                    if k == "count" {
+                        self.p.count.get(&held.len()).cloned()
+                    } else if held.is_empty() {
+                        Some(self.p.empty.clone())
+                    } else {
+                        Some(held.join(","))
+                    }
+                }
+                _ => None,
+            };
+            if let Some(v) = value {
+                result.insert(v);
+            }
+        }
+        Ok((result.len() == 1).then(|| result.into_iter().next().unwrap()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn relational_transfer_preserves_parent_and_rejects_unknown() {
+        let g=Grammar::restore(br#"{"question":["q","@entity"],"explicit":[["@entity","r","@value"]],"implicit":[["s","@value"]],"entities":[],"values":[],"policy":"last-write"}"#).unwrap();
+        let p=RelationalProgram::restore(br#"{"patterns":[["@entity","a","@value"],["@entity","b","@value","@receiver"]],"ops":[1,3],"questions":{"object":["o","@entity"],"chain":["t","@entity","@value"],"count":["c","@entity"],"list":["l","@entity"]},"count":{"0":"none","1":"one"},"empty":"empty"}"#).unwrap();
+        let mut s = p.session(&g);
+        for e in ["n r x", "m r y", "n a item", "n b item m", "m r z"] {
+            assert!(s.observe(e).unwrap());
+        }
+        assert_eq!(s.ask("q m").unwrap().as_deref(), Some("z"));
+        assert_eq!(s.ask("o item").unwrap().as_deref(), Some("z"));
+        assert_eq!(s.ask("t item z").unwrap().as_deref(), Some("y"));
+        assert_eq!(s.ask("c n").unwrap().as_deref(), Some("none"));
+        assert_eq!(s.ask("l m").unwrap().as_deref(), Some("item"));
+        assert!(!s.observe("unknown event").unwrap());
+        assert_eq!(s.ask("q m").unwrap(), None);
+        s.reset();
+        assert_eq!(s.ask("o item").unwrap(), None);
+    }
     #[test]
     fn new_entities_revision_focus_and_reset() {
         let g=Grammar::restore(br#"{"question":["q","@entity"],"explicit":[["@entity","r","@value"]],"implicit":[["s","@value"]],"entities":[],"values":[],"policy":"last-write"}"#).unwrap();

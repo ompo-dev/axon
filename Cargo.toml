@@ -129,6 +129,11 @@ name = "event_grammar_probe"
 path = "examples/event_grammar_probe.rs"
 required-features = ["curriculum"]
 
+[[example]]
+name = "relational_event_probe"
+path = "examples/relational_event_probe.rs"
+required-features = ["curriculum"]
+
 [[bin]]
 name = "axon-uic-curriculum-lab"
 path = "src/bin/axon_uic_curriculum_lab.rs"
