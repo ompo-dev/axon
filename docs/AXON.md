@@ -12937,6 +12937,87 @@ Medir capacidade por byte, generalizacao independente, falsos recalls,
 latencia e energia; nao perseguir tamanho isolado em prejuizo da tarefa.
 M1 e os tres objetivos permanecem abertos.
 
+### 14.109 M1: morfogenese de conceitos por eventos e fatoracao sensorial (2026-12-14)
+
+Diretriz do autor: IA pos-moderna, substrato que desenvolve inteligencia
+por experiencia, nao otimizacao incremental de LLM. Investigar leis de
+dinamica local, memoria causal, plasticidade e crescimento estrutural,
+sem depender de backpropagation, tokenizacao linguistica, atencao global
+ou predicao autoregressiva. Horizonte de20 anos e meta de pesquisa,
+nao previsao verificavel de superioridade. Nao proibir ferramentas de
+controle cientifico nem confundir simulacao com cerebro biologico.
+Referencias: https://arxiv.org/abs/2609.36126 (NCA raciocinio local),
+https://arxiv.org/abs/2607.07743 (MetaNCA),
+https://arxiv.org/abs/2612.09387 (NPA dinamica interna),
+https://doi.org/10.1038/s41467-026-77209-5 (active inference e regras),
+https://doi.org/10.1038/s41593-025-01908-3 (composicao e replay).
+Inspiracao, nao reproducao integral; alguns trabalhos usam treino
+convencional. O laboratorio abaixo nao usa gradientes.
+
+`audit-m1-event-morphogenesis.py`:16 universos,192 sensores binarios,
+24 motivos ocultos aleatorios de10 canais sobrepostos, composicao OR.
+Host oferece pares antes/depois e intervencao de um motivo por par,
+mas nao identidade, contagem de motivos ou rotulo alvo ao aprendiz.
+192 pares por mundo, cenas iniciais0..2 motivos, ruido de flip.004.
+Nascimento por surpresa (Jaccard<.38), votos locais, consolidacao por
+frequencia e exclusao de quase duplicatas; cap64, min3 observacoes,
+limiares fornecidos. Media30.375 nascimentos,23.875 motivos maduros,
+pureza F1.99959, cobertura F1.99516,23.6875/24 motivos exatos.
+Estado plastico11724.75 B em uint16+contadores, memoria consolidada
+573 B em bitset (nao RAM total). 3840 analogias novas, antes/depois
+demonstrados e cena alvo com3/5/7 outros motivos, com/sem ruido.008,
+alvo oculto; decodifica por cobertura competitiva e aplica mudanca
+nos motivos internos, nao copia mascara de pixels. 30720 recibos
+incluem controles e reconstrucao. 7 motivos+ruido,640 problemas:
+tecido584 exatos/F1.996473, delta direto10/F1.961088, episodio0,
+prototipos congelados0/F1.949449. Agregado 3840: tecido3657 exatos,
+delta direto636, congelado73. Nao generaliza necessariamente para
+sensores naturais, entidades moveis ou interacoes fora da lei OR.
+
+`audit-m1-event-factorization.py`:12 universos independentes,240 pares
+com2..3 motivos mudando juntos (sem exemplos de mudanca unica), ruido
+.004. Intersecoes recorrentes de eventos formam sementes; consenso e
+consumo apenas de canais explicados, cap64. Usa buffer de eventos e
+busca densa de intersecoes; nao dinamica estritamente local assincrona
+nem custo linear. Media32.833 motivos propostos,18.4167/24 exatos,
+pureza F1.91057,cobertura.98393; sobresegmenta. Memoria compactada788 B,
+buffer compactado6656 B em media; numpy real e temporarios maiores.
+2304 analogias de2 mudancas, cenas de3/7 outros motivos, ruido0/.008.
+Fatoracao1141/2304 exatos, delta134, crescimento simples27, episodio6.
+7 motivos+ruido:279/576 exatos,F1.993149 vs delta4/F1.951895.
+9216 recibos,50.367s CPU laboratorio. Falhas de separacao e inferencia
+permanecem; nenhum teste de linguagem livre, nenhuma prova de causalidade
+arbitraria. Os testes anteriores nao garantem descoberta de novos sentidos.
+
+`export-m1-event-morphogenesis.py` e `examples/event_morphogenesis_probe.rs`:
+8 novos mundos (seeds47000..47007),192 pares e64 analogias por mundo,
+mesma regra de aprendizado e controles, sem dependencias Rust externas.
+Motivos192 bits em3 u64, votos u8 com decaimento antes de overflow.
+Consolida191 motivos com paridade exata Python,190 motivos reais
+recuperados de192,512/512 previsoes iguais,476/512 alvos exatos.
+Maximo6948 B de celulas plasticas (exclui capacidade do Vec e ambiente),
+576 B de motivos consolidados,2.2203 ms acumulados de treino e
+inferencia (exclui parse/fixture/compilacao). Nao confundir com RAM,
+energia ou benchmark geral. Fatoracao de mudancas simultaneas ainda
+Python; exemplo nativo implementa apenas mudanca unica. Build rustc
+-D warnings opt-level3 target-cpu=native e paridade passaram; Clippy
+detectou if aninhado, corrigido e reteste passou. Apos correcao apenas
+check/Clippy, nao rebuild do executavel. Suite integral nao repetida.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-event-morphogenesis-20261214.log` c32a4c8e2cf21cbb6527469966f0d217c1437e06a66aa7911669bff1a2328eb6;
+`m1-event-factorization-20261214.log` 43b1aea0672407f03653dc4380b29485353ada224c8ce30fe8d0f9e980bfa769;
+`m1-event-morphogenesis-native-20261214.log` 1f27e4150b5c3c838e47044d73df83456ebe50a2e81037c0858106fb0fda2852.
+`records.json` nos dois primeiros subdiretorios, respectivamente:
+91df6dfe55d74ce8548f0ada33eaa697c16ccab596e2b63b7a981a7fbe83bc29;
+ef5c9fd320181a3d36cbbf852638b1110d6079006756e6c0e820189652b9d62c.
+Fixture nativo139860 B, bfbed4a95c83b55f5ea3b16e1009ab3fc44173df085dfa75e43c9ce872d40012.
+Proximas hipoteses: fatoracao streaming esparsa e aprender composicao
+fora de OR; invariancia a transformacoes, ligacao multimodal sem
+identidade fornecida, ligacao com hipoteses matematicas executaveis,
+abstracoes hierarquicas, linguagem por conceitos; testes independentes
+e publicos antes de integrar DemandRuntime. M1 e tres objetivos abertos.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
