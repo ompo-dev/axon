@@ -14838,6 +14838,94 @@ Recibos SHA256 `.axon-memory/`:
 `m1-all-layer-digestion-v1/evaluation.json` 3e075a689074a8b3aa9553109e0a51793f7a51a7ea630c84e24a09ab3419c83c;
 `m1-coqa-reader-v1/campaign.json` 54b73f8ba775905c1feb9b3402185cbb3abad6739c66db89be9ea0c4acb08a97.
 
+### 14.131 M1: digestao angular binaria, localizacao de resposta e abstencao (2026-12-14)
+
+Pesquisa: Charikar, Similarity Estimation Techniques from Rounding
+Algorithms (STOC 2002), CoQA https://aclanthology.org/Q19-1016/,
+STS https://aclanthology.org/S17-2001/ e selective QA
+https://aclanthology.org/2020.acl-main.503/. Inspiracao em hashing
+angular, contexto local e risco/cobertura, nao reproducao dos modelos.
+
+`audit-m1-angular-digestion.py`: mesmos43436 termos alfabeticos do
+tecido AXTI;512 hiperplanos gaussianos float32 seed517431, sinais
+dos produtos com embedding normalizado. Descartam-se planos e
+embeddings; AXSG0001 guarda nomes e64B de sinais/termo,3107885 B,
+congelado em4.2384s antes da leitura dos benchmarks. Nao e extracao
+de fatos, camadas contextuais ou capacidade generativa do Qwen.
+MEN dev2000 pares,1741 cobertos (259 fora do vocabulario), zero
+pares repetidos do MEN-test anterior, rev4e8c1d740ef859b1f03cf61032422dac93ed0c5f,
+blob f945ad190aeab9a88c90641b8faf4d598b7a0e4a. Spearman no mesmo
+subconjunto: AXTI .459909, AXSG .557098, embedding original .660870.
+STS-B validation1500/1500 pares com pelo menos1 palavra conhecida
+por frase; mesma cobertura para representacoes, fonte GLUE rev
+bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c, parquet SHA256
+152de7cf1fa34ee4df1c243bd209b02ade21a1d5c4fb3b7da5240f78e4000aa9.
+Spearman Jaccard lexical .637692, soma landmarks .667163,
+soma sinais .686099, soma embeddings originais .689419.
+Composicao aditiva nao distingue permutacoes de palavras e nao
+certifica negacao, implicacao, sintaxe ou semantica composicional.
+
+`AngularTissue` Rust: codec limitado4MiB, nomes alfabeticos ordenados,
+busca binaria, XOR/popcount para distancia de palavras, soma i16
+de sinais (ate256 palavras) e cosseno com acumuladores i64 para
+frases; sem professor/projecoes na operacao. OOV sem vetor -> None.
+`audit-m1-angular-native.py`:1741 distancias exatas,1500 cossenos
+com erro maximo0 contra controle inteiro Python; correlacao
+.686110 (empates/arredondamento diferem minimamente do calculo
+float offline anterior), mediana IPC23.6us, p9537.4us, mistura
+de consultas palavra/frase; sem medir energia ou RAM. Modulo
+experimental separado, ainda nao substitui o indice de memoria.
+
+Leitor V2 AXSR0002: rank por segmento, cobertura local ponderada
+pela frequencia dos termos no documento, distancia aos termos
+salientes, contexto de perguntas anteriores; candidatos nao cruzam
+limites de sentencas heuristicos. Em exemplos repetidos escolhe
+ocorrencia correta mais bem pontuada, sem gold na inferencia.
+V1 AXSR0001 continua legivel e default. Mesmos256/64 historias
+fit/cal de14.130,3899/1029 perguntas,3 epocas,7686 exposicoes
+aprendidas,3978 nao suportadas,33 recusas. Checkpoint131080 B,
+paridade de restart16/16. Reserva antes nao avaliada:403 historias,
+6428 perguntas, sem sobreposicao exata com fit/cal nem as96 historias
+anteriores; referencias primarias, nao F1 oficial multi-reference.
+V1/V2 limiar escolhido na cal por F1:1/33. Teste:
+exatos228/330, F1 .0750879/.1191293, emissoes6296/5151,
+erros emitidos6069/4839, unknown-gold52, unknown correto1/18.
+Mediana IPC472.45/946.6us (cargas nao equivalentes para inferir
+energia; outras tarefas no host). Limiar seletivo requer20 emissoes
+e80% precisao na cal; nenhum dos dois atende, ambos recusam tudo
+nessa politica. Nao promover como resposta confiavel. V2 melhora
+utilidade, ainda nao conversa livre ou compreensao generalizada.
+
+Controle Qwen pareado: `audit-m1-coqa-qwen-control.py`,32 perguntas
+selecionadas por hash da reserva CoQA ja consumida, mesmos textos e
+duas perguntas anteriores, sem respostas-gold na inferencia. Qwen
+0.6B Q8_0 local CPU4, contexto4096, max24 tokens, temperatura0.
+V1/V2/Qwen: exatos0/0/2 de32, F1 .068189/.140523/.164159;
+medianas IPC .5168/.91265/3664.9338ms, tempos historicos AXON e
+controle Qwen em sessoes diferentes, sem comparacao de energia.
+Ambos leitores AXON ainda com zero respostas exatas nessa amostra;
+Qwen pequeno tambem insuficiente. Nao equivalencia de capacidades.
+
+LongMemEval-S: `--abstention` executa30 historicos restantes,
+zero recusas de entrada,30/30 recuperacoes nao vazias em ambos
+modos. All@5/10 de sessoes de evidencia para baseline17/20,
+contextual16/20. Todos500 historicos agora cobertos no protocolo
+de recuperacao, mas abstencao de resposta nao medida nesse probe;
+evidencia recuperada nao implica resposta sustentada ou erro factual.
+
+QA:312 testes biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy lib+2 exemplos -D warnings, compilacao minima, release dos
+probes span/angular. M1 aberto. Nao suite integral/energia, digestao
+funcional integral, autonomia geral ou conversacao livre certificada.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-angular-digestion-v1/semantic.axsg` f8bd8e234e6563599db92d977179c23521251be8cba0fb93bf83c03c6b6c0487;
+`m1-angular-digestion-v1/evaluation.json` 46857e6eec06189755f05f7d442d7a628ef83dd490a6703ce4dc25b377bc3cc1;
+`m1-angular-digestion-v1/native.json` da7729357a514b83d1770a2000ad1c2dae0c07b0897d38855eb6a862b0781ec7;
+`m1-coqa-reader-v1/contextual-v2-campaign.json` 7c8c5a390957d7f55ccc4eba6366e46327765971f8936c1ff5ab64baf9712f4f;
+`m1-coqa-reader-v1/qwen-matched-v2.json` 2114fcd97d753c05ce285cc5f18264e64dcb73744dbdbc3ffba213b2a35af970;
+`m1-longmemeval-s-pilot-v1/abstention-retrieval.json` af81a6da02dd6e3ef98950e7a1be6e52d21686117f21221a12a51432dd5c4065.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

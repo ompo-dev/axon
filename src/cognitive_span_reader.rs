@@ -1,7 +1,7 @@
 //! Acquired extractive response proposals. A returned span is an observation,
 //! not a verified answer. No token generator or foreign model is executed.
 use crate::cognitive_hierarchy::Failure;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 const BINS: usize = 32768;
 const MAX_TOKENS: usize = 1024;
 const MAX_SPAN: usize = 12;
@@ -56,9 +56,123 @@ struct Input {
     end: Vec<Features>,
     length: Vec<Features>,
     null: Features,
+    segments: Option<Vec<usize>>,
+}
+// V2 uses local context evidence rather than treating all tokens in a
+// passage as equally plausible answers. No answer labels enter this step.
+fn local_context(
+    ts: &[Token],
+    q: &[Token],
+    h: &[Token],
+    text: &str,
+) -> (Vec<usize>, Vec<[usize; 5]>) {
+    const STOP: &str = "a an the of in on at to for from with and or but is are was were be been being it its he his she her they their them we you your i my me this that these those who what when where why how which did does do had has have can could would should will as by";
+    let salient = |s: &str| !STOP.split_whitespace().any(|v| v == s);
+    let query: BTreeSet<_> = q
+        .iter()
+        .filter(|t| salient(&t.word))
+        .map(|t| t.word.as_str())
+        .collect();
+    let history: BTreeSet<_> = h
+        .iter()
+        .filter(|t| salient(&t.word))
+        .map(|t| t.word.as_str())
+        .collect();
+    let mut counts = BTreeMap::new();
+    for t in ts {
+        *counts.entry(t.word.as_str()).or_insert(0usize) += 1;
+    }
+    let mut groups = vec![0; ts.len()];
+    let mut group = 0;
+    for i in 1..ts.len() {
+        if text[ts[i - 1].end..ts[i].start]
+            .chars()
+            .any(|c| matches!(c, '.' | '!' | '?' | '\n'))
+        {
+            group += 1;
+        }
+        groups[i] = group;
+    }
+    let mut hits = vec![BTreeSet::new(); group + 1];
+    let mut past = vec![BTreeSet::new(); group + 1];
+    for (i, t) in ts.iter().enumerate() {
+        let w = t.word.as_str();
+        if query.contains(w) {
+            hits[groups[i]].insert(w);
+        }
+        if history.contains(w) {
+            past[groups[i]].insert(w);
+        }
+    }
+    let score: Vec<usize> = hits
+        .iter()
+        .map(|s| {
+            s.iter()
+                .map(|w| match counts[w] {
+                    1 => 4,
+                    2..=3 => 3,
+                    4..=7 => 2,
+                    _ => 1,
+                })
+                .sum()
+        })
+        .collect();
+    let max = score.iter().copied().max().unwrap_or(0);
+    let mut ranks = score.clone();
+    ranks.sort_unstable_by(|a, b| b.cmp(a));
+    ranks.dedup();
+    let mut left = vec![usize::MAX; ts.len()];
+    let mut right = left.clone();
+    let mut last = None;
+    for i in 0..ts.len() {
+        if query.contains(ts[i].word.as_str()) {
+            last = Some(i);
+        }
+        if let Some(j) = last
+            && groups[i] == groups[j]
+        {
+            left[i] = i - j;
+        }
+    }
+    last = None;
+    for i in (0..ts.len()).rev() {
+        if query.contains(ts[i].word.as_str()) {
+            last = Some(i);
+        }
+        if let Some(j) = last
+            && groups[i] == groups[j]
+        {
+            right[i] = j - i;
+        }
+    }
+    let bin = |d: usize| match d {
+        0 => 0,
+        1 => 1,
+        2..=3 => 2,
+        4..=7 => 3,
+        8..=15 => 4,
+        _ => 5,
+    };
+    let features = (0..ts.len())
+        .map(|i| {
+            let g = groups[i];
+            [
+                ranks
+                    .iter()
+                    .position(|&s| s == score[g])
+                    .unwrap_or(0)
+                    .min(5),
+                (score[g] * 8).checked_div(max).unwrap_or(0),
+                bin(left[i]),
+                bin(right[i]),
+                past[g].len().min(5),
+            ]
+        })
+        .collect();
+    (groups, features)
 }
 impl Input {
-    fn build(question: &str, history: &str, text: &str) -> Result<Self, Failure> {
+    fn build(question: &str, history: &str, text: &str, v2: bool) -> Result<Self, Failure> {
         if question.len() > 8192 || history.len() > 8192 || text.len() > 32768 {
             return Err(Failure::Budget);
         }
@@ -76,6 +190,7 @@ impl Input {
         let qs: BTreeSet<_> = q.iter().map(|t| t.word.as_str()).collect();
         let hs: BTreeSet<_> = h.iter().map(|t| t.word.as_str()).collect();
         let n = ts.len();
+        let local = v2.then(|| local_context(&ts, &q, &h, text));
         let matches: Vec<_> = ts.iter().map(|t| qs.contains(t.word.as_str())).collect();
         let history_matches: Vec<_> = ts.iter().map(|t| hs.contains(t.word.as_str())).collect();
         let mut start = Vec::with_capacity(n);
@@ -137,6 +252,22 @@ impl Input {
                     f.push(hash(&[side, "history", &nearby]));
                     f.push(hash(&[side, cue, "history", &nearby]));
                 }
+                if let Some((_, rows)) = &local {
+                    for (key, v) in [
+                        "segment-rank",
+                        "segment-match",
+                        "left-anchor",
+                        "right-anchor",
+                        "history-segment",
+                    ]
+                    .into_iter()
+                    .zip(rows[i])
+                    {
+                        let value = v.to_string();
+                        f.push(hash(&[side, key, &value]));
+                        f.push(hash(&[side, cue, key, &value]));
+                    }
+                }
                 features.push(f);
             }
         }
@@ -169,6 +300,7 @@ impl Input {
             end,
             length,
             null,
+            segments: local.map(|(groups, _)| groups),
         })
     }
     fn features(&self, span: Option<(usize, usize)>) -> Vec<usize> {
@@ -194,15 +326,23 @@ pub struct Proposal {
 }
 pub struct Reader {
     weights: Vec<i32>,
+    v2: bool,
 }
 impl Default for Reader {
     fn default() -> Self {
         Self {
             weights: vec![0; BINS],
+            v2: false,
         }
     }
 }
 impl Reader {
+    pub fn contextual() -> Self {
+        Self {
+            v2: true,
+            ..Self::default()
+        }
+    }
     fn sum(&self, f: &[usize]) -> i32 {
         f.iter().map(|&i| self.weights[i]).sum()
     }
@@ -214,6 +354,9 @@ impl Reader {
         let null = self.sum(&input.null);
         for (i, &s) in start.iter().enumerate() {
             for (j, &e) in end.iter().enumerate().skip(i).take(MAX_SPAN) {
+                if input.segments.as_ref().is_some_and(|v| v[i] != v[j]) {
+                    break;
+                }
                 let score = s + e + length[j - i];
                 if score > best.1 {
                     best = (Some((i, j)), score);
@@ -235,7 +378,7 @@ impl Reader {
         text: &str,
         answer: Option<&str>,
     ) -> Result<bool, Failure> {
-        let input = Input::build(question, history, text)?;
+        let input = Input::build(question, history, text, self.v2)?;
         let gold = if let Some(answer) = answer {
             let a = tokens(answer);
             if a.is_empty() || a.len() > MAX_SPAN {
@@ -244,7 +387,25 @@ impl Reader {
             let Some(i) = input
                 .tokens
                 .windows(a.len())
-                .position(|w| w.iter().zip(&a).all(|(x, y)| x.word == y.word))
+                .enumerate()
+                .filter(|(i, w)| {
+                    w.iter().zip(&a).all(|(x, y)| x.word == y.word)
+                        && input
+                            .segments
+                            .as_ref()
+                            .is_none_or(|s| s[*i] == s[*i + a.len() - 1])
+                })
+                .map(|(i, _)| i)
+                .max_by_key(|&i| {
+                    if self.v2 {
+                        (
+                            self.sum(&input.start[i]) + self.sum(&input.end[i + a.len() - 1]),
+                            std::cmp::Reverse(i),
+                        )
+                    } else {
+                        (0, std::cmp::Reverse(i))
+                    }
+                })
             else {
                 return Ok(false);
             };
@@ -279,7 +440,7 @@ impl Reader {
         history: &str,
         text: &str,
     ) -> Result<Option<Proposal>, Failure> {
-        let input = Input::build(question, history, text)?;
+        let input = Input::build(question, history, text, self.v2)?;
         let (span, margin) = self.best(&input);
         Ok(span.map(|(i, j)| {
             let start = input.tokens[i].start;
@@ -293,14 +454,15 @@ impl Reader {
         }))
     }
     pub fn checkpoint(&self) -> Vec<u8> {
-        let mut b = b"AXSR0001".to_vec();
+        let mut b = if self.v2 { b"AXSR0002" } else { b"AXSR0001" }.to_vec();
         for &v in &self.weights {
             b.extend(v.to_le_bytes());
         }
         b
     }
     pub fn restore(b: &[u8]) -> Result<Self, Failure> {
-        if b.len() != 8 + 4 * BINS || !b.starts_with(b"AXSR0001") {
+        let v2 = b.starts_with(b"AXSR0002");
+        if b.len() != 8 + 4 * BINS || !(v2 || b.starts_with(b"AXSR0001")) {
             return Err(Failure::Invalid);
         }
         let weights: Vec<_> = b[8..]
@@ -312,13 +474,40 @@ impl Reader {
         if weights.iter().any(|&v| !(-100_000..=100_000).contains(&v)) {
             return Err(Failure::Invalid);
         }
-        Ok(Self { weights })
+        Ok(Self { weights, v2 })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn contextual_reader_respects_sentence_boundaries() {
+        let mut r = Reader::contextual();
+        let text = "Blue sky. The station code is 720.";
+        assert!(
+            !r.learn("What is the station code?", "", text, Some("sky The"))
+                .unwrap()
+        );
+        for _ in 0..8 {
+            r.learn("What is the station code?", "", text, Some("720"))
+                .unwrap();
+        }
+        let p = r
+            .propose("What is the station code?", "", text)
+            .unwrap()
+            .unwrap();
+        assert_eq!(p.text, "720");
+        let b = r.checkpoint();
+        assert!(b.starts_with(b"AXSR0002"));
+        assert_eq!(
+            Reader::restore(&b)
+                .unwrap()
+                .propose("What is the station code?", "", text)
+                .unwrap(),
+            Some(p)
+        );
+    }
     #[test]
     fn exact_span_and_checkpoint() {
         let mut r = Reader::default();

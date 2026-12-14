@@ -39,11 +39,13 @@ def source():
 
 def main():
     reserve='--reserve' in sys.argv
-    out=ROOT/('reserve.json' if reserve else 'pilot.json');assert not out.exists()
+    abstention='--abstention' in sys.argv
+    assert not (reserve and abstention)
+    out=ROOT/('abstention-retrieval.json' if abstention else 'reserve.json' if reserve else 'pilot.json');assert not out.exists()
     data=source();assert len(data)==500
     ordered=sorted((r for r in data if not r['question_id'].endswith('_abs')),key=lambda r:hashlib.sha256(r['question_id'].encode()).digest())
-    rows=ordered[64:] if reserve else ordered[:64]
-    assert len(rows)==(406 if reserve else 64)
+    rows=[r for r in data if r['question_id'].endswith('_abs')] if abstention else ordered[64:] if reserve else ordered[:64]
+    assert len(rows)==(30 if abstention else 406 if reserve else 64)
     tissue=a.a.t.ROOT/'tissue.axti';assert hashlib.sha256(tissue.read_bytes()).hexdigest()=='994a6bc21f650360c1c8074503c88b1af7b09a6424d83655dd1e0f6b03920555'
     exe=Path.home()/'OneDrive/Documents/GitHub/axon/target/release/examples/conversation_memory_probe.exe'
     results=[]
@@ -55,7 +57,7 @@ def main():
                 key=f'{i}:{j}';by_turn[key]=sid
                 turns.append(dict(id=key,session=i,speaker=t['role'],text=t['content'],date=date))
         gold=set(r['answer_session_ids']);assert gold and gold<=set(ids)
-        snap=ROOT/('scratch-reserve.json' if reserve else 'scratch.json')
+        snap=ROOT/('scratch-abstention.json' if abstention else 'scratch-reserve.json' if reserve else 'scratch.json')
         # The model accepts at most 4096 turns and 32768 bytes per turn.
         # Preserve the denominator: an over-budget history is a refusal.
         reason=None
@@ -79,7 +81,7 @@ def main():
                 ranked=[] if v=='UNKNOWN' else v.split('\t',1)[1].split()
                 assert len(ranked)==len(set(ranked)) and set(ranked)<=set(by_turn)
             s5={by_turn[x] for x in ranked[:5]};s10={by_turn[x] for x in ranked[:10]}
-            results.append(dict(id=r['question_id'],category=r['question_type'],mode=mode,n_turns=len(turns),all5=gold<=s5,all10=gold<=s10,hit5=bool(gold&s5),recall10=len(gold&s10)/len(gold),ms=ms,reason=reason))
+            results.append(dict(id=r['question_id'],category=r['question_type'],mode=mode,n_turns=len(turns),all5=gold<=s5,all10=gold<=s10,hit5=bool(gold&s5),recall10=len(gold&s10)/len(gold),ms=ms,reason=reason,evidence_emitted=bool(ranked)))
         if len(results)%16==0:print('questions',len(results)//2,flush=True)
     with out.open('x',encoding='utf8') as f:json.dump(results,f,separators=(',',':'))
     for mode in ('baseline','contextual'):
@@ -87,6 +89,12 @@ def main():
             rs=[r for r in results if r['mode']==mode and (category=='all' or r['category']==category)]
             print(json.dumps(dict(mode=mode,category=category,n=len(rs),all5=sum(r['all5'] for r in rs),all10=sum(r['all10'] for r in rs),hit5=sum(r['hit5'] for r in rs),recall10=sum(r['recall10'] for r in rs)/len(rs),refused=sum(r['reason'] is not None for r in rs))),flush=True)
     print('sha256',hashlib.sha256(out.read_bytes()).hexdigest(),flush=True)
+    if abstention:
+        # This probe returns evidence, not answers. Nonempty retrieval is
+        # not a false factual answer and empty retrieval is not QA success.
+        for mode in ('baseline','contextual'):
+            rs=[r for r in results if r['mode']==mode]
+            print(json.dumps(dict(mode=mode,n=len(rs),evidence_emitted=sum(r['evidence_emitted'] for r in rs),no_evidence=sum(not r['evidence_emitted'] and r['reason'] is None for r in rs),input_refused=sum(r['reason'] is not None for r in rs),answer_abstention='not_measured')),flush=True)
 
 
 if __name__=='__main__':main()
