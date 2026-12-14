@@ -103,6 +103,11 @@ impl Tissue {
     pub fn is_empty(&self) -> bool {
         self.words.is_empty()
     }
+    /// Discrete memberships in acquired semantic landmarks, without
+    /// exposing or retaining any foreign neural weights.
+    pub fn memberships(&self, word: &str) -> Option<&[u16; D]> {
+        self.ids.get(word).map(|&i| &self.members[i as usize])
+    }
     pub fn learn(&self, d: Demonstrations) -> Result<Program<'_>, Failure> {
         if d.examples.is_empty()
             || d.examples.len() > 128

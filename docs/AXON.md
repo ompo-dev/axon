@@ -14072,6 +14072,91 @@ Recibos SHA256 `.axon-memory/`:
 `m1-join-library-20261214.log` 3cc3f30ec47f71753192b9f8ec1c28d889430de950655f2a24ceb629be4aac70;
 `m1-join-minimal-20261214.log` 02db5a66fa0c60ca8618bd08aac556eac4f3ec863e8630a0d353dba6a0f6e126.
 
+### 14.121 M1: memoria conversacional multiescala e evidencia natural (2026-12-14)
+
+Pesquisa consultada: BabyDS (https://www.mdpi.com/2226-471X/11/5/99),
+WeightLens/CircuitLens (https://proceedings.iclr.cc/paper_files/paper/2026/hash/91c2b78460e6a1b431a625c471b842b8-Abstract-Conference.html),
+TSHMem (https://aclanthology.org/2026.emnlp-main.1034/),
+LoCoMo-Conv (https://arxiv.org/abs/2609.03467),
+EviCover (https://arxiv.org/abs/2611.10170), SAG-Mem
+(https://arxiv.org/abs/2611.33124). Inspiracao em hierarquia,
+preservacao de mensagens, recuperacao de conjuntos complementares
+de evidencia e interpretabilidade. Nao reproduz os artigos nem
+compara suas metricas de geracao diretamente a recuperacao AXON.
+
+`audit-m1-natural-dialogue.py`: LoCoMo e LoCoMo-Conv, revisoes
+git e SHA256 fixados no script, 10 conversas sinteticas com
+verificacao humana no corpus original; reescritas correlacionadas.
+5882 falas; ingestao apenas de texto, identidade, sessao e data.
+Nao usa respostas, observacoes prontas, resumos, justificativas ou
+evidencias como entrada da recuperacao. Identidade explicita do
+interlocutor fornecida nas reescritas conforme metadados do dataset.
+Exclui446 adversariais e9 perguntas sem evidencia valida; nao mede
+abstencao adversarial. 1531 perguntas base, 4 estilos por pergunta,
+6124 consultas; dev conv-26/41/43:1916 consultas, test sete outras
+conversas:4208 consultas (1052 perguntas base). Nao 4208 problemas
+independentes. Usa campos ortograficos e palavras delimitadas por
+caracteres, nao tokenizador de LLM. Nao resolve datas nem pronomes
+explicitamente; nomes de interlocutor sao parte do texto consultado.
+
+Primeira campanha: BM25 (k1=1.2,b=.75), campos de caracteres 3/4,
+cosseno IDF de marcos semanticos AXTI0001 da14.118 e fusoes,
+difusao a vizinhos de mesma sessao. Selecao de uma configuracao
+por media recall@5 + all@5 no dev. Hibrido contextual escolhido
+(objetivo .8173377); test1477/4208 all@5 versus1374 BM25 e1476
+lexical-context. Ganho isolado da digestao pequeno. Segue
+--multiscale: 21 configuracoes totais, janela de3 falas dentro
+da sessao, agregacao por sessao, MMR com redundancia lexical.
+Selecao dev .8440128 hibrido multiescala peso .3; MMR nao venceu.
+Test ja consumido na primeira campanha; nao nova reserva independente.
+Pontuacao escolhida: .7*(.55 BM25+.25 char+.2 semantic)+
+.3*(.75 BM25 janela+.25 BM25 sessao), cada sinal normalizado pelo
+maximo da consulta. Sem treino de LLM ou acesso ao Qwen em execucao.
+Test all@5: BM251374, lexical-context1476, hybrid-context1477,
+lexical multiescala1549, hybrid multiescala1559; all@10
+1619/1753/1759/1829/1848 respectivamente. Hibrido escolhido
+hit@5 1947/4208 e recall medio@5 .41003. All@5 por estilo
+original539/1052, dialog444/1052, implicit117/1052,
+counterfactual459/1052. Recuperar todas as evidencias nao garante
+resposta correta; particularmente fraco em intencao implicita.
+Nao corrige automaticamente afirmacoes contrafactuais.
+Primeira campanha3.7677s, multiescala8.1936s incluindo carga e
+todos os controles (nao latencia isolada). Registros escolhidos
+SHA256 f27be1c2cc890168e4e5cec0eafb1f8a034fe78921395c520827da1fdea9af27
+e d93ef9095527fed84545a35c9efad55e5e8dc6878420b197b5b5a29a81d118ba.
+
+Implementacao Rust `cognitive_conversation_memory.rs`: observa,
+revisa e remove registros explicitamente; snapshot JSON versionado,
+limites4096 falas,8MiB serializado,4MiB de campos brutos, validacao
+de IDs unicos e sessao monotona. Remocao altera snapshot atual;
+nao apaga copias historicas nem fornece log de revisoes. Persistencia
+via snapshot/restore, nao escrita atomica automatica. EvidenceIndex
+empresta memoria imutavel e reconstrui postings lexical, caracteres,
+marcos e multiescala apos mudanca. Nao atualizacao incremental de
+postings; data preservada, nao utilizada na pontuacao. Sem geracao,
+inferencias factuais ou resolucao automatica de conflitos. Probe
+`conversation_memory_probe` carrega snapshot e tecido e retorna IDs.
+Auditoria `audit-m1-natural-memory-native.py` utiliza sete snapshots
+sem perguntas/respostas; 4208/4208 rankings top10 identicos ao
+controle Python, recusa consulta sem sinal. Mediana IPC .1241ms,
+p95 .1923ms, startup64.44--86.86ms incluindo reconstruir indices.
+WS19087360--23535616 B, maior pico35737600 B, snapshots76497--
+143673 B, tecido3111985 B compartilhavel. Nao compara energia,
+GPU ou Qwen nesta rodada (tarefas diferentes). Sem integracao
+DemandRuntime. QA: Clippy all-features lib+exemplo -D warnings,
+296 passed/0 failed/25 ignored, release e AST/diff-check.
+Unidades de persistencia/revisao/remocao aprovadas; nao teste de
+recuperacao apos falha de energia ou suite integral. M1 aberto:
+os oito gates da14.120 continuam obrigatorios.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-natural-dialogue-20261214.log` 4f0eb20ff642c90494215602ab84ed5cec5bc3d1804d57fdc36712c37dfe294f;
+`m1-natural-dialogue-multiscale-20261214.log` c0e05fa66a5660113b44483ac3ef4e15a2ee526a2e01f6004db3b17ca5857d61;
+`m1-natural-memory-native-20261214.log` f1fef44b5c36f304055bffbd13ce651f303ebb1ad07d599cb192368293e94d63;
+`m1-natural-memory-clippy-final-20261214.log` 33a03cabc8573b81fe9a5e0cfdc482082817fc2a26e08320bcb61114ec88ec9a;
+`m1-natural-memory-library-20261214.log` e88e89af4efdf0df67027e787bdd609f519e2c4ef6e7ae6d3a3bfd6b1111d7c7;
+`m1-natural-memory-build-20261214.log` 3dc1b4f9a73162b9897e9cc59f4c8bee6c38a9f9da04ad08f3ed49327ade9336.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
