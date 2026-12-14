@@ -12556,6 +12556,107 @@ SHA256 dbdbf8cb5d99a970ac7e4b3a667493e9dc777f04e439796ab5fdfb60ccb2d737.
 Ganhos nos tres corpora, mas ainda distantes de compreensao geral;
 laboratorio CPU isolado, nao integrado ao motor nativo nem promovido M1.
 
+### 14.105 M1: tecido causal, ecologia de memorias e simulacao interna (2026-12-14)
+
+Hipotese de pesquisa para uma mente sintetica: leis locais reutilizaveis,
+plasticidade durante a existencia, modelos causais, memorias contextuais
+que nascem por surpresa, simulacao interna e verificacao por experiencia.
+Linguagem deve expressar estados/conceitos adquiridos; nao e a unica
+fundacao da cognicao. Nao afirmar consciencia, vida, AGI ou primazia.
+Referencias de fronteira (preprints, nao reproducoes integrais):
+https://arxiv.org/abs/2609.36126 (NCA e raciocinio local),
+https://arxiv.org/abs/2609.29281 (v2 11/12/2026, plasticidade local),
+https://arxiv.org/abs/2602.11389 (Causal-JEPA),
+https://arxiv.org/abs/2609.36985 (modelos abdutivos),
+https://arxiv.org/abs/2609.22055 (aprendizagem composicional continua).
+
+`audit-m1-causal-tissue.py`: 12 leis aleatorias limitadas, entidades
+escalares em grafos dirigidos de duas relacoes,3 entradas por entidade,
+24 transicoes de8 entidades (192 observacoes locais) por modelo;
+comparacao pareada de RLS tipado nao linear, RLS linear, RLS sem tipos
+e delta SGD normalizado. Mesmas observacoes dentro de cada politica;
+acao aleatoria vs escolha por incerteza heuristica. O host fornece a
+familia de13 features (inclui a lei verdadeira), identidade das entidades
+e topologia; nao fornece coeficientes. Treino em grafos homogeneos;
+avaliacao em grafos mistos novos de8/32/128 entidades e lei deslocada
+com interacao cruzada fora da familia. 576 recibos por seed/condicao.
+128 entidades mistas/acao ativa: MSE RLS tipado7.60314e-7, linear
+.00140621, sem tipos.00644079, SGD.00421371; RLS tipado1456 bytes
+de coeficientes e matriz, exclui ambiente, dados e temporarios.
+Acao ativa vs aleatoria: erro contrafactual1.23169e-7 vs5.68152e-7,
+mas rollout12 passos3.18014e-7 vs2.83504e-7 (regressao pequena).
+Deslocamento fora da familia n32 MSE.00013474; nao generalizacao
+arbitraria. Planejamento de uma acao facil para ambos RLS tipado/linear.
+Implementacao Python usa matrizes densas do ambiente; nao prova
+escalabilidade esparsa, autonomia celular ou eficiencia energetica.
+
+`audit-m1-causal-discovery.py`: 12 novas leis e mundos de32/128
+entidades, aprende coeficientes relacionais em outros grafos, recebe
+intervencoes de estado pareadas +/-0.1 e respostas (ruido gaussiano
+.02 no contraste), sem mapa do grafo novo. Estimador esparso OMP
+vs ridge, mesmo orcamento e quantizacao em assinaturas aprendidas.
+Limite de grau3 e duas classes de relacao dados pelo host. Diferenca
+central cancela termos pares da lei particular. Em128 entidades com
+ruido, F1 de arestas ridge/sparse: 16 sondas0/.56457;32 sondas
+.00043/.98552;64 sondas.67145/1. Cada sonda custa duas transicoes.
+64 sondas: recupera todas384 arestas de cada um dos12 mundos;
+MSE previsao1.25421e-6 e rollout12 passos1.91271e-6, iguais ao
+controle topologia conhecida. 432 recibos; nao prova identificacao
+causal sob variaveis ocultas, ruido arbitrario ou grafos densos.
+
+`audit-m1-cognitive-ecology.py`:16 seeds,3 leis ocultas por seed,
+9 blocos de20 transicoes, alternancia recorrente sem rotulos para
+o banco. Limiar de surpresa.0004, maturidade32 observacoes,cap6,
+roteamento por erro observado e nascimento condicional. Comparado
+com memoria unica, unica com esquecimento e banco com rotulos oracle.
+Erro prequential banco.00114073, unica.00359789, esquecimento.00305806,
+oracle.00148404. Recall sem atualizar pesos apos uma transicao de
+calibracao em grafo misto novo de32 entidades: banco2.05189e-6,
+unica.00244064, esquecimento.00334071, oracle9.53495e-7. Banco
+3.4375 memorias em media,max5,5005 bytes de estado plastico medio
+(exclui ambiente). Nao e prova de identificacao perfeita de regime;
+ha sobresegmentacao, limite e limiar fornecidos, um resultado real
+necessario para selecionar a memoria no recall. Controle oracle
+comeca cada memoria vazia, nao limite inferior prequential universal.
+384 metas novas de horizonte3, estado terminal alcancavel gerado
+pelo simulador com sequencia oculta. Busca greedy51 previsoes:
+0 sucessos; beam16/561 previsoes internas:48/384 (12.5%); oracle
+beam mesmo orcamento48/384; busca aleatoria mesmo orcamento14/384.
+Sucesso MSE terminal<1e-8; erro terminal medio beam.00370747 vs
+oracle.00371252, greedy.00906302, aleatorio.00417888. Planejador
+com horizonte curto e alvo dado, nao gera desejos nem executa
+acoes externas. O gargalo dominante e busca, nao apenas previsao.
+
+`export-m1-causal-tissue.py` e `examples/causal_tissue_probe.rs`:
+reutilizam OnlineGraph/QR existente; estrutura de4 entradas e8
+produtos fornecida, saida escalar na primeira de4 dimensoes. Novos
+12 universos,192 treino/1024 teste cada; referencia ridge NumPy com
+mesmas entradas/targets f32, ridge.01. Rust release:12288 previsoes,
+MSE3.0673764308999215e-7, delta max NumPy1.790234627208065e-15,
+delta restauracao0, checkpoint max1258 B, loop10.0384 ms (exclui
+parse do fixture, compilacao e processo). Nao reimplementa o motor.
+Clippy example -D warnings e biblioteca curriculum280 passed,0 failed,
+25 ignored. Nao executada suite integral all-features.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-causal-tissue-20261214.log` 7c3c54559174826d32ecaac56a8120736913d021319d1647469f1e3fcb661eb0;
+`m1-causal-discovery-20261214.log` b473df24462b3d161b0c6d20faba03c7f5eb2e46caf132fc185aa1a2e9d58b13;
+`m1-cognitive-ecology-20261214.log` 9074baa4647860ae4f3ec6d67e631a20f28aa30472a0864fed2caef3b4e2dd1b;
+`m1-causal-tissue-native-20261214.log` 1c8181863565360d71250d7735aead18ab7ff313f21946f7f55afc912a07f262.
+`records.json` nos respectivos subdiretorios:
+6772db9b7c88d73b7edd463eb83866b0233a7f3c9e9d1039252cb22e8b01e745;
+823eaa9b398a7d5e2693da25b3ada2fa24bbc6091a65f7964a7dba4be6acf9c1;
+006d348365dbebe801ea3afdd0860df027a60fda1402763cbdde7ff37ef84eb6.
+Fixture nativo fc1e4c4b29a195d4e3267d8f0b9db6d36893c2b633a6ebf577a11c143b776706.
+
+Proximas hipoteses a falsificar: induzir familia de leis via crescimento
+estrutural/MDL em vez de fornecela; descobrir entidades a partir de
+observacoes brutas; reutilizar mecanismos em mundos com leis novas;
+compor conceitos e linguagem fundamentada; reduzir custo de planejamento
+com hierarquias aprendidas. Separar estado aprendido, estado ambiental,
+trabalho e energia medida. Integrar no DemandRuntime so apos reservas
+independentes, recuperacao e contratos. M1 e os tres objetivos abertos.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
