@@ -81,6 +81,7 @@ fn prepare(raw: Bits, p: &[Bits]) -> u32 {
         .fold(0, |x, (j, b)| x | (u32::from(and(raw, *b) == *b) << j))
 }
 fn main() {
+    let paired = std::env::args().any(|v| v == "--paired");
     let mut rng = Rng(0xdec141234);
     let start = Instant::now();
     for overlap in [false, true] {
@@ -121,10 +122,18 @@ fn main() {
             bound += 1;
             let anchors: Vec<_> = (0..64).map(|_| rng.next() & MASK).collect();
             let valid: Vec<_> = (0..128).map(|_| rng.next() & MASK).collect();
-            let result = GroundedPlanner::learn(g, N, &anchors, &valid, 4000, |j, raw| {
-                let physical = prepare(raw, &a);
-                Ok(scene(law(physical, j as usize), &a))
-            });
+            let result = if paired {
+                GroundedPlanner::learn_paired(g, N, &anchors, &valid, 4000, |j, raw| {
+                    let physical = prepare(raw.0, &a) & prepare(raw.1, &b);
+                    let y = law(physical, j as usize);
+                    Ok((scene(y, &a), scene(y, &b)))
+                })
+            } else {
+                GroundedPlanner::learn(g, N, &anchors, &valid, 4000, |j, raw| {
+                    let physical = prepare(raw, &a);
+                    Ok(scene(law(physical, j as usize), &a))
+                })
+            };
             let Ok((planner, c)) = result else {
                 refused += 64;
                 continue;
@@ -137,7 +146,11 @@ fn main() {
             for _ in 0..128 {
                 let x = rng.next() & MASK;
                 let j = rng.pick(N);
-                let phys = prepare(g.first().render(x), &a);
+                let phys = if paired {
+                    prepare(g.first().render(x), &a) & prepare(g.express(x), &b)
+                } else {
+                    prepare(g.first().render(x), &a)
+                };
                 let pred = model.predict(x, j as u8).unwrap();
                 prediction_correct +=
                     usize::from(g.first().render(pred) == scene(law(phys, j), &a));
@@ -151,10 +164,17 @@ fn main() {
                 }
                 let initial = scene(x, &a);
                 let goal = scene(target, &b);
-                match planner.plan(initial, goal, 4096) {
+                let plan = if paired {
+                    planner.plan_paired((initial, scene(x, &b)), (scene(target, &a), goal), 4096)
+                } else {
+                    planner.plan(initial, goal, 4096)
+                };
+                match plan {
                     Ok(plan) => {
                         let actual = plan.steps().fold(x, |v, j| law(v, j as usize));
-                        if scene(actual, &b) == goal {
+                        if scene(actual, &b) == goal
+                            && (!paired || scene(actual, &a) == scene(target, &a))
+                        {
                             correct += 1
                         } else {
                             wrong += 1
@@ -165,7 +185,7 @@ fn main() {
             }
         }
         println!(
-            "{{\"overlap\":{overlap},\"worlds\":8,\"bound_worlds\":{bound},\"admitted_worlds\":{discovered},\"tasks\":512,\"correct\":{correct},\"refused\":{refused},\"wrong\":{wrong},\"mean_model_payload_bytes\":{},\"successful_discovery_observations\":{queries},\"prediction_correct\":{prediction_correct},\"prediction_total\":{},\"elapsed_ms\":{}}}",
+            "{{\"paired\":{paired},\"overlap\":{overlap},\"worlds\":8,\"bound_worlds\":{bound},\"admitted_worlds\":{discovered},\"tasks\":512,\"correct\":{correct},\"refused\":{refused},\"wrong\":{wrong},\"mean_model_payload_bytes\":{},\"successful_discovery_observations\":{queries},\"prediction_correct\":{prediction_correct},\"prediction_total\":{},\"elapsed_ms\":{}}}",
             if discovered == 0 {
                 0.
             } else {

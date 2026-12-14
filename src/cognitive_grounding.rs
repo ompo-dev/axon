@@ -1,7 +1,7 @@
 //! Experimental grounding boundary: raw sensory events -> acquired concepts ->
 //! cross-modal associations -> causal plans. Finite, closed-world contracts.
 use crate::cognitive_hierarchy::{Failure, Hierarchy, MAX_ACTIONS, Plan, discover_action_checked};
-use crate::cognitive_sensory::{Bits, Tissue, decode_limit, or};
+use crate::cognitive_sensory::{Bits, Tissue, and, decode_limit, or};
 
 #[derive(Clone, Debug)]
 pub struct Concepts {
@@ -131,6 +131,34 @@ impl Grounding {
             .fold(0, |y, (i, &j)| y | (((x >> i) & 1) << j));
         self.second.render(y)
     }
+    /// Exact two-view decoding in the learned OR model. A concept is possible
+    /// only if all its channels are present in both views. If the maximal
+    /// compatible set explains the signal, it is unique iff removing any
+    /// member destroys that explanation. Reject ambiguous observations.
+    pub fn perceive_pair(&self, first: Bits, second: Bits) -> Result<u32, Failure> {
+        let mut possible = 0u32;
+        for (i, &j) in self.links.iter().enumerate() {
+            let a = self.first.patterns[i];
+            let b = self.second.patterns[j as usize];
+            if and(a, first) == a && and(b, second) == b {
+                possible |= 1 << i;
+            }
+        }
+        let explains = |x| self.first.render(x) == first && self.express(x) == second;
+        if !explains(possible) {
+            return Err(Failure::Inconsistent);
+        }
+        let mut remaining = possible;
+        while remaining != 0 {
+            let j = remaining.trailing_zeros();
+            let bit = 1u32 << j;
+            remaining &= !bit;
+            if explains(possible & !bit) {
+                return Err(Failure::Inconsistent);
+            }
+        }
+        Ok(possible)
+    }
     pub fn logical_bytes(&self) -> usize {
         self.first.logical_bytes() + self.second.logical_bytes() + self.links.len()
     }
@@ -161,6 +189,52 @@ pub struct GroundedPlanner {
     model: Hierarchy,
 }
 impl GroundedPlanner {
+    /// Complementary simultaneous observations can disambiguate overlapping
+    /// signals. The callback remains a resettable, deterministic simulator.
+    pub fn learn_paired(
+        grounding: Grounding,
+        actions: usize,
+        anchors: &[u32],
+        validation: &[u32],
+        per_action_budget: usize,
+        mut observe: impl FnMut(u8, (Bits, Bits)) -> Result<(Bits, Bits), Failure>,
+    ) -> Result<(Self, usize), Failure> {
+        if actions == 0 || actions > MAX_ACTIONS {
+            return Err(Failure::Invalid);
+        }
+        let mut learned = Vec::new();
+        let mut calls = 0;
+        for j in 0..actions {
+            let (a, n) = discover_action_checked(
+                grounding.first.len(),
+                anchors,
+                validation,
+                per_action_budget,
+                |x| {
+                    let raw = (grounding.first.render(x), grounding.express(x));
+                    if grounding.perceive_pair(raw.0, raw.1)? != x {
+                        return Err(Failure::Inconsistent);
+                    }
+                    let (a, b) = observe(j as u8, raw)?;
+                    grounding.perceive_pair(a, b)
+                },
+            )?;
+            learned.push(a);
+            calls += n;
+        }
+        let model = Hierarchy::new(grounding.first.len(), learned)?;
+        Ok((Self { grounding, model }, calls))
+    }
+    pub fn plan_paired(
+        &self,
+        initial: (Bits, Bits),
+        goal: (Bits, Bits),
+        budget: usize,
+    ) -> Result<Plan, Failure> {
+        let x = self.grounding.perceive_pair(initial.0, initial.1)?;
+        let y = self.grounding.perceive_pair(goal.0, goal.1)?;
+        self.model.plan(x, y, budget, true)
+    }
     pub fn learn(
         grounding: Grounding,
         actions: usize,
@@ -213,6 +287,37 @@ impl GroundedPlanner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn complementary_signals_resolve_overlap_but_refuse_ambiguity() {
+        let ground = Grounding {
+            first: Concepts {
+                patterns: vec![[3, 0, 0], [6, 0, 0], [7, 0, 0]],
+            },
+            second: Concepts {
+                patterns: vec![[0, 1, 0], [0, 2, 0], [0, 4, 0]],
+            },
+            links: vec![0, 1, 2],
+        };
+        for state in 0..8 {
+            assert_eq!(
+                ground.perceive_pair(ground.first.render(state), ground.express(state)),
+                Ok(state)
+            );
+        }
+        let ambiguous = Grounding {
+            first: ground.first.clone(),
+            second: ground.first.clone(),
+            links: vec![0, 1, 2],
+        };
+        assert_eq!(
+            ambiguous.perceive_pair([7, 0, 0], [7, 0, 0]),
+            Err(Failure::Inconsistent)
+        );
+        assert_eq!(
+            ground.perceive_pair([0, 0, 1], [0, 0, 0]),
+            Err(Failure::Inconsistent)
+        );
+    }
     #[test]
     fn discovers_grounding_without_ids() {
         let a = [[7, 0, 0], [56, 0, 0]];

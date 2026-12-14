@@ -13303,6 +13303,92 @@ Recibos SHA256 `.axon-memory/`:
 `m1-hierarchy-clippy-final-20261214.log` 49552e42e62239f85fe08b172f47187e5455c7ab73dc224858f9e441982b2197;
 `m1-hierarchy-minimal-20261214.log` 4c43076c869018327ca0bd5876bfd9e172a3db81b18cc81f5ff4094157f6f5e8.
 
+### 14.113 M1: percepcao complementar exata e comparacao local com Qwen (2026-12-14)
+
+`Grounding::perceive_pair` determina o conjunto maximo de motivos
+compativeis com os dois sinais OR. Exige reconstrucao exata de ambos.
+Se algum motivo pode ser retirado sem alterar os sinais, o estado e
+ambiguo e recusado. Dentro do modelo OR aprendido, a prova e exata:
+qualquer outra solucao seria um subconjunto do conjunto maximo; se
+nenhuma retirada individual preserva a observacao, nenhum subconjunto
+proprio a preserva. Nao e certificado de verdade dos motivos aprendidos.
+`GroundedPlanner::learn_paired` e `plan_paired` integram a verificacao
+ao reset do simulador, descoberta de leis e planejamento; nao recorrem
+a um LLM. A segunda modalidade aumenta a informacao disponivel, nao
+resolve observacoes ambiguas em uma unica modalidade. Sem ruido no
+teste integrado, modalidades artificiais binarias, OR e correspondencia
+bijetiva; nao percepcao natural geral.
+
+`grounded_hierarchy_probe --paired`: mesmos seeds e protocolo da14.112,
+8 mundos disjuntos e8 sobrepostos,24 conceitos, metas em ambas as vistas.
+Disjuntos512/512, sobrepostos512/512, zero erros/recusas;1024 previsoes
+adicionais da primeira vista corretas por condicao. Payload1374 B por
+mundo,333216 observacoes de descoberta por condicao,983.96ms campanha
+acumulada, exclui build/startup. Reteste do modo single:512/512
+disjuntos,0/512 sobrepostos (512 recusas), sem regressao de cobertura.
+Comparacao com maior informacao de entrada e meta, nao ganho pareado
+sob exatamente as mesmas observacoes. Teste ja consumido.
+QA: teste unitario adicional enumera oito estados de tres conceitos,
+recusa redundancia nos dois sinais e sinal inexplicavel. Clippy
+all-features lib+exemplo -D warnings, lib all-features285 passed,
+0 failed,25 ignored. Nao suite integral de integracao. Rust release
+executado em ambos os modos. Sem medida de RAM/energia do novo planner.
+
+Controle LLM local: `fetch-m1-llm-control.py` baixa Qwen/Qwen3-0.6B-GGUF
+revisao23749fefcc72300e3a2ad315e1317431b06b590a, Q8_0 639446688 B,
+SHA256 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031;
+llama.cpp b6500 CPU x64 zip13992302 B SHA256
+73e00267e852e666a6fce2c3fb7a2603dd1934a37259f3f45c2c1b6983fa605a.
+Ambos verificados e retidos em `.axon-memory/m1-llm-control-20261214`.
+Sem instalacao global, sem pesos externos no AXON, servidor restrito
+a loopback, encerrado apos cada rodada. Qwen CPU4 threads, contexto4096,
+temperatura0, modo sem thinking pelo template, sem GPU. Comparacao de
+artefatos/processos distintos, nao equivalencia de capacidade geral.
+
+`audit-m1-local-llm.py`: amostra fixa24 dos191 pares Pira ja utilizados
+em diagnosticos, mesmo banco de perguntas originais e respostas para
+ambos; consulta parafrase humana. Qwen recebe lista de perguntas e
+escolhe ID, host resolve ID para resposta; AXON recebe pergunta e
+recupera registro do banco. Nao teste de geracao de resposta inedita,
+nao reserva externa nova, nem avaliacao de LLM com RAG otimizado.
+Banco AXPK 5445 B, exe311296 B. AXON20/24 em tres repeticoes,
+medianas roundtrip .0213/.0176/.0303ms. Primeiro Qwen sem cache,
+opcao0 para abster,0/24 (22 zeros,2 escolhas erradas), mediana
+6644.841ms; controle cache+escolha obrigatoria0/24,24 formatos invalidos
+"1: 24", mediana648.783ms; controle cache+GBNF numeros1..24,2/24
+com formato valido (17 escolhas15,7 escolhas18), mediana576.203ms.
+Terceiro controle muda instrucao/restringe formato apos observar
+falhas, diagnostico no mesmo conjunto, nao comparacao confirmatoria.
+Controle lexical separado TF-IDF trigramas de caracteres, sem pesos
+pretreinados,22/24 top1, mediana.16415ms em processo (exclui IPC),
+supera AXON em acerto, nao comparacao de abstencao equivalente.
+Nao apresentar ganho de recall como superioridade geral a LLMs.
+
+Primeira rodada: AXON WS4145152 B, private commit634880 B, startup
+13.317ms; Qwen WS1170345984 B, private commit903008256 B, startup
+869.262ms; apos retrieval Qwen WS1209430016 B. Pico observado na
+rodada grammar1232314368 B; working set final818778112 B (SO varia).
+Medidas Win32 de processos individuais, nao consumo do sistema inteiro.
+8 perguntas abertas curtas de fatos/logica/aritmetica: Qwen4/8 por
+normalizacao estrita,6/8 por leitura manual do conteudo (17+26=43 e
+H2O corretos apesar do formato); erra Marte e Pacifico. Gerador legado
+AXON0/8 (gibberish), WS214237184 B, private commit831512576 B;
+mediana6.555ms inclui uma inicializacao de1522.58ms; Qwen mediana
+540.36ms, carregamento separado. Amostra pequena diagnostica, nao
+benchmark de conversa livre, treino equivalente ou competicao com
+LLMs modernos maiores. Novo nucleo sem tokens nao gera linguagem livre.
+Nao energia, VRAM, carga concorrente ou comparacao de treinamento.
+Nenhum uso do LLM dentro do AXON. M1 permanece aberto.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-llm-download-20261214.log` 0cc5ee41b1e9d460ae9b1d7980706b7d0835cfe5500583b53cc81ce875d9fb9d;
+`m1-local-llm-20261214.log` a57e9d098715b22e64d71a69e403a6185a827b188dfe86088c614f92fb9767af;
+`m1-local-llm-cached-20261214.log` 0706cf81f89e1e4b25748302421e0f5fa1eb6069db4f399bb9440a4db4e616a7;
+`m1-local-llm-grammar-20261214.log` d9b8261386c42eaddb1bc339e5bad935f4bf6464012fd47d35bc0c210f7247ae;
+`m1-local-llm-lexical-20261214.log` f13f348856674a3a2507ea0536d748e312450621bbbc29537e16f7783be9600e;
+`m1-grounded-hierarchy-paired-20261214.log` bc17f6395cfeeb2808a226acf1730b573e507b2e58fa801ae53cf94a0e8a9291;
+`m1-grounded-hierarchy-single-retest-20261214.log` 53beaa410b15fa4aa610aa5148d2db81838e1b0d143300a0c9a1a734ab709942.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
