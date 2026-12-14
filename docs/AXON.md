@@ -12748,6 +12748,103 @@ incerteza estrutural sob extrapolacao, custo ancestral amortizado e
 aprendizagem de primitivas antes de integrar DemandRuntime. Sem M1/M2,
 consciencia, mente sintetica integral ou superioridade geral demonstrada.
 
+### 14.107 M1: linguagem recorrente incremental e memoria conversacional compacta (2026-12-14)
+
+Objetivo imediato: interacao natural util, latencia e memoria medidas,
+sem confundir recuperacao de conhecimento com geracao livre. Nenhuma
+comparacao controlada contra LLM externo; nenhuma reivindicacao de
+fluencia geral, compreensao completa, M1, M2 ou mente sintetica.
+
+`audit-m1-interactive-language.py`: cache do encoder e estado GRU,
+um passo recorrente por token, atencao/copia do contexto preservada.
+Paridade pai e scoped: 312/312 argmax cada, max delta de probabilidade
+1.0728836059570312e-6. 26 consultas por metodo, CPU uma thread,
+limite64 tokens, textos identicos, sem carga de modelo:
+prefixo mediana44.08025ms,p95 212.467325ms,total2.600526s;
+cache mediana18.72055ms,p95 45.246825ms,total.629803s,880 tokens.
+Mediana2.35x e total4.13x; nao e benchmark de qualidade ou de LLMs.
+
+Aya PT `botbotrobotics/aya_dataset_pt` revisao
+40343d896a9fc8e99b4890de40d5e097f8659774,8997/250 linhas brutas,
+somente `original-annotations`, dedup por pergunta normalizada,
+exclusao de prompts exatos de test; 4168 fit,471 validacao,250 test.
+Nao usa identificadores de anotadores. Fontes fixadas por hash em
+`fetch-m1-interactive-corpus.py`; pyarrow22.0.0 instalado isolado em
+`.axon-memory/m1-grounded-language-20261211/arrow-cpu` para leitura.
+Treino 1000 lotes de24 (20 Aya+4 replay OASST), limite80 tokens
+sem EOS falso em respostas truncadas; mantem536225 parametros.
+Selecao160, teste de NLL100 e geracao32 (subamostras fixas);
+retencao53 dialogos OASST ja avaliados, nao reserva nova.
+5 checkpoints admitidos, NLL Aya selecao10.01109->6.21272;
+teste9.78665->5.84551, retencao9.21855->6.96314 bits/token.
+Geracao livre32: F1.06056->.16226, repeticoes15->8, media tokens
+41->31.97. Respostas ainda incoerentes, erra capital do Brasil;
+F1 lexical e NLL nao certificam factualidade. Checkpoint2151809 B.
+Treino98.89s CPU, sem GPU. Modelo scoped QA anterior intacto;
+nao integra capacidades num unico substrato operacional.
+
+`audit-m1-associative-language.py`: encoder aprendido do zero
+com word/bigram/char ngrams hash8192, embedding64 e projecao64,
+contraste em lote com parafrases Pira 2.0 (humanas e automaticas
+somente no fit). Revisao4666d88f1ecec8c3662de3ffaa0d313d924529c2,
+1584 treino,190 validacao,191 teste com parafrase e resposta.
+Teste: banco recebe as perguntas originais e respostas associadas;
+consulta parafrase humana, alvo e identidade do registro, nao gerar
+resposta nova. Similaridade lexical top1 181/191, neural160/191,
+mistura selecionada na validacao20% neural top1 183/191, MRR.96875.
+Limiar de percentil de validacao.43689233,168 emissoes/167 fontes
+corretas; 250/250 prompts Aya test recusados (dominio diferente).
+Sem prova de verdade das respostas de corpus. 528384 parametros.
+
+`axon_associative_runtime.py` reutiliza as mesmas features, numpy/scipy
+sem torch em recall. `audit-m1-compact-language.py`: embedding int8
+por linha e escala f32; desquantiza apenas linhas acessadas; projecao
+e IDF f32. Arquivos float/calibracao2148961 B -> compact607690 B
+(71.72% menor),191/191 top1 iguais, max delta.00123096, MRR igual.
+Banco191,191 consultas: mediana.3896ms,p95.5500ms,168 emissoes/167
+corretas. Exclui inicializacao e carregamento, tamanho nao RAM total.
+`audit-m1-language-calibration.py`: valida contra retirar a resposta
+alvo do banco; margem.05, limiar anterior, compact-selective607942 B.
+Validacao190: falsas emissoes sem alvo6->5, errado com alvo1->0;
+teste191: sem alvo8/191 falso recall, com alvo168 emissoes/167 corretas
+antes/depois. Nao apresentar margem como melhoria no teste externo.
+
+`axon-chat-lab.py` interface CLI local, banco privado JSON de escritor
+unico, limite4096 registros/8MB; snapshot atomico, sem lock multiprocesso.
+`python -B scripts/axon-chat-lab.py --bank .axon-memory/chat-user.json`
+apos os artefatos preparados. `/remember {"question":"...","answer":"...","source":"..."}`
+inclui/substitui observacao por fonte; `/forget ID` retrai; `/exit` encerra.
+Pergunta livre faz recall com fonte; abstem em baixa similaridade ou
+conflito, nao faz verificacao factual geral. `--experimental-generate`
+habilita geracao livre explicitamente nao verificada, desativada por padrao.
+`--jsonl` para integracao experimental. Nao substitui o runtime Rust,
+nao e agente autossuficiente, nao altera pesos durante chat. Teste em
+processos separados: aprende codigo novo, recupera parafrase, corrige,
+retira e preserva estado apos restart; conflito de fontes bloqueado.
+Teste seletivo reexecutado191/168/167. Banco de demonstracao Pira deve
+ser explicitamente passado, nao carregado como conhecimento universal.
+Windows medida pontual de processos apos primeira pergunta: recall
+working set54054912 B (54.05 MB), primeira resposta444.25ms; recall
++ geracao224899072 B (224.90 MB), primeira resposta1819.92ms;
+modos com capacidades diferentes, inclui dependencias Python, nao
+comparacao de RAM com LLM, sem medida de energia ou pico sob carga.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-interactive-language-20261214.log` e464ec809ea261a8957a76a6731075fa504b8c7abb91f8b74ad20ba0a98f6279;
+`m1-associative-language-20261214.log` e713d7f580dc2a021cd2f2186f9d8ade8d70b9b328039dbf6a8bd62d2160bb6c;
+`m1-compact-language-20261214.log` 545d20af81bc645d3606cd5ddf1b69819987407962647501b180cabe1804df64;
+`m1-language-calibration-20261214.log` 59ec4d78ca9e8e2a03086c191da5bb9a0012667c8170dccc5e70b4b18a44e606;
+`m1-selective-runtime-20261214.log` c65945db2e4ca56f0924a9c56f39c64349ae16a5d93885c8a81cb5f7ec2d05f6;
+`m1-chat-process-memory-20261214.log` a60dfda4e2055df4c68a0dddc362ed988a8bf553c9cc4a83726490a530c8cc47.
+Pesos `interactive-language-20261214/dialogue.pt` SHA256
+1785e139ddde48abfda400886c9368d96eeac48e409ff9f9208ffa5662a0fd67;
+`associative-language-20261214/compact-selective.npz` SHA256
+3f1c11f98f29a3c3592e4a886692bbcea320f702359cbff528a5911fee0bad1c.
+Somente Python e documentacao modificados, AST/diff e contratos de
+processo verificados; suite Rust nao repetida nesta rodada. Sem
+promocao M1. Proximo limite: geracao nova fundamentada em conceitos,
+dialogo multi-turno e avaliacao independente contra modelos modernos.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
