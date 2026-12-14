@@ -1,0 +1,108 @@
+use axon_uic::{
+    cognitive_conversation_memory::{DialogueMemory, Turn},
+    cognitive_event_grammar::{Grammar, ProjectionProgram, RelationalProgram},
+    cognitive_integrated_session::IntegratedSession,
+    cognitive_relational_tissue::Tissue,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{self, BufRead, Read, Write},
+};
+fn read(p: &str, max: u64) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let mut b = Vec::new();
+    fs::File::open(p)?.take(max + 1).read_to_end(&mut b)?;
+    if b.len() as u64 > max {
+        return Err("budget".into());
+    }
+    Ok(b)
+}
+#[derive(Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+enum Command {
+    Observe {
+        turn: Turn,
+    },
+    Revise {
+        id: String,
+        text: String,
+    },
+    Retract {
+        id: String,
+    },
+    Ask {
+        scope: u32,
+        speaker: String,
+        question: String,
+        k: usize,
+    },
+    Snapshot,
+    Stats,
+    Reset,
+    Exit,
+}
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let a: Vec<_> = std::env::args().collect();
+    if !(6..=7).contains(&a.len()) {
+        return Err("tissue grammar relational projection scope [snapshot]".into());
+    }
+    let t = Tissue::restore(&read(&a[1], 4 * 1024 * 1024)?).map_err(|_| "tissue")?;
+    let g = Grammar::restore(&read(&a[2], 65536)?).map_err(|_| "grammar")?;
+    let p = RelationalProgram::restore(&read(&a[3], 65536)?).map_err(|_| "relations")?;
+    let j = ProjectionProgram::restore(&read(&a[4], 65536)?).map_err(|_| "projections")?;
+    let scope: u32 = a[5].parse()?;
+    let m = if a.len() == 7 {
+        DialogueMemory::restore(&read(&a[6], 8 * 1024 * 1024)?).map_err(|_| "memory")?
+    } else {
+        DialogueMemory::default()
+    };
+    let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope).map_err(|_| "session")?;
+    let stdin = io::stdin();
+    let mut r = stdin.lock();
+    let mut line = String::new();
+    println!("READY");
+    io::stdout().flush()?;
+    loop {
+        line.clear();
+        let n = r.by_ref().take(65537).read_line(&mut line)?;
+        if n == 0 {
+            break;
+        }
+        if n >= 65537 && !line.ends_with('\n') {
+            return Err("input budget".into());
+        }
+        let response: Value = match serde_json::from_str::<Command>(&line) {
+            Ok(Command::Exit) => break,
+            Ok(Command::Observe { turn }) => json!({"ok":s.observe(turn).is_ok()}),
+            Ok(Command::Revise { id, text }) => json!({"ok":s.revise(&id,text).is_ok()}),
+            Ok(Command::Retract { id }) => json!({"ok":s.retract(&id)}),
+            Ok(Command::Ask {
+                scope,
+                speaker,
+                question,
+                k,
+            }) => match s.ask(scope, &speaker, &question, k) {
+                Ok(v) => serde_json::to_value(v)?,
+                Err(_) => json!({"error":"query rejected"}),
+            },
+            Ok(Command::Snapshot) => match s.snapshot() {
+                Ok(v) => serde_json::from_slice(&v)?,
+                Err(_) => json!({"error":"snapshot rejected"}),
+            },
+            Ok(Command::Stats) => {
+                let (n, builds, replays) = s.stats();
+                json!({"turns":n,"index_builds":builds,"reasoning_replays":replays})
+            }
+            Ok(Command::Reset) => {
+                s = IntegratedSession::new(DialogueMemory::default(), &t, &g, &p, Some(&j), scope)
+                    .map_err(|_| "reset")?;
+                json!({"ok":true})
+            }
+            Err(_) => json!({"error":"invalid command"}),
+        };
+        println!("{}", serde_json::to_string(&response)?);
+        io::stdout().flush()?;
+    }
+    Ok(())
+}

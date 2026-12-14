@@ -284,6 +284,23 @@ pub struct RelationalSession<'a> {
     tainted: bool,
 }
 impl<'a> RelationalSession<'a> {
+    /// Recognizes the acquired query shape without claiming an answer.
+    pub fn supports_question(&self, text: &str) -> bool {
+        let Ok(w) = sentence(text) else {
+            return false;
+        };
+        parse(&self.parent.grammar.question, &w).is_some()
+            || self.p.questions.values().any(|p| slots(p, &w).is_some())
+            || self.projections.is_some_and(|p| {
+                p.0.iter().any(|(pat, _)| {
+                    pat.len() == w.len()
+                        && pat
+                            .iter()
+                            .zip(&w)
+                            .all(|(a, b)| a.starts_with('@') || a == b)
+                })
+            })
+    }
     pub fn with_projections(mut self, p: &'a ProjectionProgram) -> Self {
         self.projections = Some(p);
         self.projected.clear();

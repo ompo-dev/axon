@@ -2,6 +2,7 @@
 //! Retrieval only: no claim that retrieved passages are verified answers.
 use crate::{cognitive_hierarchy::Failure, cognitive_relational_tissue::Tissue};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 const MAX_TURNS: usize = 4096;
 const MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -17,17 +18,35 @@ pub struct Turn {
     pub text: String,
     pub date: String,
 }
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Serialize)]
 pub struct DialogueMemory {
     version: u32,
     turns: Vec<Turn>,
+    #[serde(skip)]
+    ids: BTreeSet<String>,
+    #[serde(skip)]
+    raw_bytes: usize,
+    #[serde(skip)]
+    encoded_bytes: usize,
+    #[serde(skip)]
+    sizes: Vec<usize>,
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Snapshot {
+    version: u32,
+    turns: Vec<Turn>,
+}
+const EMPTY_SNAPSHOT_BYTES: usize = br#"{"version":1,"turns":[]}"#.len();
 impl Default for DialogueMemory {
     fn default() -> Self {
         Self {
             version: 1,
             turns: Vec::new(),
+            ids: BTreeSet::new(),
+            raw_bytes: 0,
+            encoded_bytes: EMPTY_SNAPSHOT_BYTES,
+            sizes: Vec::new(),
         }
     }
 }
@@ -55,34 +74,20 @@ impl DialogueMemory {
         if bytes.len() > MAX_BYTES {
             return Err(Failure::Budget);
         }
-        let m: Self = serde_json::from_slice(bytes).map_err(|_| Failure::Invalid)?;
-        m.validate()?;
-        Ok(m)
-    }
-    fn validate(&self) -> Result<(), Failure> {
-        if self.version != 1 || self.turns.len() > MAX_TURNS {
+        let snapshot: Snapshot = serde_json::from_slice(bytes).map_err(|_| Failure::Invalid)?;
+        if snapshot.version != 1 || snapshot.turns.len() > MAX_TURNS {
             return Err(Failure::Invalid);
         }
-        let mut ids = BTreeSet::new();
-        let mut last = 0;
-        let mut size = 0usize;
-        for t in &self.turns {
-            if !valid_turn(t) || t.session < last || !ids.insert(&t.id) {
-                return Err(Failure::Invalid);
-            }
-            last = t.session;
-            size += t.id.len() + t.speaker.len() + t.text.len() + t.date.len();
+        let mut m = Self::default();
+        for t in snapshot.turns {
+            m.observe(t)?;
         }
-        if size > MAX_BYTES / 2 {
-            return Err(Failure::Budget);
-        }
-        Ok(())
+        Ok(m)
     }
     pub fn snapshot(&self) -> Result<Vec<u8>, Failure> {
-        self.validate()?;
         let b = serde_json::to_vec(self).map_err(|_| Failure::Invalid)?;
-        if b.len() > MAX_BYTES {
-            return Err(Failure::Budget);
+        if b.len() != self.encoded_bytes || b.len() > MAX_BYTES {
+            return Err(Failure::Invalid);
         }
         Ok(b)
     }
@@ -90,11 +95,25 @@ impl DialogueMemory {
         if self.turns.len() >= MAX_TURNS {
             return Err(Failure::Budget);
         }
-        self.turns.push(turn);
-        if let Err(e) = self.validate() {
-            self.turns.pop();
-            return Err(e);
+        if !valid_turn(&turn)
+            || self.ids.contains(&turn.id)
+            || self.turns.last().is_some_and(|t| t.session > turn.session)
+        {
+            return Err(Failure::Invalid);
         }
+        let raw = raw_size(&turn);
+        let size = serde_json::to_vec(&turn)
+            .map_err(|_| Failure::Invalid)?
+            .len();
+        let encoded = self.encoded_bytes + size + usize::from(!self.turns.is_empty());
+        if self.raw_bytes + raw > MAX_BYTES / 2 || encoded > MAX_BYTES {
+            return Err(Failure::Budget);
+        }
+        self.raw_bytes += raw;
+        self.encoded_bytes = encoded;
+        self.sizes.push(size);
+        self.ids.insert(turn.id.clone());
+        self.turns.push(turn);
         Ok(())
     }
     pub fn revise(&mut self, id: &str, text: String) -> Result<(), Failure> {
@@ -103,23 +122,41 @@ impl DialogueMemory {
             .iter()
             .position(|t| t.id == id)
             .ok_or(Failure::Invalid)?;
-        let old = std::mem::replace(&mut self.turns[i].text, text);
-        if let Err(e) = self.validate() {
-            self.turns[i].text = old;
-            return Err(e);
+        let mut revised = self.turns[i].clone();
+        revised.text = text;
+        if !valid_turn(&revised) {
+            return Err(Failure::Invalid);
         }
+        let raw = self.raw_bytes - raw_size(&self.turns[i]) + raw_size(&revised);
+        let size = serde_json::to_vec(&revised)
+            .map_err(|_| Failure::Invalid)?
+            .len();
+        let encoded = self.encoded_bytes - self.sizes[i] + size;
+        if raw > MAX_BYTES / 2 || encoded > MAX_BYTES {
+            return Err(Failure::Budget);
+        }
+        self.raw_bytes = raw;
+        self.encoded_bytes = encoded;
+        self.sizes[i] = size;
+        self.turns[i] = revised;
         Ok(())
     }
     pub fn retract(&mut self, id: &str) -> bool {
         let Some(i) = self.turns.iter().position(|t| t.id == id) else {
             return false;
         };
-        self.turns.remove(i);
+        let old = self.turns.remove(i);
+        self.ids.remove(&old.id);
+        self.raw_bytes -= raw_size(&old);
+        self.encoded_bytes -= self.sizes.remove(i) + usize::from(!self.turns.is_empty());
         true
     }
     pub fn turns(&self) -> &[Turn] {
         &self.turns
     }
+}
+fn raw_size(t: &Turn) -> usize {
+    t.id.len() + t.speaker.len() + t.text.len() + t.date.len()
 }
 type Counts = BTreeMap<String, u32>;
 fn count(s: &str) -> Counts {
@@ -270,7 +307,7 @@ impl Semantic {
     }
 }
 pub struct EvidenceIndex<'a> {
-    memory: &'a DialogueMemory,
+    memory: Cow<'a, DialogueMemory>,
     tissue: &'a Tissue,
     lex: Lexical,
     chars: Lexical,
@@ -281,6 +318,12 @@ pub struct EvidenceIndex<'a> {
 }
 impl<'a> EvidenceIndex<'a> {
     pub fn build(memory: &'a DialogueMemory, tissue: &'a Tissue) -> Self {
+        Self::from_memory(Cow::Borrowed(memory), tissue)
+    }
+    pub(crate) fn owned(memory: DialogueMemory, tissue: &'a Tissue) -> Self {
+        Self::from_memory(Cow::Owned(memory), tissue)
+    }
+    fn from_memory(memory: Cow<'a, DialogueMemory>, tissue: &'a Tissue) -> Self {
         let rows: Vec<_> = memory
             .turns
             .iter()
@@ -321,7 +364,7 @@ impl<'a> EvidenceIndex<'a> {
             session_ids,
         }
     }
-    pub fn recall(&self, speaker: &str, query: &str, k: usize) -> Result<Vec<&'a Turn>, Failure> {
+    pub fn recall(&self, speaker: &str, query: &str, k: usize) -> Result<Vec<&Turn>, Failure> {
         if query.len() > 8192 || speaker.len() > 256 || k > 64 {
             return Err(Failure::Budget);
         }
@@ -352,6 +395,24 @@ impl<'a> EvidenceIndex<'a> {
             .collect())
     }
 }
+impl DialogueMemory {
+    pub(crate) fn scoped(&self, session: u32) -> Self {
+        let mut m = Self::default();
+        for (t, &size) in self
+            .turns
+            .iter()
+            .zip(&self.sizes)
+            .filter(|(t, _)| t.session == session)
+        {
+            m.raw_bytes += raw_size(t);
+            m.encoded_bytes += size + usize::from(!m.turns.is_empty());
+            m.sizes.push(size);
+            m.ids.insert(t.id.clone());
+            m.turns.push(t.clone());
+        }
+        m
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,6 +438,15 @@ mod tests {
         assert_eq!(restored.turns()[0].text, "second");
         assert!(restored.retract("a"));
         assert!(restored.turns().is_empty());
+        assert_eq!(restored.snapshot().unwrap().len(), EMPTY_SNAPSHOT_BYTES);
+        restored
+            .observe(turn("a", "escaped \" quote \\ slash \n"))
+            .unwrap();
+        let before = restored.snapshot().unwrap();
+        assert!(restored.revise("a", "x".repeat(32769)).is_err());
+        assert_eq!(restored.snapshot().unwrap(), before);
+        assert_eq!(restored.scoped(1).snapshot().unwrap(), before);
+        assert!(DialogueMemory::restore(&before).is_ok());
         assert!(DialogueMemory::restore(b"{}").is_err());
     }
     #[test]

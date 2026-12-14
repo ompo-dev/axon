@@ -14157,6 +14157,87 @@ Recibos SHA256 `.axon-memory/`:
 `m1-natural-memory-library-20261214.log` e88e89af4efdf0df67027e787bdd609f519e2c4ef6e7ae6d3a3bfd6b1111d7c7;
 `m1-natural-memory-build-20261214.log` 3dc1b4f9a73162b9897e9cc59f4c8bee6c38a9f9da04ad08f3ed49327ade9336.
 
+### 14.122 M1: sessao integrada, consistencia de revisoes e ingestao incremental (2026-12-14)
+
+Pesquisa consultada: DPCA https://doi.org/10.1016/j.neucom.2026.134419
+(proveniencia por interlocutor), UMA
+https://aclanthology.org/2026.emnlp-main.1299/ (memoria externa e
+consolidacao de estado), e manutencao incremental de visoes,
+https://ieeexplore.ieee.org/abstract/document/6275395. Inspiracao,
+nao reproducao de algoritmos nem comparacao aos resultados desses trabalhos.
+
+`cognitive_integrated_session.rs` combina DialogueMemory, EvidenceIndex
+e RelationalSession/ProjectionProgram, mantendo observacoes como fonte
+canonica. Escopo relacional explicito fornecido ao construir a sessao;
+consulta de formato adquirido nesse escopo recebe Derived ou Unknown
+se ambigua/insuficiente/contaminada por evento desconhecido. Nao converte
+evidencia recuperada em fato ou resposta gerada. Outras consultas recebem
+Evidence com turnos brutos ou Unknown. Escopo0 solicita todas as sessoes
+da mesma memoria; escopos positivos indexam somente seus proprios registros.
+Nao e controle de autenticacao/autorizacao multiusuario. Derived lista
+todos IDs consumidos, nao uma prova minima nem certificacao de verdade.
+Acrescimo atualiza estado relacional incrementalmente; revisao/remocao
+reconstroi apenas o estado do escopo relacional afetado. Cache de um indice
+por vez, invalidado por mutacao relevante. Nao atualizacao incremental
+de postings, nem aprendizado autonomo de novas gramaticalidades.
+Snapshot inclui somente observacoes; modelos e escopo sao externos,
+fornecidos novamente ao restaurar. Sem persistencia atomica automatica.
+`integrated_session_probe` oferece protocolo JSONL com limites, observa,
+revisa, remove, consulta, exporta snapshot, estatisticas e reset.
+Nao incorporado ao DemandRuntime definitivo, sem UI.
+
+`audit-m1-integrated-session.py`: 7999/7999 replays das capacidades
+anteriores (inclui variantes renomeadas, nao problemas independentes),
+4208/4208 rankings LoCoMo-Conv iguais ao Rust anterior, 1559 all@5.
+Novos 16 mundos sementes92700..92715,64 observacoes/mundo, revisoes
+e remocoes a cada oito eventos, oraculo por replay de mapa Python,
+7776/7776 verificacoes de estado (inclui recusas esperadas). Testes
+de evento desconhecido, recuperacao de evidencia bruta, isolamento
+de escopo, duplicata sem mutacao, reinicializacao por snapshot
+544 B e reconstrucao apos correcao/remocao. 256 consultas em cache
+sem rebuild. Teste e reteste nao sao reservas independentes.
+Sem gerar respostas livres ou extrair novo conhecimento do Qwen.
+
+DialogueMemory: substitui revalidacao integral a cada append por
+conjunto ordenado de IDs, contador de bytes brutos, contagem exata
+de bytes JSON e tamanhos serializados por registro. Restore valida
+por append e constroi caches, sem desserializacao publica que
+contorne invariantes. Preserva formato JSON v1. Rejeita excesso
+de bytes antes de mutar, mesmo se escaping aumentar o JSON.
+Revisao valida substituicao antes do commit, remocao ajusta caches.
+Limites4096 turnos/4MiB brutos/8MiB JSON. Busca de ID para revisao
+e remocao ainda linear, sem compactacao do historico.
+`audit-m1-memory-append.py`: 3 repeticoes antes/depois com4096
+observacoes por repeticao, mesmo protocolo IPC, sem inferencia
+relacional ou indexacao durante append. Medianas totais1815.085
+->88.9024ms (20.42x); mediana por append .42285->.0206ms;
+primeiro quarto .1058->.0207ms, ultimo quarto .7931->.0205ms
+(38.69x). WS13844480->14352384 B, +507904 B, nao energia.
+Valida snapshot identico ao oraculo, rejeicao por capacidade,
+revisao invalida sem efeito, remocao/reinsercao e escaping.
+
+Reteste release final:7999/7999 replays e7776/7776 verificacoes
+de revisao, restauro e4208/4208 ranking preservados. Mediana
+passagem+consulta .1886ms p95 1.1106ms, WS12775424 B.
+Cache 256 consultas mediana .0241ms. Natural mediana .15105ms,
+p95 .2279ms (inclui retorno JSON de turnos completos), maior WS
+24367104 B e pico36577280 B. Comparacao com latencia anterior
+de IDs apenas nao equivalente. Nenhum novo controle Qwen, energia,
+GPU, digestao profunda, semantica implicita ou conversacao livre.
+QA: Clippy all-features lib+2 exemplos -D warnings,296 passed,
+0 failed,25 ignored, release, minimal lib check, AST e diff-check.
+Nao suite completa de integracao. Oito gates14.120 permanecem abertos.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-integrated-session-20261214.log` 4dc9654b5b402b3023d2cd8e6f934a79a333679605826e552a7246a1ce435d54;
+`m1-memory-append-before-20261214.log` 01883316b87cf9d7041cfedd1aa9980fa93f59b3e5a612ef45e0e2e63f9f353b;
+`m1-memory-append-after-20261214.log` c2ff13f94bc33d8672b32774e34b1f2d4fb85dfea64127d4fa62d9280a90c36c;
+`m1-integrated-session-final-20261214.log` d2eec7f0e18f7a1a9461f32970c8c7006d571af4372e6026e5fb83f5c30618ec;
+`m1-integrated-final-clippy-20261214.log` 579125dc1b151c4ad67eaacbe55ec9955ca3b75f6834c807cc5b4fe87a60fb4c;
+`m1-integrated-final-library-20261214.log` 1d51412017af8cab499ba648cdfd2db5c8f61c86cf61523f489af4c0e4be990a;
+`m1-integrated-final-build-20261214.log` 02d1f5fda9dfd4e12278633bae3e3b1d51013f4c2fe1666c55d1d2738fa2565e;
+`m1-integrated-final-minimal-20261214.log` eb42b4cfc84c2e65ae44d189742eecab56a71a376aad7f4004234fbc233c45a8.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

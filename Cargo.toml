@@ -144,6 +144,11 @@ name = "conversation_memory_probe"
 path = "examples/conversation_memory_probe.rs"
 required-features = ["curriculum"]
 
+[[example]]
+name = "integrated_session_probe"
+path = "examples/integrated_session_probe.rs"
+required-features = ["curriculum"]
+
 [[bin]]
 name = "axon-uic-curriculum-lab"
 path = "src/bin/axon_uic_curriculum_lab.rs"

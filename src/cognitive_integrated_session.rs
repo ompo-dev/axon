@@ -1,0 +1,224 @@
+//! One authoritative observation store; scoped inference and retrieval are
+//! derived views. Corrections never leave an old answer in either view.
+use crate::{
+    cognitive_conversation_memory::{DialogueMemory, EvidenceIndex, Turn},
+    cognitive_event_grammar::{Grammar, ProjectionProgram, RelationalProgram, RelationalSession},
+    cognitive_hierarchy::Failure,
+    cognitive_relational_tissue::Tissue,
+};
+use serde::Serialize;
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Response {
+    Derived {
+        value: String,
+        scope: u32,
+        observations: Vec<String>,
+    },
+    Evidence {
+        scope: u32,
+        turns: Vec<Turn>,
+    },
+    Unknown {
+        scope: u32,
+        reason: &'static str,
+    },
+}
+
+pub struct IntegratedSession<'a> {
+    memory: DialogueMemory,
+    tissue: &'a Tissue,
+    grammar: &'a Grammar,
+    program: &'a RelationalProgram,
+    projection: Option<&'a ProjectionProgram>,
+    reasoning_scope: u32,
+    reasoning: RelationalSession<'a>,
+    sound: bool,
+    cache: Option<(u32, EvidenceIndex<'a>)>,
+    builds: u64,
+    replays: u64,
+}
+impl<'a> IntegratedSession<'a> {
+    pub fn new(
+        memory: DialogueMemory,
+        tissue: &'a Tissue,
+        grammar: &'a Grammar,
+        program: &'a RelationalProgram,
+        projection: Option<&'a ProjectionProgram>,
+        reasoning_scope: u32,
+    ) -> Result<Self, Failure> {
+        if reasoning_scope == 0 {
+            return Err(Failure::Invalid);
+        }
+        let mut s = Self {
+            memory,
+            tissue,
+            grammar,
+            program,
+            projection,
+            reasoning_scope,
+            reasoning: program.session(grammar),
+            sound: true,
+            cache: None,
+            builds: 0,
+            replays: 0,
+        };
+        s.rebuild_reasoning();
+        Ok(s)
+    }
+    fn rebuild_reasoning(&mut self) {
+        let mut r = self.program.session(self.grammar);
+        if let Some(p) = self.projection {
+            r = r.with_projections(p);
+        }
+        self.sound = true;
+        for t in self
+            .memory
+            .turns()
+            .iter()
+            .filter(|t| t.session == self.reasoning_scope)
+        {
+            if !matches!(r.observe(&t.text), Ok(true)) {
+                self.sound = false;
+                break;
+            }
+        }
+        self.reasoning = r;
+        self.replays = self.replays.saturating_add(1);
+    }
+    fn invalidate(&mut self, scope: u32) {
+        if self
+            .cache
+            .as_ref()
+            .is_some_and(|(s, _)| *s == scope || *s == 0)
+        {
+            self.cache = None;
+        }
+    }
+    pub fn observe(&mut self, turn: Turn) -> Result<(), Failure> {
+        let scope = turn.session;
+        self.memory.observe(turn)?;
+        self.invalidate(scope);
+        if scope == self.reasoning_scope && self.sound {
+            // Append is incremental. Any unrecognized or exhausted event
+            // disables derivation until a revision/retraction rebuilds it.
+            self.sound = matches!(
+                self.reasoning
+                    .observe(&self.memory.turns().last().unwrap().text),
+                Ok(true)
+            );
+        }
+        Ok(())
+    }
+    pub fn revise(&mut self, id: &str, text: String) -> Result<(), Failure> {
+        let scope = self
+            .memory
+            .turns()
+            .iter()
+            .find(|t| t.id == id)
+            .ok_or(Failure::Invalid)?
+            .session;
+        self.memory.revise(id, text)?;
+        self.invalidate(scope);
+        if scope == self.reasoning_scope {
+            self.rebuild_reasoning();
+        }
+        Ok(())
+    }
+    pub fn retract(&mut self, id: &str) -> bool {
+        let Some(scope) = self
+            .memory
+            .turns()
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.session)
+        else {
+            return false;
+        };
+        if !self.memory.retract(id) {
+            return false;
+        }
+        self.invalidate(scope);
+        if scope == self.reasoning_scope {
+            self.rebuild_reasoning();
+        }
+        true
+    }
+    pub fn snapshot(&self) -> Result<Vec<u8>, Failure> {
+        self.memory.snapshot()
+    }
+    pub fn stats(&self) -> (usize, u64, u64) {
+        (self.memory.turns().len(), self.builds, self.replays)
+    }
+    pub fn ask(
+        &mut self,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        k: usize,
+    ) -> Result<Response, Failure> {
+        if question.len() > 8192 || speaker.len() > 256 || k > 64 {
+            return Err(Failure::Budget);
+        }
+        if scope == self.reasoning_scope && self.reasoning.supports_question(question) {
+            if !self.sound {
+                return Ok(Response::Unknown {
+                    scope,
+                    reason: "uninterpreted_observation",
+                });
+            }
+            if let Some((_, true)) = self.reasoning.projection(question)? {
+                return Ok(Response::Unknown {
+                    scope,
+                    reason: "ambiguous_projection",
+                });
+            }
+            if let Some(value) = self.reasoning.ask(question)? {
+                return Ok(Response::Derived {
+                    value,
+                    scope,
+                    observations: self
+                        .memory
+                        .turns()
+                        .iter()
+                        .filter(|t| t.session == scope)
+                        .map(|t| t.id.clone())
+                        .collect(),
+                });
+            }
+            return Ok(Response::Unknown {
+                scope,
+                reason: "insufficient_state",
+            });
+        }
+        // Only the requested scope is indexed, including its own IDF.
+        // A retrieved message is evidence, never a synthesized answer.
+        if self.cache.as_ref().is_none_or(|(s, _)| *s != scope) {
+            let view = if scope == 0 {
+                self.memory.clone()
+            } else {
+                self.memory.scoped(scope)
+            };
+            self.cache = Some((scope, EvidenceIndex::owned(view, self.tissue)));
+            self.builds = self.builds.saturating_add(1);
+        }
+        let turns = self
+            .cache
+            .as_ref()
+            .unwrap()
+            .1
+            .recall(speaker, question, k)?
+            .into_iter()
+            .cloned()
+            .collect::<Vec<_>>();
+        if turns.is_empty() {
+            Ok(Response::Unknown {
+                scope,
+                reason: "no_evidence",
+            })
+        } else {
+            Ok(Response::Evidence { scope, turns })
+        }
+    }
+}
