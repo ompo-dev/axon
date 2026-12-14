@@ -14315,6 +14315,97 @@ Recibos SHA256 `.axon-memory/`:
 `m1-pathways-window-build-20261214.log` 02d1f5fda9dfd4e12278633bae3e3b1d51013f4c2fe1666c55d1d2738fa2565e;
 `m1-pathways-minimal-20261214.log` 4c43076c869018327ca0bd5876bfd9e172a3db81b18cc81f5ff4094157f6f5e8.
 
+### 14.124 M1: metabolismo de regras e experimentacao ativa (2026-12-14)
+
+Referencias consultadas: consolidacao multiescala
+https://doi.org/10.1038/nn.4401; adaptive windowing
+https://doi.org/10.1137/1.9781611972771.42; Bayesian continual learning
+https://www.nature.com/articles/s41467-025-64601-w;
+memorias complementares https://doi.org/10.1016/j.neunet.2026.108774;
+query by committee https://doi.org/10.1145/130385.130417.
+Inspiracao, nao reproducao desses algoritmos ou comparacao aos artigos.
+
+`cognitive_rule_metabolism.rs`: classe fornecida de298 funcoes Booleanas
+distintas com ate2 dos8 atributos binarios, constantes e unarias.
+IDs de contexto fornecidos, ate64 contextos, sem inferencia de contexto
+livre. Cumulative acumula erros; Window mantem64 observacoes;
+Local consolida apos evidencia minima e reabre busca com5 erros entre
+16 observacoes; Recall tenta regra arquivada antes da busca integral.
+Ate4 regras historicas por contexto. Sem gradiente, professor ou corpus
+global. Aprendizagem supervisionada pelo resultado de observacao.
+Checkpoint AXRM0001 guarda regras consolidadas e arquivo associado,
+nao evidencia transitoria, estado de busca ou contadores. Restore
+valida limites e IDs. Nao integrado ao DemandRuntime ou IntegratedSession.
+
+Probe nativo `rule_metabolism_probe`:32 mundos,16 contextos/mundo,
+6 alternam entre duas leis em4 fases,6 estaveis frequentes e4 raros.
+355328 observacoes por politica/ruido, avaliacao antes da observacao
+contra lei sem ruido; 524288 consultas exaustivas apos fases e131072
+raras (subconjunto), correlacionadas. Mesmo stream por politica.
+Ruido0/2/5% injetado na observacao. Primeiro ensaio seed812387+9973*i.
+Com2%: Cumulative315372 certos/39444 errados/512 recusas,
+Window343092/11724/512, Local329388/2889/23051,
+Recall332308/2923/20097. Reserve475808/524288/524288/524288.
+Checks105887744/202010624/7201475/5076965; tempos agregados
+172.8236/298.2649/27.7949/22.8268ms. Temporizacao inclui loop de
+aprendizagem e testes de fase, exclui construcao inicial e checkpoint.
+Nao mede energia, memoria de processo ou equivalencia a LLM.
+
+Frontier: bitsets de298 hipoteses, tabela de256 mascaras de5 palavras,
+9 camadas por quantidade de erros (0..8), atualizacao por operacoes
+booleanas paralelas (45 palavras por observacao em busca).
+Consenso entre melhores e ate1 erro adicional permite resposta
+provisoria; admissao apos minimo12 observacoes (8 para regra arquivada)
+e margem de erros. Nao probabilidade calibrada. Sugestao de experimento
+entre ate256 alternativas fornecidas maximiza min(votos sim, votos nao);
+nenhum resultado do mundo entra na escolha. Novo ensaio
+seed991747+12317*i; 2% Window343080/11736/512, Recall332501/2863/19964,
+Frontier335806/2869/16653, todos524288/524288 reserve, tempos
+297.2177/22.2414/14.4111ms. Frontier333004 checks escalares e1004580
+atualizacoes de palavra, contagens de natureza diferente, nao energia.
+5% Frontier332927 certos,2802 errados,19599 recusas,
+523689/524288 reserve e131072/131072 raras.
+Checkpoint medio133.125 B (2%), inclui somente regras consolidadas;
+teste de restauracao compara respostas dessas regras.
+
+Aprendizagem ativa:512 leis por condicao, sementes6827971+19777*i,
+16 alternativas por passo, mesma lista de ofertas e ruido para ambos
+controles. Aos16 passos, leis exatas (todos256 inputs corretos)
+random/active:0%173/512,2%159/485,5%125/417; aos64:
+512/512,512/512,510/511 respectivamente. Selecao tem custo adicional
+de464160/494320/554320 verificacoes de palavras por condicao.
+Tempo total inclui construcao e avaliacoes, comparavel apenas neste
+harness. Nao evidencia de descoberta irrestrita de leis.
+
+Controle fora da classe: paridade3 variaveis nao representavel;
+primeiro teste Frontier42/256 ainda consolidadas apos128 observacoes.
+Guarded acrescenta hipotese congelada e validacao pelas16 observacoes
+posteriores, ate2 erros e margem preservada, limiar de selecao mais
+rigoroso, sem resposta provisoria. Nova reserva com paridade3/4 bits,
+256 streams por familia, seed8135471+7319*i+92719*familia.
+Frontier alguma vez consolida erroneamente246/256 e233/256;
+ao final45/256 em cada familia. Guarded0/256 e0/256 em ambos
+criterios, sem emissoes ao final. Nao garantia universal de rejeicao:
+apenas duas familias sinteticas, amostras finitas.
+Reteste dos mundos ja consumidos: Guarded com2%312560 certos,
+2847 errados,39921 recusas,524288/524288 reserve,131072/131072 raras,
+15.4307ms, checkpoint133 B; com5%306306/2671/46351,
+522496/524288 reserve. Seguranca da consolidacao melhora, cobertura
+durante aprendizagem cai. Nenhuma politica domina todos os criterios.
+QA final302 passed/0 failed/25 ignored, Clippy lib+exemplo
+all-features -D warnings, release, minimal lib check, diff-check.
+Sem suite integral, novo controle Qwen, digestao semantica, ou
+conversa livre. M1 permanece aberto e os oito gates14.120 nao fechados.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-rule-metabolism-20261214.log` dab3f150fa9ea8f5b93a05b73ba6c3a95807533426b3ebd6be33365a9d6bbf2d;
+`m1-rule-frontier-fresh-20261214.log` 66284884606a24d04bf8bec1c6f3fac7ad0e1229072e959bfff5a8dfb596820e;
+`m1-rule-guarded-20261214.log` d83e3e0bb753b41fd4a50810f72645c619c66406d8a925c113920fbbee717bc2;
+`m1-rule-guarded-clippy-final-20261214.log` 49552e42e62239f85fe08b172f47187e5455c7ab73dc224858f9e441982b2197;
+`m1-rule-guarded-library-20261214.log` fa735969830251a7a7892255590eeba8cd0f58a0924f531fd5cea00554b7ad47;
+`m1-rule-guarded-build-20261214.log` 022c9f5cf8f2a6d7410eb82eb9407c20e50b23293c24f67c7506e97bff11ce50;
+`m1-rule-guarded-minimal-20261214.log` 6d77f64dfc8c5325b90fdbe05d8be367bdd578bcccec24f275c5ffee7d03dd6e.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

@@ -33,6 +33,8 @@ pub mod cognitive_integrated_session;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_pathways;
 #[cfg(feature = "curriculum")]
+pub mod cognitive_rule_metabolism;
+#[cfg(feature = "curriculum")]
 pub mod cognitive_event_grammar;
 #[cfg(feature = "text-workflows")]
 pub mod constructive_lab;

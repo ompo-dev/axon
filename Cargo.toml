@@ -149,6 +149,11 @@ name = "integrated_session_probe"
 path = "examples/integrated_session_probe.rs"
 required-features = ["curriculum"]
 
+[[example]]
+name = "rule_metabolism_probe"
+path = "examples/rule_metabolism_probe.rs"
+required-features = ["curriculum"]
+
 [[bin]]
 name = "axon-uic-curriculum-lab"
 path = "src/bin/axon_uic_curriculum_lab.rs"
