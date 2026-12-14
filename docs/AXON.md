@@ -15196,6 +15196,70 @@ Recibos SHA256 `.axon-memory/`:
 `m1-slog-v1/native-v3.json` 0d90fbfbdc459ab75155bfa53afac7e3ecf8c736e43453cfcd56a8941ce79758;
 `m1-slog-v1/realization-v3.json` 56f17f8aeb3ac930246988bd5ab176c3cbedfcffd359d89974a4326fa793bdb7.
 
+### 14.135 M1: vinculação de lacunas e consulta semântica ancorada em evidência (2026-12-14)
+
+Referencias: SLOG https://aclanthology.org/2023.emnlp-main.194/ e
+gap threading https://cs.union.edu/~striegnk/courses/nlp-with-prolog/html/node33.html.
+`audit-m1-slog-gap.py`: prior explicitamente fornecido para perguntas
+inglesas Who/What did ... ?, nao inducao irrestrita de sintaxe. Induz
+247 conjuntos de papeis de133 verbos das declaracoes do treino SLOG.
+Enumera posicoes depois do primeiro verbo, interpreta declaracao
+reconstruida com parser V3, testa raiz verbal unica, papeis conhecidos,
+unicidade de papel da lacuna e determinacao nominal. Mapeia IDs de
+volta ao texto original. Se nenhuma proposta unica, preserva fallback V3
+(que pode estar errado; nao e abstencao garantida). Primeira variante
+proper-name obteve13214/17000 vs11450, mas Q_dobj_ditransV caiu de249
+para0/1000. Diagnostico posterior insere sintagma nominal artificial
+para What (carrier deterministico 'baby' do lexico treino), remove
+predicado unario artificial. Nao usa posicao/forma logica gold na
+inferencia. Escolha nominal nao reduz acertos dev206/206 nem teste
+3867/4046. Gen consumido, nao novo holdout:14103/17000,15732 emissoes,
+1629 erradas,1268 recusas; Q_long_mv e Q_iobj_ditransV 1000/1000 cada,
+Q_dobj_ditransV725/1000, Q_modified_NPs805/1000; RC_iobj_extracted
+0/1000 permanece. Limitado ao dominio gramatical sintetico ingles.
+
+`export-m1-slog-gap.py`: artefato AXCG v4,1933987B, acrescenta
+5350B ao v3; frames do treino, limites4MiB,128 tokens e validacao
+do formato. `GraphBank::parse_gap` implementa a mesma operacao Rust,
+sem professor, sem modelo Python no runtime; preserva v1..v3.
+`audit-m1-slog-native.py --v4`: paridade exata21046/21046; teste
+3867/4046, gen14103/17000; mediana IPC30.9/64.8us,P9547.4/247.7us.
+`--compat-v4` verifica artefato v3 com executavel novo,21046/21046
+paridade, teste3867 e gen11450. Nao medicao de energia/RAM.
+
+`Graph::bind_unique`: consulta de grafo inteiro, identidade lexical,
+injecao de IDs, igualdade de arestas e variavel unica; ignora somente
+predicado unario noun/def da entidade solicitada. Valida nos, arestas,
+limites e ordenacao; busca com teto16384 passos, sem escolha arbitraria
+se mais de uma posicao satisfaz; nao achata escopos de oracoes nem une
+evidencias distintas. API retorna posicao da entidade e lema, nao
+verdade sobre o mundo. `semantic_graph_probe --bind` recebe texto de
+uma declaracao e uma pergunta e retorna evidencia superficial/posicao
+ou null; nenhum ouro na operacao. `audit-m1-graph-binding.py` sintetiza
+720 pares a partir de declaracoes do teste SLOG ja consumido, usando
+ouro exclusivamente na construcao/avaliacao, troca um nome retido
+para cada controle negativo. 515 alvos nominais/205 nomes proprios,
+390 theme/330 recipient. 1440 consultas:485/720 respostas corretas,
+0 erradas,235 recusas positivas,720/720 recusas negativas; mediana IPC
+84.8us. Evidencia de vinculacao restrita a grafo inteiro, nao QA livre,
+nao prova de robustez contra contradicoes gerais, nem avaliacao de
+memoria multissessao. Parser ainda pode emitir grafos incorretos.
+
+QA biblioteca317 aprovados,0 falhas,25 ignorados; Clippy e check
+minimo, build release graph. Primeiro clippy falhou por if aninhado;
+corrigido antes do build final. M1 aberto: sem nova assimilacao
+funcional do Qwen nesta rodada, sem conversacao livre, autonomia
+geral, energia ou suite integral. Alteracoes isoladas na branch de
+pesquisa, master preservada.
+
+Recibos SHA256 `.axon-memory/m1-slog-v1/`:
+`gap-v4.json` a2f6d949a3ed09635b2802ab0d6ec0bd18801dc10204a842d9f776a6bd22e904;
+`gap-v4-nominal.json` e080a4530944a9dac1f0f8657d89a69a5ed848ec6c0f5711fa59b20e12332e9e;
+`graphs-v4.axcg.json` 8279368694236b35c609e3ebcc175a2a36212578455759827eb42abc504aab37;
+`native-v4.json` 096ff71c346a262d1c59211e9d6545007d63beb348aadbb560d383e9d2a11aa9;
+`native-v3-compat-v4.json` 67b2ee9cea7b641a16b4485aeddaa72246c101dcc2a5fb3dd70968d8466d32a0;
+`graph-binding-v1.json` e72f31d29f673faad42741ae67c23134c764469fb6031b1383bff549c245165c.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

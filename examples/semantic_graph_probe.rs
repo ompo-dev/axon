@@ -5,6 +5,7 @@ use std::{
 };
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::args().nth(1).ok_or("graph artifact path")?;
+    let bind = std::env::args().any(|v| v == "--bind");
     let mut b = Vec::new();
     File::open(path)?
         .take(MAX_BYTES as u64 + 1)
@@ -29,9 +30,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if text == "/exit" {
             break;
         }
-        match bank.parse(text) {
-            Ok(v) => println!("{}", serde_json::to_string(&v)?),
-            Err(_) => println!("null"),
+        if bind {
+            let response = (|| {
+                let input: serde_json::Value = serde_json::from_str(text).ok()?;
+                let source = input.get("statement")?.as_str()?;
+                let query = input.get("question")?.as_str()?;
+                let s = bank.parse(source).ok()??;
+                let q = bank.parse(query).ok()??;
+                let answer = s.bind_unique(&q).ok()??;
+                Some(
+                    serde_json::json!({"position":answer.source_position,"lemma":answer.lemma,"surface":source.split_whitespace().nth(answer.source_position)?}),
+                )
+            })();
+            println!("{}", serde_json::to_string(&response)?);
+        } else {
+            match bank.parse(text) {
+                Ok(v) => println!("{}", serde_json::to_string(&v)?),
+                Err(_) => println!("null"),
+            }
         };
         io::stdout().flush()?;
     }
