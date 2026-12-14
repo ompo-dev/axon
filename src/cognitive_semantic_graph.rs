@@ -36,16 +36,17 @@ pub struct GraphBank {
     gap_frames: GapFrames,
     gap_carrier: Option<String>,
 }
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Graph {
     pub lexicon: BTreeMap<usize, (String, String)>,
     pub edges: Vec<(usize, String, i16)>,
 }
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct GraphBinding {
     pub source_position: usize,
     pub lemma: String,
 }
+#[derive(Clone)]
 pub enum BindingResult {
     Absent,
     Unique(GraphBinding),

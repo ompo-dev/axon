@@ -10,7 +10,7 @@ s=importlib.util.spec_from_file_location('integrated',Path(__file__).with_name('
 ROOT=Path('.axon-memory/m1-slog-v1');MODEL=ROOT/'graphs-v4.axcg.json'
 
 def main():
-    suffix='-retest' if '--retest' in sys.argv else ''
+    suffix='-dedup' if '--dedup' in sys.argv else '-retest' if '--retest' in sys.argv else ''
     out=ROOT/('integrated-graphs-v1'+suffix+'.json');assert not out.exists();os.environ['AXON_GRAPH_PATH']=str(MODEL.resolve());assert hashlib.sha256(MODEL.read_bytes()).hexdigest()=='8279368694236b35c609e3ebcc175a2a36212578455759827eb42abc504aab37'
     rows=json.loads((ROOT/'graph-binding-v1.json').read_bytes())['records'];p=a.Process(scope=9999);times=[];checks=0
     def ask(question,scope=1,speaker='',expected=None,ids=None):
@@ -44,8 +44,10 @@ def main():
             assert p.q('reset')=={'ok':True}
             for i in range(512):p.observe('a%04d'%i,'Evelyn liked the clock .')
             before=p.q('graph_stats');start=time.perf_counter_ns();ask(q,expected='clock');after=p.q('graph_stats');dense=dict(reports=512,checked=after[3]-before[3],median_single_us=(time.perf_counter_ns()-start)/1000)
-            assert dense['checked']==512
+            assert dense['checked']==(1 if suffix=='-dedup' else 512)
             p.observe('zz','Evelyn liked the cake .');assert ask(q)['reason']=='conflicting_graph_reports';assert p.q('revise',id='zz',text='Evelyn liked the clock .')=={'ok':True};ask(q,expected='clock');assert p.q('retract',id='zz')=={'ok':True};ask(q,expected='clock')
+        if suffix=='-dedup':
+            assert p.q('reset')=={'ok':True};p.observe('normal','Evelyn liked the clock.');ask('What did Evelyn like?',expected='clock',ids={'normal'});assert p.q('revise',id='normal',text='Evelyn liked the cake.')=={'ok':True};ask('What did Evelyn like?',expected='cake',ids={'normal'})
         result=dict(checks=checks,median_us=statistics.median(times),scale=scale,dense=dense);print(json.dumps(result),flush=True)
     finally:p.close()
     with out.open('x',encoding='utf8') as f:json.dump(result,f,separators=(',',':'))

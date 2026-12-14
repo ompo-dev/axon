@@ -3,6 +3,7 @@ use axon_uic::{
     cognitive_event_grammar::{Grammar, ProjectionProgram, RelationalProgram},
     cognitive_integrated_session::IntegratedSession,
     cognitive_pathways::PathMode,
+    cognitive_realization::Realizer,
     cognitive_relational_tissue::Tissue,
     cognitive_semantic_frames::FrameBank,
     cognitive_semantic_graph::{GraphBank, MAX_BYTES},
@@ -51,6 +52,11 @@ enum Command {
     Stats,
     PathStats,
     GraphStats,
+    Reformulate {
+        id: String,
+        scope: u32,
+        speaker: String,
+    },
     Reset,
     Exit,
 }
@@ -86,6 +92,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         Err(_) => None,
     };
+    let realizer = match std::env::var("AXON_REALIZER_PATH") {
+        Ok(path) => Some(
+            Realizer::restore(&read(
+                &path,
+                axon_uic::cognitive_realization::MAX_BYTES as u64,
+            )?)
+            .map_err(|_| "realizer")?,
+        ),
+        Err(_) => None,
+    };
     let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope)
         .map_err(|_| "session")?
         .with_paths(mode);
@@ -94,6 +110,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if let Some(g) = &graphs {
         s = s.with_graphs(g);
+    }
+    if let Some(r) = &realizer {
+        s = s.with_realizer(r);
     }
     let contextual = std::env::var("AXON_CONTEXTUAL_MEMORY").as_deref() == Ok("1");
     if contextual {
@@ -147,6 +166,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Ok(Command::PathStats) => serde_json::to_value(s.path_stats())?,
             Ok(Command::GraphStats) => json!(s.graph_stats()),
+            Ok(Command::Reformulate { id, scope, speaker }) => {
+                match s.reformulate_report(&id, scope, &speaker) {
+                    Ok(v) => json!({"text":v}),
+                    Err(_) => json!({"error":"reformulation rejected"}),
+                }
+            }
             Ok(Command::Reset) => {
                 s = IntegratedSession::new(DialogueMemory::default(), &t, &g, &p, Some(&j), scope)
                     .map_err(|_| "reset")?
@@ -156,6 +181,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 if let Some(g) = &graphs {
                     s = s.with_graphs(g);
+                }
+                if let Some(r) = &realizer {
+                    s = s.with_realizer(r);
                 }
                 if contextual {
                     s = s.with_contextual_memory();

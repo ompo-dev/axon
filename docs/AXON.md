@@ -15362,6 +15362,110 @@ Recibos SHA256 `.axon-memory/`:
 `m1-contextual-assimilation-v1/external-sts12.json` 65cfa90495f4d3f803a8b39ab907251c87238a0d89ee15cdfa4e1bd970eec92f;
 `m1-contextual-assimilation-v1/hybrid-diagnostic.json` 955ad867a30579216a2f387e80ca819b3704dcbf8d687b420241060855b323c1.
 
+### 14.137 M1: frentes simultaneas de realizacao, memoria e descoberta algebrica (2026-12-14)
+
+Realizacao nativa: `export-m1-realization.py` congela o conhecimento
+do gerador Python anterior (somente treino SLOG), 2494 moldes,2328
+mapas morfologicos,643 fallbacks,52 inversoes de contracoes,677263B.
+`cognitive_realization.rs`: ordenacao canonica por raiz/papeis, contracao
+de subgrafos fechados e expansao recursiva, IDs independentes da ordem
+superficial, cobertura de todos os nos, rejeicao de ambiguidades e
+cotas128 tokens/2048 arestas/4MiB de artefato. Nenhum LLM em operacao.
+Inspiracao composicional: https://aclanthology.org/2022.starsem-1.4/
+e https://arxiv.org/abs/2202.11937; nao reproducao dos AM parsers.
+`audit-m1-native-realization.py` paridade21046/21046 com Python,680
+renomeacoes testadas. Gold graph->texto: teste4046,4011 emissoes,
+1536 strings identicas,3956 roundtrips; gen17000,12971 emissoes,
+1476 identicas,12787 roundtrips. IPC mediana39.6/79.7us, P9592.6/277.9us.
+Novo pipeline texto->parser V4->realizador->parser, sem gold em
+operacao: teste4011 emissoes,3838 grafo gold recuperado; gen11963
+emissoes,10964 gold recuperado (64.49% de17000),999 incorretas.
+COGS/SLOG consumidos; avaliacao diagnostica, nao conversa livre.
+
+Memoria: `GraphMemory` normaliza apenas ponto/interrogacao terminal,
+preserva posicoes de tokens semanticos e raw original. Memo por consulta
+de BindingResult para grafos identicos (igualdade estrutural completa,
+nao hash), preserva todas as fontes, escopo e conflitos. Sem cache
+persistente de respostas. `audit-m1-integrated-graphs.py --dedup`:
+2688 verificacoes, incluida revisao de pontuacao natural. Bucket512
+relatos identicos 512->1 vinculacoes exatas; caso denso de241.3us vs
+489.5us na campanha anterior (uma amostra cada, carga nao controlada;
+nao speedup confirmado). Escala seletiva65/257/1025/2049, medianas
+29.9/29.2/28.6/29.85us, uma vinculacao/consulta. Mediana geral77.7us
+vs56.8us anterior (regressao observada sob carga concorrente, nao
+comparacao pareada). Custo de percorrer fontes ainda linear no bucket.
+
+Autonomia: `cognitive_parity_growth.rs` especialista de leis afins
+GF(2) em16 entradas. Walsh-Hadamard sobre histograma assinado de65536
+posicoes (256KiB por aprendiz), fit256 observacoes, margem de
+correlacao e validacao separada128 observacoes, drift10 erros/32,
+arquivo4 leis. AXPG0001 snapshot esparso completo inclui histograma
+de aquisicao, trial, janela de drift, arquivo e contadores; restore
+valida cotas e consistencia. Nao generaliza toda funcao booleana de16
+variaveis, apenas paridade+offset; complementa tabelas Growth ate5.
+Referencia de contexto sobre LPN: https://www.sciencedirect.com/science/article/pii/S0304397521002516.
+`structure_growth_probe --parity16`: seed813679127,32 mundos por
+condicao,3072 observacoes por mundo, lei/complemento/lei, ruido
+0/2/5%,6/12/16 variaveis essenciais e controle quadratico (mesma lei
+fixa fora da classe). 1179648 observacoes em cada stream pareado,
+10368 retomadas com identidade exata de snapshot e predicao prefeedback.
+Verificacao final exaustiva65536 entradas/fase. 0/2%:96/96 fases
+exatas em cada aridade;5%:95/94/95 de96. Total860/864 fases afins
+exatas,4 recusadas,0 predicoes finais incorretas; 288/288 fases
+quadraticas recusadas,0 falsas admissoes finais. Snapshot max1089B.
+Reuso do arquivo por redescoberta, nao reativacao acelerada. Predicoes
+durante drift podem errar; nao foi medida acuracia prequential aqui.
+Tempo agregado~109-147ms/condicao afim inclui dois streams, snapshots
+e verificacao final; nao latencia isolada nem ganho frente a outra
+representacao. Especialista experimental, nao roteamento autonomo geral.
+
+Assimilacao comportamental: `audit-m1-teacher-decisions.py` usa
+Qwen3-0.6B Q8_0 real local CPU4, decisao A/B de entailment com
+gramatica, HANS ja consumido. Seed817331 seleciona96 exemplos treino
+em24 familias e24 teste em6 familias disjuntas. Ridge9 features
+lexicais, fit apenas rotulos do professor. Controle prompt cru:
+professor emite sempre entailment120/120, acertos52/96 treino e8/24
+teste, aluno8/24, acordo24/24 trivial; majority non-entailment16/24
+no teste. Mediana professor176.2ms. Resultado negativo, nao promove.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-slog-v1/realizer.axrl.json` 28a544ef4b4cf5291eb85ed90d07c7cd8d627394e7a103835ee2946f807c932b;
+`m1-slog-v1/native-realization-v1.json` 5155eec7a77b430b478fc05a1b6d3614a3b964d96417e4206b80a25d851945c8;
+`m1-slog-v1/integrated-graphs-v1-dedup.json` 08e064518308bad167e1a5e4da168a723188dc585046f20ed8e7840f625681c3;
+`m1-parity-growth-v1/campaign.jsonl` 8184d5822aeb4d9d4dc1118b1b478fe1d1a8ded6716a04d1a19794a527c719e3;
+`m1-teacher-decisions-v1/campaign.json` 0aaecf0d9cbc27882017b3fbff6b9feca86e640b999797ccbe3c1367f26bafe5;
+`m1-teacher-decisions-v1/campaign-calibrated.json` bd6a48e6e2be05e1a5b03a782ff04d5a8fd3151e32c55d56f09cfaa650599d4f;
+`m1-teacher-decisions-v1/null-controls.json` fa034d0284d1f7d25d28ccf0bdac916d686aabcbe6dd7ce34dd284862d3c1572;
+`m1-slog-v1/checked-realization-v1.json` 0c1cc3ec187efab289f38531bd1bf6e2e1fc7360b2532a1bce1e0eed00888bfa.
+
+Realizacao verificada: `Realizer::realize_checked` e `paraphrase` exigem
+que o parser V4 recupere o grafo canonico completo com identidades
+lexicais. `IntegratedSession::with_realizer`/`reformulate_report` e
+AXON_REALIZER_PATH opt-in; consulta observacao existente por ID/escopo/
+autor, sem introduzir fato sintetico no armazenamento. Nove testes
+de revisao, isolamento, snapshot, retracao/reset. `audit-m1-checked-realization.py`
+teste4011 emissoes/3838 certas/173 erradas, gen11934/10964/970;
+29 emissoes incorretas adicionais recusadas sem perder acertos gen.
+Mediana IPC54.5/121.9us,P95104.3/383.2us. Grafo inicial pode estar
+errado: consistencia interna nao certifica semantica, nem responde
+em conversacao aberta. Novo caminho experimental e explicito.
+
+Diagnostico professor calibrado: chat nao-thinking, quatro demos
+balanceadas de familias de treino, alternancia de codigos A/B,
+mesmos120 exemplos consumidos. Professor48/96 treino,12/24 teste,
+aluno22/24, acordo10/24, mediana professor1143.46ms. `audit-m1-teacher-null.py`:
+controle supervisao gold4/24, maioria16/24,1024 permutacoes de rotulos
+do professor mediana12, P9520, max23, dez>=22. Amostra pequena, resultado
+pos-hoc, baixa fidelidade, familia/ordem/viés de prompt possiveis;
+nao promover como compreensao ou digestao, nem generalizacao certificada.
+
+QA final biblioteca319 aprovados,0 falhas,25 ignorados, Clippy
+lib/probes growth/integrated/realization -D warnings, check minimo,
+release dos tres probes, AST Python e diff check. M1 continua aberto:
+avaliacao semantica independente ampla, conversa aberta, assimilacao
+funcional integral, autonomia geral, energia e suite integral. Codigo
+na branch de pesquisa, master preservada.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

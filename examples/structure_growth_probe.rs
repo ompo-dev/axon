@@ -14,6 +14,10 @@ impl Random {
     }
 }
 fn main() {
+    if std::env::args().any(|a| a == "--parity16") {
+        parity16();
+        return;
+    }
     if std::env::args().any(|a| a == "--frontier5") {
         frontier5();
         return;
@@ -146,6 +150,78 @@ fn main() {
                     bytes as f64 / 32.
                 );
             }
+        }
+    }
+}
+fn parity16() {
+    use axon_uic::cognitive_parity_growth::{Affine, ParityGrowth};
+    for arity in [6, 12, 16, 0] {
+        for noise in [0, 2, 5] {
+            let mut exact = 0;
+            let mut wrong = 0;
+            let mut refused = 0;
+            let mut discoveries = 0;
+            let mut reused = 0;
+            let mut parity = 0;
+            let mut max_bytes = 0;
+            let start = Instant::now();
+            for world in 0..32u64 {
+                let mut rng = Random(813_679_127 + world * 53177 + arity * 331);
+                let mut mask = 0u16;
+                while u64::from(mask.count_ones()) < arity {
+                    mask |= 1 << (rng.next() % 16);
+                }
+                let mut g = ParityGrowth::default();
+                let mut restarted = ParityGrowth::default();
+                for phase in 0..3 {
+                    let law = Affine {
+                        mask,
+                        offset: phase == 1,
+                    };
+                    let truth = |x: u16| {
+                        if arity == 0 {
+                            ((x & 1 != 0) && (x & 2 != 0)) ^ (x & 4 != 0)
+                        } else {
+                            law.apply(x)
+                        }
+                    };
+                    for step in 0..1024 {
+                        let x = rng.next() as u16;
+                        let y = truth(x) ^ (rng.next() % 100 < noise);
+                        assert_eq!(g.predict(x), restarted.predict(x));
+                        g.observe(x, y);
+                        restarted.observe(x, y);
+                        if step % 127 == 0 {
+                            let b = restarted.snapshot();
+                            max_bytes = max_bytes.max(b.len());
+                            restarted = ParityGrowth::restore(&b).unwrap();
+                            assert_eq!(g.snapshot(), restarted.snapshot());
+                            parity += 1;
+                        }
+                    }
+                    let mut ok = true;
+                    for x in 0..=u16::MAX {
+                        match g.predict(x) {
+                            Some(y) if y == truth(x) => {}
+                            Some(_) => {
+                                ok = false;
+                                wrong += 1;
+                            }
+                            None => {
+                                ok = false;
+                                refused += 1;
+                            }
+                        }
+                    }
+                    exact += u64::from(ok);
+                }
+                discoveries += g.stats().admitted;
+                reused += g.stats().reused;
+            }
+            println!(
+                "{{\"arity\":{arity},\"noise\":{noise},\"worlds\":32,\"phases\":96,\"exact\":{exact},\"wrong\":{wrong},\"refused\":{refused},\"discoveries\":{discoveries},\"reused\":{reused},\"restores\":{parity},\"max_snapshot_bytes\":{max_bytes},\"ms\":{}}}",
+                start.elapsed().as_secs_f64() * 1000.
+            );
         }
     }
 }

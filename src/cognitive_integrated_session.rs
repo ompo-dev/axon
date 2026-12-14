@@ -6,6 +6,7 @@ use crate::{
     cognitive_graph_memory::{GraphMemory, Matches},
     cognitive_hierarchy::Failure,
     cognitive_pathways::{PathMode, PathStats, Pathways},
+    cognitive_realization::Realizer,
     cognitive_relational_tissue::Tissue,
     cognitive_semantic_frames::FrameBank,
     cognitive_semantic_graph::GraphBank,
@@ -56,6 +57,7 @@ pub struct IntegratedSession<'a> {
     frames: Option<&'a FrameBank>,
     contextual: bool,
     graphs: Option<(&'a GraphBank, GraphMemory)>,
+    realizer: Option<&'a Realizer>,
 }
 impl<'a> IntegratedSession<'a> {
     pub fn new(
@@ -86,6 +88,7 @@ impl<'a> IntegratedSession<'a> {
             frames: None,
             contextual: false,
             graphs: None,
+            realizer: None,
         };
         s.rebuild_reasoning();
         Ok(s)
@@ -202,6 +205,37 @@ impl<'a> IntegratedSession<'a> {
     }
     pub fn graph_stats(&self) -> Option<(usize, usize, u64, u64)> {
         self.graphs.as_ref().map(|(_, index)| index.stats())
+    }
+    pub fn with_realizer(mut self, realizer: &'a Realizer) -> Self {
+        self.realizer = Some(realizer);
+        self
+    }
+    /// Reformulate a specific retained observation. The caller receives
+    /// no synthetic facts when the parser or verifier cannot support it.
+    pub fn reformulate_report(
+        &self,
+        id: &str,
+        scope: u32,
+        speaker: &str,
+    ) -> Result<Option<String>, Failure> {
+        let Some(realizer) = self.realizer else {
+            return Ok(None);
+        };
+        let Some((parser, _)) = &self.graphs else {
+            return Ok(None);
+        };
+        let Some(t) = self.memory.turns().iter().find(|t| {
+            t.id == id
+                && (scope == 0 || t.session == scope)
+                && (speaker.is_empty() || t.speaker == speaker)
+        }) else {
+            return Ok(None);
+        };
+        let text = crate::cognitive_graph_memory::terminal(&t.text, '.');
+        if text.split_whitespace().last() != Some(".") {
+            return Ok(None);
+        }
+        realizer.paraphrase(&text, parser)
     }
     pub fn with_contextual_memory(mut self) -> Self {
         self.contextual = true;
