@@ -146,6 +146,62 @@ impl Growth {
     pub fn stats(&self) -> Stats {
         self.stats
     }
+    /// Select an authorized intervention while acquiring a rule. Prefer
+    /// under-observed inputs and informative one-bit contrasts. No feedback
+    /// is consumed here; validation and drift monitoring use the caller's
+    /// independent stream instead of this acquisition policy.
+    pub fn suggest(&self, id: u16, offers: &[u8]) -> Result<Option<u8>, Failure> {
+        if offers.len() > 256 {
+            return Err(Failure::Budget);
+        }
+        let Some(c) = self.cells.get(&id) else {
+            return Ok(offers.first().copied());
+        };
+        if c.active.is_some() || c.trial.is_some() {
+            return Ok(None);
+        }
+        let count = |x: u8| {
+            let v = c.hist[x as usize];
+            u32::from(v[0]) + u32::from(v[1])
+        };
+        Ok(offers.iter().copied().min_by_key(|&x| {
+            let neighbours = (0..8).filter(|&i| count(x ^ (1 << i)) > 0).count();
+            (count(x), std::cmp::Reverse(neighbours), x)
+        }))
+    }
+    /// Alternative experimental policy: balance observed pairs of input
+    /// coordinates instead of clustering around already seen neighbours.
+    pub fn suggest_balanced(&self, id: u16, offers: &[u8]) -> Result<Option<u8>, Failure> {
+        if offers.len() > 256 {
+            return Err(Failure::Budget);
+        }
+        let Some(c) = self.cells.get(&id) else {
+            return Ok(offers.first().copied());
+        };
+        if c.active.is_some() || c.trial.is_some() {
+            return Ok(None);
+        }
+        let masks: Vec<_> = (0..=255u8).filter(|m| m.count_ones() == 2).collect();
+        let mut groups = [[0u32; 4]; 28];
+        for (x, v) in c.hist.iter().enumerate() {
+            let n = u32::from(v[0]) + u32::from(v[1]);
+            if n == 0 {
+                continue;
+            }
+            for (i, &m) in masks.iter().enumerate() {
+                groups[i][project(x as u8, m)] += n;
+            }
+        }
+        Ok(offers.iter().copied().min_by_key(|&x| {
+            let score: u32 = masks
+                .iter()
+                .enumerate()
+                .map(|(i, &m)| groups[i][project(x, m)])
+                .sum();
+            let n = c.hist[x as usize];
+            (score, u32::from(n[0]) + u32::from(n[1]))
+        }))
+    }
     fn fit(c: &Cell, max: u8, s: &mut Stats) -> Option<Rule> {
         s.fits += 1;
         let rows: Vec<_> = c

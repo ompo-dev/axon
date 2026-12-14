@@ -15,6 +15,8 @@ pub mod cognitive_cycle;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_dialogue;
 #[cfg(feature = "curriculum")]
+pub mod cognitive_span_reader;
+#[cfg(feature = "curriculum")]
 pub mod cognitive_hierarchy;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_sensory;

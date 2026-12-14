@@ -39,6 +39,13 @@ enum Command {
         question: String,
         k: usize,
     },
+    AskAt {
+        cutoff: String,
+        scope: u32,
+        speaker: String,
+        question: String,
+        k: usize,
+    },
     Snapshot,
     Stats,
     PathStats,
@@ -77,7 +84,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(f) = &frames {
         s = s.with_frames(f);
     }
-    if std::env::var("AXON_CONTEXTUAL_MEMORY").as_deref() == Ok("1") {
+    let contextual = std::env::var("AXON_CONTEXTUAL_MEMORY").as_deref() == Ok("1");
+    if contextual {
         s = s.with_contextual_memory();
     }
     let stdin = io::stdin();
@@ -108,6 +116,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Ok(v) => serde_json::to_value(v)?,
                 Err(_) => json!({"error":"query rejected"}),
             },
+            Ok(Command::AskAt {
+                cutoff,
+                scope,
+                speaker,
+                question,
+                k,
+            }) => match s.ask_at(&cutoff, scope, &speaker, &question, k) {
+                Ok(v) => serde_json::to_value(v)?,
+                Err(_) => json!({"error":"query rejected"}),
+            },
             Ok(Command::Snapshot) => match s.snapshot() {
                 Ok(v) => serde_json::from_slice(&v)?,
                 Err(_) => json!({"error":"snapshot rejected"}),
@@ -123,6 +141,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .with_paths(mode);
                 if let Some(f) = &frames {
                     s = s.with_frames(f);
+                }
+                if contextual {
+                    s = s.with_contextual_memory();
                 }
                 json!({"ok":true})
             }

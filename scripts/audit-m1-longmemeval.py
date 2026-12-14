@@ -9,6 +9,7 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 import time
 from urllib.request import urlopen
 
@@ -37,10 +38,12 @@ def source():
 
 
 def main():
-    out=ROOT/'pilot.json';assert not out.exists()
+    reserve='--reserve' in sys.argv
+    out=ROOT/('reserve.json' if reserve else 'pilot.json');assert not out.exists()
     data=source();assert len(data)==500
-    rows=sorted((r for r in data if not r['question_id'].endswith('_abs')),key=lambda r:hashlib.sha256(r['question_id'].encode()).digest())[:64]
-    assert len(rows)==64
+    ordered=sorted((r for r in data if not r['question_id'].endswith('_abs')),key=lambda r:hashlib.sha256(r['question_id'].encode()).digest())
+    rows=ordered[64:] if reserve else ordered[:64]
+    assert len(rows)==(406 if reserve else 64)
     tissue=a.a.t.ROOT/'tissue.axti';assert hashlib.sha256(tissue.read_bytes()).hexdigest()=='994a6bc21f650360c1c8074503c88b1af7b09a6424d83655dd1e0f6b03920555'
     exe=Path.home()/'OneDrive/Documents/GitHub/axon/target/release/examples/conversation_memory_probe.exe'
     results=[]
@@ -52,12 +55,15 @@ def main():
                 key=f'{i}:{j}';by_turn[key]=sid
                 turns.append(dict(id=key,session=i,speaker=t['role'],text=t['content'],date=date))
         gold=set(r['answer_session_ids']);assert gold and gold<=set(ids)
-        snap=ROOT/'scratch.json'
+        snap=ROOT/('scratch-reserve.json' if reserve else 'scratch.json')
         # The model accepts at most 4096 turns and 32768 bytes per turn.
         # Preserve the denominator: an over-budget history is a refusal.
         reason=None
         if len(turns)>4096 or any(len(t['text'].encode())>32768 for t in turns):reason='memory_budget'
         if sum(sum(len(t[k].encode()) for k in ('id','speaker','text','date')) for t in turns)>4*1024*1024:reason='memory_budget'
+        # Preserve unsupported histories in the denominator, rather than
+        # silently cleaning control characters rejected by the Rust codec.
+        if any((ord(c)<32 or 127<=ord(c)<=159) and ord(c) not in (9,10,13) for t in turns for k in ('speaker','text','date') for c in t[k]):reason='invalid_control_character'
         if not reason:snap.write_text(json.dumps(dict(version=1,turns=turns),ensure_ascii=False,separators=(',',':')),encoding='utf8')
         for mode in ('baseline','contextual'):
             if reason:

@@ -419,6 +419,20 @@ impl<'a> EvidenceIndex<'a> {
     }
 }
 impl DialogueMemory {
+    /// Historical prefix of the currently corrected observation sequence.
+    /// This is event order, not wall-clock time or an audit of past revisions.
+    pub(crate) fn through(&self, id: &str) -> Option<Self> {
+        let end = self.turns.iter().position(|t| t.id == id)? + 1;
+        let mut m = Self::default();
+        for (t, &size) in self.turns[..end].iter().zip(&self.sizes[..end]) {
+            m.raw_bytes += raw_size(t);
+            m.encoded_bytes += size + usize::from(!m.turns.is_empty());
+            m.sizes.push(size);
+            m.ids.insert(t.id.clone());
+            m.turns.push(t.clone());
+        }
+        Some(m)
+    }
     pub(crate) fn scoped(&self, session: u32) -> Self {
         let mut m = Self::default();
         for (t, &size) in self

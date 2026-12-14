@@ -1,0 +1,342 @@
+//! Acquired extractive response proposals. A returned span is an observation,
+//! not a verified answer. No token generator or foreign model is executed.
+use crate::cognitive_hierarchy::Failure;
+use std::collections::BTreeSet;
+const BINS: usize = 32768;
+const MAX_TOKENS: usize = 1024;
+const MAX_SPAN: usize = 12;
+
+struct Token {
+    start: usize,
+    end: usize,
+    word: String,
+    shape: &'static str,
+}
+fn tokens(text: &str) -> Vec<Token> {
+    let mut result = Vec::new();
+    let mut start = None;
+    for (i, c) in text
+        .char_indices()
+        .chain(std::iter::once((text.len(), ' ')))
+    {
+        if c.is_alphanumeric() {
+            start.get_or_insert(i);
+        } else if let Some(s) = start.take() {
+            let raw = &text[s..i];
+            let shape = if raw.chars().any(char::is_numeric) {
+                "number"
+            } else if raw.chars().next().is_some_and(char::is_uppercase) {
+                "capital"
+            } else {
+                "word"
+            };
+            result.push(Token {
+                start: s,
+                end: i,
+                word: raw.to_lowercase(),
+                shape,
+            });
+        }
+    }
+    result
+}
+fn hash(parts: &[&str]) -> usize {
+    let mut h = 14695981039346656037u64;
+    for p in parts {
+        for b in p.bytes().chain(std::iter::once(255)) {
+            h = (h ^ u64::from(b)).wrapping_mul(1099511628211);
+        }
+    }
+    h as usize % BINS
+}
+type Features = Vec<usize>;
+struct Input {
+    tokens: Vec<Token>,
+    start: Vec<Features>,
+    end: Vec<Features>,
+    length: Vec<Features>,
+    null: Features,
+}
+impl Input {
+    fn build(question: &str, history: &str, text: &str) -> Result<Self, Failure> {
+        if question.len() > 8192 || history.len() > 8192 || text.len() > 32768 {
+            return Err(Failure::Budget);
+        }
+        let ts = tokens(text);
+        let q = tokens(question);
+        let h = tokens(history);
+        if ts.len() > MAX_TOKENS || q.len() > 128 || h.len() > 128 {
+            return Err(Failure::Budget);
+        }
+        if q.is_empty() {
+            return Err(Failure::Invalid);
+        }
+        let cue = q[0].word.as_str();
+        let cue2 = q.get(1).map_or("", |t| t.word.as_str());
+        let qs: BTreeSet<_> = q.iter().map(|t| t.word.as_str()).collect();
+        let hs: BTreeSet<_> = h.iter().map(|t| t.word.as_str()).collect();
+        let n = ts.len();
+        let matches: Vec<_> = ts.iter().map(|t| qs.contains(t.word.as_str())).collect();
+        let history_matches: Vec<_> = ts.iter().map(|t| hs.contains(t.word.as_str())).collect();
+        let mut start = Vec::with_capacity(n);
+        let mut end = Vec::with_capacity(n);
+        for (i, t) in ts.iter().enumerate() {
+            let prev = i.checked_sub(1).map_or("", |j| ts[j].word.as_str());
+            let next = ts.get(i + 1).map_or("", |t| t.word.as_str());
+            let left = matches[i.saturating_sub(6)..i]
+                .iter()
+                .filter(|&&x| x)
+                .count();
+            let right = matches[i + 1..(i + 7).min(n)]
+                .iter()
+                .filter(|&&x| x)
+                .count();
+            let nearby = history_matches[i.saturating_sub(6)..(i + 7).min(n)]
+                .iter()
+                .filter(|&&x| x)
+                .count();
+            let position = (i * 8 / n.max(1)).to_string();
+            let left = left.to_string();
+            let right = right.to_string();
+            let nearby = nearby.to_string();
+            let matched = if matches[i] { "match" } else { "new" };
+            let before = if i > 0 && matches[i - 1] {
+                "match"
+            } else {
+                "new"
+            };
+            let after = if i + 1 < n && matches[i + 1] {
+                "match"
+            } else {
+                "new"
+            };
+            for (side, features) in [("s", &mut start), ("e", &mut end)] {
+                let mut f = vec![
+                    hash(&[side, "bias"]),
+                    hash(&[side, "word", &t.word]),
+                    hash(&[side, "prev", prev]),
+                    hash(&[side, "next", next]),
+                    hash(&[side, "shape", t.shape]),
+                    hash(&[side, cue, "shape", t.shape]),
+                    hash(&[side, cue, "word", &t.word]),
+                    hash(&[side, cue, "prev", prev]),
+                    hash(&[side, cue, "next", next]),
+                    hash(&[side, cue, cue2, "shape", t.shape]),
+                    hash(&[side, "pos", &position]),
+                    hash(&[side, cue, "pos", &position]),
+                    hash(&[side, "overlap", matched]),
+                    hash(&[side, cue, "overlap", matched]),
+                    hash(&[side, cue, "before", before]),
+                    hash(&[side, cue, "after", after]),
+                    hash(&[side, "left", &left]),
+                    hash(&[side, "right", &right]),
+                    hash(&[side, cue, "left", &left]),
+                    hash(&[side, cue, "right", &right]),
+                ];
+                if !h.is_empty() {
+                    f.push(hash(&[side, "history", &nearby]));
+                    f.push(hash(&[side, cue, "history", &nearby]));
+                }
+                features.push(f);
+            }
+        }
+        let length = (1..=MAX_SPAN)
+            .map(|n| {
+                let k = n.to_string();
+                vec![
+                    hash(&["length", &k]),
+                    hash(&["length", cue, &k]),
+                    hash(&["length", cue, cue2, &k]),
+                ]
+            })
+            .collect();
+        let coverage = qs
+            .iter()
+            .filter(|&&w| ts.iter().any(|t| t.word == w))
+            .count()
+            * 8
+            / qs.len().max(1);
+        let null = vec![
+            hash(&["null", "bias"]),
+            hash(&["null", cue]),
+            hash(&["null", cue, cue2]),
+            hash(&["null", "coverage", &coverage.to_string()]),
+            hash(&["null", cue, &coverage.to_string()]),
+        ];
+        Ok(Self {
+            tokens: ts,
+            start,
+            end,
+            length,
+            null,
+        })
+    }
+    fn features(&self, span: Option<(usize, usize)>) -> Vec<usize> {
+        if let Some((i, j)) = span {
+            self.start[i]
+                .iter()
+                .chain(&self.end[j])
+                .chain(&self.length[j - i])
+                .copied()
+                .collect()
+        } else {
+            self.null.clone()
+        }
+    }
+}
+
+#[derive(serde::Serialize, Debug, PartialEq, Eq)]
+pub struct Proposal {
+    pub start: usize,
+    pub end: usize,
+    pub text: String,
+    pub margin: i32,
+}
+pub struct Reader {
+    weights: Vec<i32>,
+}
+impl Default for Reader {
+    fn default() -> Self {
+        Self {
+            weights: vec![0; BINS],
+        }
+    }
+}
+impl Reader {
+    fn sum(&self, f: &[usize]) -> i32 {
+        f.iter().map(|&i| self.weights[i]).sum()
+    }
+    fn best(&self, input: &Input) -> (Option<(usize, usize)>, i32) {
+        let start: Vec<_> = input.start.iter().map(|f| self.sum(f)).collect();
+        let end: Vec<_> = input.end.iter().map(|f| self.sum(f)).collect();
+        let length: Vec<_> = input.length.iter().map(|f| self.sum(f)).collect();
+        let mut best = (None, i32::MIN);
+        let null = self.sum(&input.null);
+        for (i, &s) in start.iter().enumerate() {
+            for (j, &e) in end.iter().enumerate().skip(i).take(MAX_SPAN) {
+                let score = s + e + length[j - i];
+                if score > best.1 {
+                    best = (Some((i, j)), score);
+                }
+            }
+        }
+        if best.0.is_none() {
+            (None, i32::MIN)
+        } else {
+            (best.0, best.1 - null)
+        }
+    }
+    /// Learn only an exact observed span or an explicitly supervised refusal.
+    /// Non-extractive answer labels are unsupported, never converted to facts.
+    pub fn learn(
+        &mut self,
+        question: &str,
+        history: &str,
+        text: &str,
+        answer: Option<&str>,
+    ) -> Result<bool, Failure> {
+        let input = Input::build(question, history, text)?;
+        let gold = if let Some(answer) = answer {
+            let a = tokens(answer);
+            if a.is_empty() || a.len() > MAX_SPAN {
+                return Ok(false);
+            }
+            let Some(i) = input
+                .tokens
+                .windows(a.len())
+                .position(|w| w.iter().zip(&a).all(|(x, y)| x.word == y.word))
+            else {
+                return Ok(false);
+            };
+            Some((i, i + a.len() - 1))
+        } else {
+            None
+        };
+        let (pred, margin) = self.best(&input);
+        let pred = if margin > 0 { pred } else { None };
+        let same = match (gold, pred) {
+            (Some((i, j)), Some((a, b))) => input.tokens[i..=j]
+                .iter()
+                .map(|t| &t.word)
+                .eq(input.tokens[a..=b].iter().map(|t| &t.word)),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            for (span, delta) in [(gold, 1), (pred, -1)] {
+                for i in input.features(span) {
+                    self.weights[i] = (self.weights[i] + delta).clamp(-100_000, 100_000);
+                }
+            }
+        }
+        Ok(true)
+    }
+    /// Expose the best span and its score relative to refusal. The caller
+    /// selects a threshold calibrated on separate experiences.
+    pub fn propose(
+        &self,
+        question: &str,
+        history: &str,
+        text: &str,
+    ) -> Result<Option<Proposal>, Failure> {
+        let input = Input::build(question, history, text)?;
+        let (span, margin) = self.best(&input);
+        Ok(span.map(|(i, j)| {
+            let start = input.tokens[i].start;
+            let end = input.tokens[j].end;
+            Proposal {
+                start,
+                end,
+                text: text[start..end].to_owned(),
+                margin,
+            }
+        }))
+    }
+    pub fn checkpoint(&self) -> Vec<u8> {
+        let mut b = b"AXSR0001".to_vec();
+        for &v in &self.weights {
+            b.extend(v.to_le_bytes());
+        }
+        b
+    }
+    pub fn restore(b: &[u8]) -> Result<Self, Failure> {
+        if b.len() != 8 + 4 * BINS || !b.starts_with(b"AXSR0001") {
+            return Err(Failure::Invalid);
+        }
+        let weights: Vec<_> = b[8..]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&v| i32::from_le_bytes(v))
+            .collect();
+        if weights.iter().any(|&v| !(-100_000..=100_000).contains(&v)) {
+            return Err(Failure::Invalid);
+        }
+        Ok(Self { weights })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn exact_span_and_checkpoint() {
+        let mut r = Reader::default();
+        let q = "What is the code?";
+        let text = "The code is 720. The sky is blue.";
+        for _ in 0..8 {
+            assert!(r.learn(q, "", text, Some("720")).unwrap());
+        }
+        let p = r.propose(q, "", text).unwrap().unwrap();
+        assert_eq!(p.text, "720");
+        assert_eq!(&text[p.start..p.end], p.text);
+        assert!(p.margin > 0);
+        let b = r.checkpoint();
+        assert_eq!(
+            Reader::restore(&b).unwrap().propose(q, "", text).unwrap(),
+            Some(p)
+        );
+        assert!(Reader::restore(&b[..b.len() - 1]).is_err());
+        assert!(!r.learn(q, "", text, Some("absent")).unwrap());
+    }
+}

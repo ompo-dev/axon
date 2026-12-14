@@ -184,6 +184,38 @@ impl<'a> IntegratedSession<'a> {
     pub fn stats(&self) -> (usize, u64, u64) {
         (self.memory.turns().len(), self.builds, self.replays)
     }
+    /// Resolve a query at an explicit observed event, without looking at
+    /// later turns or modifying the live session. Corrections/retractions
+    /// apply to the reconstructed history, not to a revision-time ledger.
+    pub fn ask_at(
+        &self,
+        cutoff: &str,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        k: usize,
+    ) -> Result<Response, Failure> {
+        if cutoff.len() > 128 || question.len() > 8192 || speaker.len() > 256 || k > 64 {
+            return Err(Failure::Budget);
+        }
+        let Some(memory) = self.memory.through(cutoff) else {
+            return Ok(Response::Unknown {
+                scope,
+                reason: "unknown_cutoff",
+            });
+        };
+        let mut past = Self::new(
+            memory,
+            self.tissue,
+            self.grammar,
+            self.program,
+            self.projection,
+            self.reasoning_scope,
+        )?;
+        past.frames = self.frames;
+        past.contextual = self.contextual;
+        past.ask(scope, speaker, question, k)
+    }
     pub fn ask(
         &mut self,
         scope: u32,

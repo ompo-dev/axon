@@ -14,6 +14,11 @@ impl Random {
     }
 }
 fn main() {
+    let v2 = std::env::args().any(|a| a == "--active-v2");
+    if v2 || std::env::args().any(|a| a == "--active") {
+        active(v2);
+        return;
+    }
     if std::env::args().any(|a| a == "--batch") {
         batch();
         return;
@@ -131,6 +136,85 @@ fn main() {
                 println!(
                     "{{\"noise\":{noise},\"arity\":{arity},\"mode\":\"{mode}\",\"correct\":{correct},\"wrong\":{wrong},\"unknown\":{unknown},\"reserve\":{reserve},\"reserve_n\":24576,\"exact_phases\":{exact},\"phases\":96,\"false_admissions\":{false_admissions},\"reuse\":{reuse},\"mean_bytes\":{},\"fits\":{fits},\"projections\":{projections},\"ms\":{elapsed}}}",
                     bytes as f64 / 32.
+                );
+            }
+        }
+    }
+}
+fn active(v2: bool) {
+    // Same offered interventions and independent noise in each policy.
+    // Every candidate is evaluated exhaustively against the hidden clean law.
+    for arity in [2u32, 3, 4, 5] {
+        for noise in [0, 2, 5] {
+            for use_active in [false, true] {
+                let mut exact = 0;
+                let mut wrong = 0;
+                let mut unknown = 0;
+                let mut first = 0u64;
+                let mut reused = 0;
+                let mut choices = 0;
+                let mut elapsed = 0.;
+                for seed in 0..64u64 {
+                    let mut rng = Random(
+                        if v2 { 73_194_321 } else { 49_391_219 }
+                            + seed * 71_311
+                            + u64::from(arity) * 13_007,
+                    );
+                    let mut mask = 0u8;
+                    while mask.count_ones() < arity {
+                        mask |= 1 << (rng.next() % 8);
+                    }
+                    let law = |x: u8, phase: usize| {
+                        (!(x & mask).count_ones().is_multiple_of(2)) ^ (phase == 1)
+                    };
+                    let mut g = Growth::new(4).unwrap();
+                    let start = Instant::now();
+                    for phase in 0..3 {
+                        let mut admitted = None;
+                        for step in 0..512 {
+                            let offers: [u8; 16] = std::array::from_fn(|_| rng.next() as u8);
+                            let x = if use_active {
+                                if let Some(x) = if v2 {
+                                    g.suggest_balanced(0, &offers)
+                                } else {
+                                    g.suggest(0, &offers)
+                                }
+                                .unwrap()
+                                {
+                                    choices += 1;
+                                    x
+                                } else {
+                                    offers[0]
+                                }
+                            } else {
+                                offers[0]
+                            };
+                            g.observe(0, x, law(x, phase) ^ (rng.next() % 100 < noise))
+                                .unwrap();
+                            if admitted.is_none()
+                                && g.rule(0).is_some()
+                                && (0..=255).all(|x| g.predict(0, x) == Some(law(x, phase)))
+                            {
+                                admitted = Some(step + 1);
+                            }
+                        }
+                        first += admitted.unwrap_or(512);
+                        let mut good = 0;
+                        for x in 0..=255 {
+                            match g.predict(0, x) {
+                                Some(v) if v == law(x, phase) => good += 1,
+                                Some(_) => wrong += 1,
+                                None => unknown += 1,
+                            }
+                        }
+                        exact += usize::from(good == 256);
+                    }
+                    elapsed += start.elapsed().as_secs_f64() * 1000.;
+                    reused += g.stats().reuses;
+                }
+                println!(
+                    "{{\"arity\":{arity},\"noise\":{noise},\"active\":{use_active},\"phases\":192,\"exact\":{exact},\"wrong\":{wrong},\"unknown\":{unknown},\"mean_first_exact_or_budget\":{},\"reuses\":{reused},\"choices\":{choices},\"ms\":{elapsed}}}",
+                    first as f64 / 192.
                 );
             }
         }

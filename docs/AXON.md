@@ -14724,6 +14724,120 @@ Recibos SHA256 `.axon-memory/`:
 `m1-natural-dialogue-20261214/memory-efficiency-v1.json` 448f8ba2c703f559cf8483a6eb19be629b1989fb04ab97a6bf8fcac8dadc7fd4;
 `m1-longmemeval-s-pilot-v1/pilot.json` f58cddff229328e0a3fb3adfd88cd4c277187d33f90f6a7cc602e43b127f108f.
 
+### 14.130 M1: memoria temporal, exploracao ativa, circuitos de todas camadas e leitura conversacional (2026-12-14)
+
+`IntegratedSession::ask_at` e JSONL `ask_at` recebem id de observacao
+como corte inclusivo na ordem canonica. Constroem uma visao prefixada
+da memoria corrigida, reconstroem raciocinio e indice com contratos
+anteriores, sem consultar turnos futuros nem modificar cache/estado vivo.
+Revisoes e retracoes atuais aplicam-se retroativamente ao prefixo;
+nao e ledger bitemporal, interpretacao de datas ou inferencia livre.
+ID ausente/retratado -> Unknown; mesmos budgets da consulta normal.
+Corrigido reset do probe que perdia modo contextual opt-in.
+`audit-m1-temporal-prefix.py`:32 mundos, seeds731201..731232,48 eventos
+por mundo,32 consultas por etapa inicial/revisao/retracao; oraculo
+Python independente sobre entidades/locais.3072/3072 respostas/recusas
+corretas com proveniencia, isolamento de futuro/escopo, id ausente e
+imutabilidade de stats. Mediana IPC46.4us. Formas de linguagem herdadas,
+nao novos mecanismos de linguagem ou inferencia de datas.
+
+LongMemEval-S 14.129: executada a reserva congelada de406 perguntas
+nao-abstencao restantes (64 piloto anteriores;30 abstencao ainda nao
+avaliadas). Primeira tentativa interrompida pelo codec em historia com
+U+008F/U+0090; protocolo corrigido para contabilizar toda recusa sem
+limpar ou truncar entrada.17/406 recusas por politica (13 controles,
+4 limites de memoria). Sem alterar os modelos ou escolher pelo teste.
+All@5/all@10 de sessoes nos primeiros turnos: baseline274/324,
+contextual269/315, ambos hit5=368. Temporal64/77 vs61/75 de107;
+multi-session43/67 vs42/64 de104; update54/62 vs52/59 de66.
+Total piloto+reserva470:323/380 baseline e317/372 contextual.
+Resultado negativo para promocao contextual; recuperacao nao e QA.
+
+`Growth::suggest` (opt-in, apenas durante aquisicao, nao durante
+validacao ou regra ativa) seleciona entre ate256 ofertas autorizadas,
+sem receber resultado. V1 novidade+vizinhanca: seed49391219,64 mundos
+por aridade/ruido,512 passos por fase,3 fases,16 ofertas/passo. Com2%
+ruido, aridade3/4, media do primeiro acerto exaustivo ou budget
+121.70/163.65 ->192.52/215.76 passos; cobertura final192/192 ->189/192
+e192/192 ->192/192. Rejeitada como politica default.
+V2 `suggest_balanced`: minimiza contagens de padroes sobre28 pares
+de coordenadas, depois contagem do input; empate ordem da oferta.
+Reserva seed73194321, mesmo protocolo, sem ajuste do validador.
+Com2%, media passos para primeiro acerto exaustivo ou budget:
+aridade2 67.93->67.27;3 123.01->106.99;4 160.97->140.80;
+todas192/192 fases em cada modo. Com5%,3 130.91->117.71,
+4 172.18->153.47, cobertura190/192 e187/192 inalterada. Paridade5
+fora da classe:0/192 fases exatas e nenhuma emissao final em todos
+ruidos/ambas politicas, nao garantia universal. Custo computacional
+2% aridade4 7.7669->20.2212ms (inclui loop+avaliacao), negativo5
+31.1315->308.2406ms. Menos experiencias, mais CPU; opt-in, nao
+autonomia irrestrita. Nenhuma mudanca no default passivo.
+
+Digestao estatica de circuitos: Qwen3 technical report
+https://arxiv.org/abs/2505.09388, QK/OV
+https://transformer-circuits.pub/2021/framework/ e FFN key/value
+https://aclanthology.org/2021.emnlp-main.446/. Inspiracao, nao reproducao
+nem interpretabilidade causal. `audit-m1-all-layer-digestion.py` toca
+310/310 tensores GGUF fixado, inclui normas,28 camadas,448 cabecas
+QK/OV (16 Q/8 KV por camada),86016 unidades gate/up/down,512 ancoras
+aleatorias seed591883. Embedding43436/151936 linhas (vocabulario
+alfabetico anterior), nao todos os parametros do embedding. Projecoes
+estaticas dos pesos, top8 indices, contagens inteiras, sem forward
+sequencial, RoPE, atencao contextual/softmax ou geracao. Artefato
+comprimido `circuits.npz`7865459 B em19.1497s, inclui catalogo por
+cabeca/unidade e controle permutado, nenhum tensor neural original.
+MEN test novo (1000 pares,866 cobertos), fonte fixada rev
+4e8c1d740ef859b1f03cf61032422dac93ed0c5f, blob
+ab2ad616e2c7c69c5842cddb112e32febd49bb40, lida apos congelamento.
+Spearman: tecido2048 anterior .40599, ancoras512 .33314, embedding
+original .63226 (controle offline), QK .18975 (null -.03842), OV
+.22567 (null .02388), MLP .18887 (null -.03439), combinado .21727
+(null -.02056), tecido anterior+combinado .35760 (prior+null .42203).
+Existe sinal estatistico acima do controle embaralhado nos canais,
+mas nenhuma melhoria sobre tecido anterior na combinacao fixa.
+Nao promovido ao runtime. Nao digestao funcional integral Qwen.
+
+Leitura conversacional extrativa: CoQA https://aclanthology.org/Q19-1016/,
+fonte HF stanfordnlp/coqa rev0d9e9952f1ef6e5415492d3d84b5873259137e3c.
+`cognitive_span_reader.rs`: perceptron esparso32768 pesos inteiros,
+features genericas de limites de spans, formas lexicais, pergunta e
+ate2 perguntas anteriores (sem respostas-gold). Candidatos de1..12
+tokens, limite1024 tokens de contexto, proposta com offsets byte e
+margem relativa a recusa. Aprende span supervisionado ou recusa,
+nao gera texto novo; nao interpretar proposta como verdade.
+AXSR0001 131080 B, decoder validado, probe nativo. Isolado, nao
+integrado ao IntegratedSession nem promovido ao runtime default.
+`audit-m1-coqa-reader.py`: primeira tentativa detectou sobreposicao
+exata de historias train/dev antes de treinar; deduplicou por hash e
+excluiu34 historias train presentes no dev.256 historias fit3899
+perguntas,64 cal1029,96 dev oficial1535;3 epocas em cada politica,
+7911 aprendidas (exposicoes, nao exemplos unicos),3753 nao suportadas
+(inclui sim/nao),33 recusas treino. Cal escolheu limiar por F1 primario;
+teste completo preserva denominador, sem gold de turno anterior.
+Sem historico51/1535 exatos, F1 .09006,1535 emissoes,1484 erradas;
+com historico59/1535, F1 .08089,1475 emissoes,1418 erradas.
+Controle frase lexical0/1535, F1 .07947. Apenas13 respostas unknown
+gold,0/2 recuperadas. Limiar sem historico -1000000, com historico4:
+calibracao inadequada para respostas confiaveis. Medianas IPC262.3/
+324.3us, paridade de restart16/16 por politica e offsets verificados.
+Metricas primarias, nao F1 oficial multi-reference CoQA. Resultado
+REPROVADO; nenhuma promocao a conversacao natural. Sem Qwen novo
+controle ou avaliacao cega de geracao. Modelo local nao distribuido.
+
+QA:310 testes biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy lib+3 exemplos -D warnings; minimal lib check; release integrated,
+growth e span_reader; auditorias acima. Nao suite integral de integracao,
+energia ou conclusao dos gates. M1 ABERTO; M2 nao iniciado. Aumentar
+cobertura de tensores nao prova preservacao de capacidades; ganho em
+experimentos discretos nao resolve semantica/conversa aberta.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-babi-state-20261214/temporal-prefix-v1.json` f023055ad2d18bc1706512f168d8e70d41a4d1adfea8f4b2f561bf32de28a1da;
+`m1-longmemeval-s-pilot-v1/reserve.json` 0e013cb594ef5b57ab70a02ed419c7f573669fd1d6a036383e6937a3c33310bf;
+`m1-all-layer-digestion-v1/circuits.npz` f2176c3f549f83b38f150edf055a47f58efac62ce8d37cb3ffd46486b9cb15a3;
+`m1-all-layer-digestion-v1/evaluation.json` 3e075a689074a8b3aa9553109e0a51793f7a51a7ea630c84e24a09ab3419c83c;
+`m1-coqa-reader-v1/campaign.json` 54b73f8ba775905c1feb9b3402185cbb3abad6739c66db89be9ea0c4acb08a97.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
