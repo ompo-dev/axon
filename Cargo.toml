@@ -99,6 +99,16 @@ name = "grounded_hierarchy_probe"
 path = "examples/grounded_hierarchy_probe.rs"
 required-features = ["curriculum"]
 
+[[example]]
+name = "adaptive_causal_probe"
+path = "examples/adaptive_causal_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "compositional_language_probe"
+path = "examples/compositional_language_probe.rs"
+required-features = ["curriculum"]
+
 [[bin]]
 name = "axon-uic-curriculum-lab"
 path = "src/bin/axon_uic_curriculum_lab.rs"

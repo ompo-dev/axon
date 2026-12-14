@@ -152,6 +152,125 @@ pub fn discover_action_checked(
     Ok((action, calls))
 }
 
+/// Learn sparse deterministic mechanisms from counterexamples. Instead of
+/// perturbing every variable at every anchor, compare a proposed local truth
+/// table with observed anchor outcomes. A disagreement gives a witness pair;
+/// bisect the differing coordinates until a new relevant input is isolated.
+/// Separate validation is never used to repair the candidate. Completeness
+/// remains conditional on the sampled anchors and validation, not a theorem
+/// for arbitrary hidden functions. All physical queries are budgeted.
+pub fn discover_action_adaptive(
+    n: usize,
+    anchors: &[u32],
+    validation: &[u32],
+    budget: usize,
+    mut observe: impl FnMut(u32) -> Result<u32, Failure>,
+) -> Result<(Action, usize), Failure> {
+    if n == 0
+        || n > MAX_CONCEPTS
+        || anchors.is_empty()
+        || validation.is_empty()
+        || budget > 1_000_000
+        || anchors.iter().chain(validation).any(|&x| x & !mask(n) != 0)
+    {
+        return Err(Failure::Invalid);
+    }
+    let mut cache = HashMap::<u32, u32>::new();
+    let mut calls = 0usize;
+    let mut query = |x: u32| -> Result<u32, Failure> {
+        if let Some(&y) = cache.get(&x) {
+            return Ok(y);
+        }
+        if calls >= budget {
+            return Err(Failure::Budget);
+        }
+        calls += 1;
+        let y = observe(x)?;
+        if y & !mask(n) != 0 {
+            return Err(Failure::Invalid);
+        }
+        cache.insert(x, y);
+        Ok(y)
+    };
+    let mut samples = Vec::with_capacity(anchors.len().min(budget));
+    let mut changed = 0u32;
+    for &x in anchors {
+        let y = query(x)?;
+        changed |= x ^ y;
+        samples.push((x, y));
+    }
+    let mut rules = Vec::new();
+    while changed != 0 {
+        let target = changed.trailing_zeros() as u8;
+        changed &= !(1 << target);
+        let mut deps = 0u32;
+        loop {
+            let inputs: Vec<u8> = (0..n)
+                .filter(|&j| deps & (1 << j) != 0)
+                .map(|j| j as u8)
+                .collect();
+            if inputs.len() > MAX_ARITY {
+                return Err(Failure::UnsupportedArity);
+            }
+            let mut table = 0u16;
+            for k in 0..1usize << inputs.len() {
+                let x = inputs
+                    .iter()
+                    .enumerate()
+                    .fold(0u32, |v, (i, &j)| v | ((((k >> i) & 1) as u32) << j));
+                table |= (((query(x)? >> target) & 1) as u16) << k;
+            }
+            let rule = Rule {
+                target,
+                inputs,
+                table,
+            };
+            let Some(&(x, y)) = samples
+                .iter()
+                .find(|&&(x, y)| rule.eval(x) != (y & (1 << target) != 0))
+            else {
+                rules.push(rule);
+                break;
+            };
+            let mut lo = x & deps;
+            let mut hi = x;
+            let bit = 1u32 << target;
+            let low = query(lo)? & bit;
+            let high = y & bit;
+            if low == high {
+                return Err(Failure::Inconsistent);
+            }
+            while (lo ^ hi).count_ones() > 1 {
+                let mut differing = lo ^ hi;
+                let mut half = 0u32;
+                for _ in 0..differing.count_ones() / 2 {
+                    let b = 1u32 << differing.trailing_zeros();
+                    half |= b;
+                    differing &= !b;
+                }
+                let mid = lo ^ half;
+                if query(mid)? & bit == low {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            let new = lo ^ hi;
+            if new == 0 || new & deps != 0 {
+                return Err(Failure::Inconsistent);
+            }
+            deps |= new;
+        }
+    }
+    let action = Action { rules };
+    for &x in validation {
+        if action.apply(x) != query(x)? {
+            return Err(Failure::Inconsistent);
+        }
+    }
+    Ok((action, calls))
+}
+
 /// Immutable model. Each component is a higher-order concept (causal closure)
 /// automatically derived from overlapping action supports. Independent
 /// components commute, so their plans can be composed without a Cartesian
@@ -473,6 +592,27 @@ impl<'a> SkillBook<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn adaptive_counterexamples_budget_and_validation() {
+        let law = |x: u32| (x & !8) | (u32::from(x & 7 == 7) << 3);
+        let inputs: Vec<_> = (0..16).collect();
+        let mut observed = std::collections::HashSet::new();
+        let (a, n) = discover_action_adaptive(4, &inputs, &inputs, 64, |x| {
+            assert!(observed.insert(x));
+            Ok(law(x))
+        })
+        .unwrap();
+        assert_eq!(n, 16);
+        assert!(inputs.iter().all(|&x| a.apply(x) == law(x)));
+        assert_eq!(
+            discover_action_adaptive(4, &[0], &[7], 64, |x| Ok(law(x))),
+            Err(Failure::Inconsistent)
+        );
+        assert_eq!(
+            discover_action_adaptive(4, &[0, 1], &[7], 1, |x| Ok(law(x))),
+            Err(Failure::Budget)
+        );
+    }
     #[test]
     fn discovers_three_way_dependency_and_independent_goals() {
         let a = |x: u32| x ^ (u32::from(x & 7 == 7) << 3);

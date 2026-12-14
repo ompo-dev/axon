@@ -1,6 +1,8 @@
 //! Experimental grounding boundary: raw sensory events -> acquired concepts ->
 //! cross-modal associations -> causal plans. Finite, closed-world contracts.
-use crate::cognitive_hierarchy::{Failure, Hierarchy, MAX_ACTIONS, Plan, discover_action_checked};
+use crate::cognitive_hierarchy::{
+    Failure, Hierarchy, MAX_ACTIONS, Plan, discover_action_adaptive, discover_action_checked,
+};
 use crate::cognitive_sensory::{Bits, Tissue, and, decode_limit, or};
 
 #[derive(Clone, Debug)]
@@ -205,7 +207,7 @@ impl GroundedPlanner {
         let mut learned = Vec::new();
         let mut calls = 0;
         for j in 0..actions {
-            let (a, n) = discover_action_checked(
+            let (a, n) = discover_action_adaptive(
                 grounding.first.len(),
                 anchors,
                 validation,

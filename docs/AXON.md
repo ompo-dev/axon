@@ -13389,6 +13389,132 @@ Recibos SHA256 `.axon-memory/`:
 `m1-grounded-hierarchy-paired-20261214.log` bc17f6395cfeeb2808a226acf1730b573e507b2e58fa801ae53cf94a0e8a9291;
 `m1-grounded-hierarchy-single-retest-20261214.log` 53beaa410b15fa4aa610aa5148d2db81838e1b0d143300a0c9a1a734ab709942.
 
+### 14.114 M1: descoberta adaptativa por contraexemplos e linguagem composicional adquirida (2026-12-14)
+
+Pesquisa: https://arxiv.org/abs/1706.06934 (juntas por membership queries),
+https://arxiv.org/abs/2602.16612 (abstracao causal composicional),
+https://doi.org/10.1007/s10458-025-09691-y (linguagem emergente),
+https://proceedings.mlr.press/v80/lake18a.html (SCAN),
+https://arxiv.org/abs/2003.05562 (sintese de regras),
+https://arxiv.org/abs/2309.16467 (CPG),
+https://papers.nips.cc/paper/2020/hash/12b1e42dc0746f22cf361267de07073f-Abstract.html
+(NeSS). Ha resultados anteriores de100% no SCAN; nao reivindicar
+recorde, prioridade cientifica ou equivalencia com inteligencia geral.
+
+`discover_action_adaptive` em `src/cognitive_hierarchy.rs`: memoriza
+respostas deterministicas de estados consultados; identifica alvos
+alterados nas ancoras; constroi tabelas nas dependencias conhecidas,
+busca contraexemplo nas observacoes e bissecta os bits discrepantes
+ate isolar uma nova dependencia. Max4 entradas, orcamento de consultas,
+validacao separada sem reparo a partir dela, recusa inconsistencias.
+O cache reduz consultas repetidas; comparacao usa sweep historico sem
+cache, portanto ganhos combinam algoritmo e memoizacao. Nao e prova
+de identificacao completa para leis raras, ruidosas ou arbitrarias.
+`adaptive_causal_probe`: tres campanhas de256 leis aleatorias,24/32
+bits,1..4 saidas alteraveis, aridade0..4, tabelas verdade aleatorias,
+128 validacoes e1024 estados de teste por lei. Sementes distintas
+entre campanhas; pares de controle compartilham observacoes. Ancoras32:
+sweep274076 consultas,256 perfeitas; adaptativo47991,254 perfeitas,
+2 recusadas. Ancoras64:511533 vs56254 consultas,256/256 perfeitas nos
+dois. Ancoras128:986767 vs72771,256/256 perfeitas. Zero predicoes
+erradas entre modelos admitidos nestas reservas. Tempos acumulados
+64 ancoras8.5423 vs2.4499ms; 12816.3943 vs3.1362ms. Nao mede RAM
+do cache de treino, nem energia. Teste de quota, cache e contraexemplo
+de validacao adicionado. A versao de uma modalidade preserva sweep.
+`GroundedPlanner::learn_paired` usa adaptativo: mesmas16 reservas da
+14.113, total666432->79829 observacoes,983.9627->170.3228ms de
+campanha,1024/1024 objetivos e2048/2048 previsoes adicionais preservados,
+payload1374 B por mundo. Reexecucao em seeds consumidos, nao prova de
+generalizacao independente. Ambiente deterministico resetavel, duas
+modalidades artificiais, sem sensores naturais ou autonomia integral.
+
+`audit-m1-compositional-language.py`: SCAN oficial, commit
+c4b756cbc010d75c912f16c42c8f15dc6b7e6c8f, 14 arquivos fixados por SHA256
+no script. Entrada strings de comandos, limites de segmentos por espaco,
+saida rotulos discretos de acoes observadas. Sem LLM, backpropagation,
+vocabulario BPE ou objetivo de proximo token. Aprende composicoes
+por comparacao de demonstracoes, substituicao de subsequencias de acoes
+por variaveis, prefixos/sufixos e concatenacao/reversao; as familias
+de operacoes e o bias de escopo sao fornecidos pelo programador, nao
+inventados integralmente. Nao ensinar lexemas ou mapeamentos SCAN
+manualmente. Treino supervisionado por pares comando/acoes, nao
+linguagem emergente sem supervisao. Modelo congelado antes de abrir
+cada test; disjuncoes de strings verificadas, sem acesso do aprendiz
+a rotulos test. Iteracoes guiadas por falhas nos testes anteriores,
+portanto nao tratar toda campanha como reserva confirmatoria.
+
+Negativos preservados: jump13204 treino/7706 teste, arquitetura inicial
+326 acertos,8828 B; length16990/3920,776 acertos,8747 B. Fatoracao
+descobre12 operadores locais e2 binarios, mas sem escopo na inferencia
+gera ambiguidades/memorizacao: jump3242/7706,2456733 B; length936/3920,
+2512587 B. Escopo binario antes dos operadores locais: jump7706/7706,
+length3920/3920,1277 B cada (10 atomos,12 unarios,2 binarios). Teste
+das tres divisoes adicionais sem alterar aprendiz: turn_left1208/1208
+(19702 treino,1277 B), jump_around_right1173/1173 (18528,1195 B),
+around_right0/4476 (15225,1086 B), falha integral de transferencia
+quando a combinacao do modificador esta ausente do treino.
+Variante analogica: aprende correspondencia entre terminacao de string
+e troca de constante de acao por pelo menos duas familias de operadores
+observadas; propoe transformacoes e atomos faltantes, rejeita propostas
+ambiguas e restaura modelo se perder acerto de treino. Reteste
+around_right4476/4476,1277 B. Sem nova alteracao, duas outras divisoes:
+opposite_right4476/4476,1277 B; right4476/4476,1120 B. Cada treino
+15225 exemplos, todos reexecutados corretamente. Nao sete reservas
+independentes entre si: comandos podem se sobrepor entre divisoes,
+modelos distintos, nenhum teste de dialogo natural ou significado
+sensorimotor de palavras; apenas predicao de acoes no SCAN.
+
+`src/cognitive_language.rs` e `compositional_language_probe`: restaura
+JSON adquirido, compila nomes de acoes em IDs u8, interpreta por
+substrings e slots, sem prever texto. Limita arquivo64KiB,256 regras,
+64 acoes,512 bytes de comando,256 passos,64 niveis,4096 expansoes de
+substrings, recusa comando sem derivacao ou derivacoes concorrentes
+validas distintas no mesmo nivel. Nao executa efeitos externos.
+Python ainda induz os operadores; Rust executa. 27435 linhas testadas
+nas sete divisoes/modelos aprovados,27435 acertos exatos; medianas
+1.5..1.9us, p95 1.9..2.4us, exclui IPC e carga. Modelo max1277 B
+(nao RAM). Interface `compositional_language_probe MODEL --serve`
+aceita comandos em stdin, RESULT/ABSTAIN/ERROR e /exit, limitada;
+`audit-m1-native-language-process.py` compara16 consultas iguais
+ao controle Qwen,16/16, comando desconhecido recusado. Roundtrip
+mediano13.35us, max50us, startup31.82ms, exe395264 B, WS4345856 B,
+private commit651264 B, medicao Win32 apos consultas, nao sistema todo.
+
+`audit-m1-compositional-llm.py`: Qwen3-0.6B Q8 CPU4 threads, cache,
+temperatura0, grammar de saida apenas acoes, fornece renderizacao
+textual de TODAS as regras aprendidas do modelo opposite_right,
+nao compara aprendizagem equivalente. Amostra fixa16 de test com
+ate16 acoes, ja consumida por AXON. Qwen0/16 sequencias exatas,
+AXON16/16; Qwen mediana789.3669ms inclui HTTP/prefill/geracao,
+AXON Python .0328ms parse, Rust roundtrip .01335ms medido depois,
+nao simultaneo. WS Qwen1201188864 B, pico1222012928, private
+commit908124160 B. Nenhum recorde geral, controle pequeno, uma
+configuracao de prompt, sem GPU, sem avaliacao de LLMs maiores.
+LLM permanece apenas controle externo, encerrado apos teste.
+
+QA: Rust release dos exemplos executado, Clippy all-features lib e
+3 exemplos -D warnings, biblioteca all-features287 passed/0 failed/
+25 ignored, no-default-features lib check. Nao suite integral de
+integracao. AST scripts, 14 hashes de fontes, diff --check verificados.
+Mudancas na biblioteca experimental, nao DemandRuntime operacional;
+M1 e objetivos de linguagem natural e autonomia permanecem abertos.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-adaptive-causal-20261214.log` cfeaa831bb0d3977dbdaea869fbb423f5a2981fb59e33bc249b13fd0db8c3c9e;
+`m1-compositional-language-20261214.log` 2f72a6f9be12005ecf2c4c80fa34116ec657175ff1e5ea564d27776a9cf9032a;
+`m1-compositional-language-factored-20261214.log` 00b60823416a6ca198d684a5c310549f051c0f50e5029be0522e3621047e00ee;
+`m1-compositional-language-scoped-20261214.log` cb147c05835648131f34ca6c66aa4a4aee1be4ecff63965d41ef20f7ca9407bc;
+`m1-compositional-language-fresh-20261214.log` 40003d69219f1c2409d1f1b79d6e4975ee2ae28caf8c60554e660997a9873f05;
+`m1-compositional-language-transfer-20261214.log` e78826a620e3ae2a338ea2774189b60e251e5642fa6199635c297c99a4b4cd0b;
+`m1-compositional-native-20261214.log` a9b79e6d6cff839f75f7ce620425a9cf950a6ee3c0a5511069316057f30883d7;
+`m1-adaptive-grounding-retest-20261214.log` abae62c84f24b4e9be58e10361856eeb7762286560afe6dbee38a1c67bd9a3af;
+`m1-compositional-llm-20261214.log` 93c7ee649b443f13ca28116d44de05e77d4c5b642237740f37649b52a8165e20;
+`m1-native-language-process-20261214.log` 381f66ae0370ea3ee1b66b26b668dc6c352d03b9353c0ec5191f9f12cda91655;
+`m1-adaptive-clippy-20261214.log` 707f562a142fb082e91cd84a43324cff6213bbbcf71d361d74f78c6377da3db5;
+`m1-adaptive-library-20261214.log` 36824784908b5f61865c753bb36151f91f0361f2ba1a2e97c7e0700db05121f9;
+`m1-adaptive-minimal-20261214.log` b869576292896645a38c6dd42c3601a3443f886413f70076308e1d2cb7948e9b;
+`m1-native-language-process-clippy-20261214.log` c5f9716ca253f0ee2141829f975f8b4b3216f7647bae0f21cbba966c4e7b1e5c.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
