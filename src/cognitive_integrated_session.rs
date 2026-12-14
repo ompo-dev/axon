@@ -4,6 +4,7 @@ use crate::{
     cognitive_conversation_memory::{DialogueMemory, EvidenceIndex, Turn},
     cognitive_event_grammar::{Grammar, ProjectionProgram, RelationalProgram, RelationalSession},
     cognitive_hierarchy::Failure,
+    cognitive_pathways::{PathMode, PathStats, Pathways},
     cognitive_relational_tissue::Tissue,
 };
 use serde::Serialize;
@@ -38,6 +39,8 @@ pub struct IntegratedSession<'a> {
     cache: Option<(u32, EvidenceIndex<'a>)>,
     builds: u64,
     replays: u64,
+    path_mode: PathMode,
+    paths: Pathways,
 }
 impl<'a> IntegratedSession<'a> {
     pub fn new(
@@ -63,6 +66,8 @@ impl<'a> IntegratedSession<'a> {
             cache: None,
             builds: 0,
             replays: 0,
+            path_mode: PathMode::Off,
+            paths: Pathways::default(),
         };
         s.rebuild_reasoning();
         Ok(s)
@@ -94,6 +99,7 @@ impl<'a> IntegratedSession<'a> {
             .is_some_and(|(s, _)| *s == scope || *s == 0)
         {
             self.cache = None;
+            self.paths = Pathways::new(self.path_mode);
         }
     }
     pub fn observe(&mut self, turn: Turn) -> Result<(), Failure> {
@@ -148,6 +154,14 @@ impl<'a> IntegratedSession<'a> {
     pub fn snapshot(&self) -> Result<Vec<u8>, Failure> {
         self.memory.snapshot()
     }
+    pub fn with_paths(mut self, mode: PathMode) -> Self {
+        self.path_mode = mode;
+        self.paths = Pathways::new(mode);
+        self
+    }
+    pub fn path_stats(&self) -> PathStats {
+        self.paths.stats()
+    }
     pub fn stats(&self) -> (usize, u64, u64) {
         (self.memory.turns().len(), self.builds, self.replays)
     }
@@ -201,16 +215,16 @@ impl<'a> IntegratedSession<'a> {
                 self.memory.scoped(scope)
             };
             self.cache = Some((scope, EvidenceIndex::owned(view, self.tissue)));
+            self.paths = Pathways::new(self.path_mode);
             self.builds = self.builds.saturating_add(1);
         }
-        let turns = self
-            .cache
-            .as_ref()
-            .unwrap()
-            .1
-            .recall(speaker, question, k)?
+        let index = &self.cache.as_ref().unwrap().1;
+        let ids = self
+            .paths
+            .resolve(speaker, question, k, || index.rank(speaker, question, k))?;
+        let turns = ids
             .into_iter()
-            .cloned()
+            .map(|i| index.turn_at(i).clone())
             .collect::<Vec<_>>();
         if turns.is_empty() {
             Ok(Response::Unknown {

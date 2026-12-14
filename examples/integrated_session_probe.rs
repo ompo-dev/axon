@@ -2,6 +2,7 @@ use axon_uic::{
     cognitive_conversation_memory::{DialogueMemory, Turn},
     cognitive_event_grammar::{Grammar, ProjectionProgram, RelationalProgram},
     cognitive_integrated_session::IntegratedSession,
+    cognitive_pathways::PathMode,
     cognitive_relational_tissue::Tissue,
 };
 use serde::Deserialize;
@@ -39,6 +40,7 @@ enum Command {
     },
     Snapshot,
     Stats,
+    PathStats,
     Reset,
     Exit,
 }
@@ -57,7 +59,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         DialogueMemory::default()
     };
-    let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope).map_err(|_| "session")?;
+    let mode = match std::env::var("AXON_PATH_MODE").as_deref() {
+        Ok("adaptive") => PathMode::Adaptive,
+        Ok("window") => PathMode::Window,
+        Ok("lru") => PathMode::Lru,
+        Ok("off") | Err(_) => PathMode::Off,
+        _ => return Err("invalid path mode".into()),
+    };
+    let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope)
+        .map_err(|_| "session")?
+        .with_paths(mode);
     let stdin = io::stdin();
     let mut r = stdin.lock();
     let mut line = String::new();
@@ -94,9 +105,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let (n, builds, replays) = s.stats();
                 json!({"turns":n,"index_builds":builds,"reasoning_replays":replays})
             }
+            Ok(Command::PathStats) => serde_json::to_value(s.path_stats())?,
             Ok(Command::Reset) => {
                 s = IntegratedSession::new(DialogueMemory::default(), &t, &g, &p, Some(&j), scope)
-                    .map_err(|_| "reset")?;
+                    .map_err(|_| "reset")?
+                    .with_paths(mode);
                 json!({"ok":true})
             }
             Err(_) => json!({"error":"invalid command"}),

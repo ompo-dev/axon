@@ -364,7 +364,7 @@ impl<'a> EvidenceIndex<'a> {
             session_ids,
         }
     }
-    pub fn recall(&self, speaker: &str, query: &str, k: usize) -> Result<Vec<&Turn>, Failure> {
+    pub(crate) fn rank(&self, speaker: &str, query: &str, k: usize) -> Result<Vec<usize>, Failure> {
         if query.len() > 8192 || speaker.len() > 256 || k > 64 {
             return Err(Failure::Budget);
         }
@@ -388,10 +388,16 @@ impl<'a> EvidenceIndex<'a> {
             .filter(|(_, v)| *v > 0.)
             .collect();
         ranks.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        Ok(ranks
+        Ok(ranks.into_iter().take(k).map(|(i, _)| i).collect())
+    }
+    pub(crate) fn turn_at(&self, i: usize) -> &Turn {
+        &self.memory.turns[i]
+    }
+    pub fn recall(&self, speaker: &str, query: &str, k: usize) -> Result<Vec<&Turn>, Failure> {
+        Ok(self
+            .rank(speaker, query, k)?
             .into_iter()
-            .take(k)
-            .map(|(i, _)| &self.memory.turns[i])
+            .map(|i| self.turn_at(i))
             .collect())
     }
 }

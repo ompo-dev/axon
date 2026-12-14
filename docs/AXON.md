@@ -14238,6 +14238,83 @@ Recibos SHA256 `.axon-memory/`:
 `m1-integrated-final-build-20261214.log` 02d1f5fda9dfd4e12278633bae3e3b1d51013f4c2fe1666c55d1d2738fa2565e;
 `m1-integrated-final-minimal-20261214.log` eb42b4cfc84c2e65ae44d189742eecab56a71a376aad7f4004234fbc233c45a8.
 
+### 14.123 M1: metabolismo de vias de acesso e consolidacao multiescala (2026-12-14)
+
+Diretriz do autor: memoria em escalas continuas, reutilizar conexoes,
+reforcar vias praticadas, reduzir custo de recuperacao e preservar
+conhecimento raro. Referencias: Benna/Fusi https://doi.org/10.1038/nn.4401,
+ACT-R https://doi.org/10.3389/flang.2026.1721326, TinyLFU
+https://arxiv.org/abs/1512.00727 e revisao hippocampo/cortex
+https://doi.org/10.1177/10738584261469147. Inspiracao conceitual,
+nao modelo biologico validado, nem reproducao TinyLFU.
+
+`cognitive_pathways.rs`: cache limitado de indices de evidencias
+de uma visao imutavel. Chave exata interlocutor/pergunta/k <=512
+bytes combinados; consultas maiores percorrem via normal. 128
+caminhos maximos com ate64 indices cada (limite de IntegratedSession).
+Trace com dois acumuladores inteiros, saturacao1024/512, decaimento
+racional x*tau/(tau+idade), tau64/2048 consultas, incremento64/8
+por utilizacao, prioridade recente+2*estavel. Relogio de consultas,
+nao tempo biologico. Reforco de acesso, nao confianca na verdade.
+Off (padrao), Lru, Adaptive: ate256 chaves em observacao sem
+resultado, segunda visita recente admite, prioridade controla
+admissao/descarte. Window: admite imediatamente ate128 resultados,
+promove por reutilizacao recente, ate96 protegidos, rebaixa o de
+menor prioridade quando candidato supera; descarta LRU nao protegido.
+Sem cache de recusas. Descarte afeta somente atalho, jamais
+observacoes canonicas. Nao aprendizado de conceitos, sinapses fisicas,
+digestao adicional ou generalizacao de pergunta para outra pergunta.
+`EvidenceIndex::rank` reutiliza pontuacao anterior, `recall` preserva
+API; IntegratedSession::with_paths configura opt-in, estatisticas
+por visao; recriacao de indice, mutacao relevante ou troca de escopo
+descarta indices e traces. Nao persistencia dos traces apos restart,
+nem atualizacao incremental de postings. Escopo global tambem
+invalidado por alteracao relevante. Probe AXON_PATH_MODE off/lru/
+adaptive/window e JSONL path_stats. Bounds nao controle de acesso.
+
+`audit-m1-cognitive-pathways.py`: consultas do LoCoMo-Conv sobre
+snapshots originais da14.121, sem gold/labels no processo. Trace
+artificial de repeticao, varredura, retorno, troca de interesse e
+mistura; nao avaliacao de resposta livre. Primeira campanha conv-42,
+seed43127,3224 consultas. Off/LRU/Adaptive: 3224/536/636 buscas
+completas,0/2688/2588 hits, medianas IPC .14735/.0358/.0363ms,
+somas548.625/231.9088/249.2377ms; LRU408 evicoes, Adaptive0
+evicoes mas conservador na admissao; retorno apos344 interferencias
+96/128 vs128/128. 6448 comparacoes iguais ao controle.
+
+Reteste --window, mesmo trace (consumido), inclui Window:
+off/LRU/Adaptive/Window buscas3224/536/636/504; hits
+0/2688/2588/2720; somas539.2937/245.7469/248.5988/240.3562ms;
+medianas .1452/.0376/.0365/.0370ms; Window128/128 retornos,
+96 protegidos/32 recentes,376 evicoes totais,25197 B logicos
+(nao inclui overhead de alocadores); WS23756800 B.
+--fresh conv-48 seed99391,3352 consultas,64 antigas+96 novas
+rotas recorrentes excedem128 vagas, off/LRU/Adaptive/Window
+buscas3352/725/1022/884, hits0/2627/2330/2468; somas
+551.0758/270.1868/301.7566/273.8489ms; medianas
+.14795/.0367/.0387/.0373ms. Retorno apos varredura192/256 LRU,
+256/256 Adaptive/Window; revisita antiga apos shift64/128 LRU,
+122/128 Adaptive,118/128 Window; no shift LRU928/1024 vs
+608/1024 Adaptive e662/1024 Window. LRU melhor no total da carga
+nova: compromisso entre protecao e adaptacao, sem superioridade
+geral. Window WS23101440 B e26016 B logicos; LRU WS23347200 B
+e26070 B logicos. 9672+10056 comparacoes finais exatas com Off,
+inclui repeticoes correlacionadas; revisao, remocao, troca de escopo
+e retencao canonica verificadas. Latencias IPC uma execucao por
+politica, sujeitas a ruido, sem medicao energetica. Sem promocao
+de default, Qwen novo controle, M1 ou DemandRuntime definitivo.
+QA release, Clippy all-features lib+2 exemplos,299 passed/0
+failed/25 ignored, minimal lib check, AST/diff. Sem suite integral.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-cognitive-pathways-20261214.log` 9116748e847f177a6e39bf4086493897c25b676c5161d7157a0569c98643844c;
+`m1-cognitive-pathways-window-20261214.log` 794b5032a0fc6cde195f4b52c2e5f458dcf82cb5274248ca1ac1966da75b6624;
+`m1-cognitive-pathways-fresh-20261214.log` 546cfd32be054f9d5da7bf112839485fe5af1379a7946ee08e092d6fcbb0bd02;
+`m1-pathways-window-clippy-20261214.log` bdd86d63ddcd35c95de8f82cfd4f1163a9e4847875f99016ee916f8282ad6b0b;
+`m1-pathways-window-library-20261214.log` 128e314b8ea8c8f334a8ab17c11379b08d5247e34a322b3b3cfefe49a36edb12;
+`m1-pathways-window-build-20261214.log` 02d1f5fda9dfd4e12278633bae3e3b1d51013f4c2fe1666c55d1d2738fa2565e;
+`m1-pathways-minimal-20261214.log` 4c43076c869018327ca0bd5876bfd9e172a3db81b18cc81f5ff4094157f6f5e8.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
