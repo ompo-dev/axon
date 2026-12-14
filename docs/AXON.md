@@ -13969,6 +13969,109 @@ Recibos SHA256 `.axon-memory/`:
 `m1-relational-event-clippy-20261214.log` 6a89d52db4a2edd61192faee4f51f6684651b5c5718c156c1b245bb06d1b5df0;
 `m1-relational-event-library-20261214.log` 89e4f354b491229988aff874fe373f86599b855c5637a06a0791424514e0857a.
 
+### 14.120 M1: projecoes incrementais, inferencia relacional e criterios de conclusao (2026-12-14)
+
+Pesquisa: https://arxiv.org/abs/2607.23019 (Reason Popper-ly),
+https://ijcai.org/proceedings/2026/445 (inducao de regras),
+https://link.springer.com/article/10.1007/s10994-026-07129-4
+(survey interpretabilidade mecanicista, julho2026) e
+https://github.com/facebookarchive/bAbI-tasks. Inspiracao em
+inducao de programas e decomposicao de mecanismos; nao reproducao.
+
+`ProjectionProgram` integra as5 regras adquiridas da14.119.
+Indice incremental de primeiro/ultimo valor por chave de consulta,
+com flag de multiplicidade de valores distintos. Limite65536 chaves,
+validacao de aridade/indices, reset. Nao guarda todas alternativas:
+PROJECT retorna valor selecionado e flag; ASK recusa ambiguidades.
+Task5 ja consumida:1000 replays,998 valores selecionados iguais ao
+gabarito;262 consultas com alternativas distintas. Nos2 erros, a
+resposta do gabarito tambem e sustentada por evento anterior.
+Oraculo offline verifica1000/1000 cobertura de gabarito entre
+eventos, nao equivale a100% acuracia de uma resposta. ASK emite
+738 respostas nao ambiguas e recusa262. Reteste com projecoes
+habilitadas:7999/7999 replays anteriores preservados. Mediana IPC
+PROJECT .0168ms, p95 .0253ms, exclui observacoes.
+
+`audit-m1-inductive-joins.py`: bAbI tasks15/16/4,9 fontes fixadas
+por SHA256. Aprende quadros de fatos e perguntas por variacao de
+colunas; classe de hipoteses de joins, inversao binaria, alinhamento
+bijetivo lexical e compartilhamento de classe fornecida pelo
+programador.900 fit/100 val por tarefa, sem gradiente/professor.
+Task15:24 hipoteses,900/900 fit,100/100 val,1000/1000 test,
+213 B, alinhamento plural/singular aprendido pela supervisao.
+Task16:2 hipoteses,821/900 fit,93/100 val,936/1000 resposta unica,
+1000/1000 cobertura do conjunto,134 B.64 casos multivalorados:
+inducao por classe nao certifica propriedade individual.
+Task4 v1:0/900 fit,0/100 val,0/866 test porque perguntas com
+mesmo comprimento e arranjos distintos foram fundidas. --v2
+identifica slots pelas palavras observadas nos dominios dos fatos;
+48 hipoteses,900/900 fit,100/100 val,866/866 test (134 pares
+passagem/pergunta identicos ao fit/val excluidos).261 B. Reteste
+apos diagnostico, nao reserva independente. Total dos3 programas
+608 B. Aprendizagem supervisionada de tarefas especificas, nao
+digestao da capacidade do Qwen nem descoberta irrestrita de leis.
+
+`JoinProgram`/`JoinSession` em cognitive_event_grammar.rs e
+`inductive_join_probe`: interpretacao nativa dos quadros adquiridos
+com fatos acumulados limitados a4096, conjuntos de candidatos,
+recusa de quadro desconhecido ate reset. Sem inferencia de verdade
+externa, revisao de fatos ou sintaxe livre. `audit-m1-join-native.py`
+2866/2866 paridade das listas e2866/2866 paridade de variantes
+renomeadas (correlacionadas),2802/2866 resposta unica exata,
+2866/2866 cobertura do gabarito. Medianas passagem+consulta IPC
+task15 .1283ms, task16 .1409ms, task4 .044ms. Sem novo controle
+Qwen, sem medicao de RAM/energia, nao alegar superioridade geral.
+QA Clippy all-features lib+2 exemplos -D warnings,294 passed,
+0 failed,25 ignored, minimal lib check, AST/diff. Release dos
+exemplos antes de remover dois unit expressions redundantes
+reportados pelo Clippy; sem alteracao semantica nesse ajuste.
+
+#### Criterios de conclusao dos oito objetivos
+
+Solicitacao explicita do autor: todos completos e funcionais.
+Nao atribuir percentuais arbitrarios de inteligencia. Gates
+prospectivos propostos (ainda nao satisfeitos):
+
+1. Eficiencia: medir latencia, throughput, RAM, pico, energia e
+   armazenamento em tarefas equivalentes e cargas longas, junto
+   com qualidade e cobertura; nao usar latencia de abstencao.
+2. Memoria contextual: preservar revisoes, referencias, conflitos,
+   persistencia e recuperacao em conversas naturais e dominios novos.
+3. Raciocinio relacional/temporal: regras nao fornecidas previamente,
+   composicao entre dominios, rastreabilidade, negativos e incerteza.
+4. Aprendizagem cumulativa: aquisicao online, mudanca de distribuicao,
+   retencao longitudinal, capacidade e custo limitados, sem replay
+   integral, em reservas independentes.
+5. Semantica generalizada: transferencia entre expressoes, idiomas,
+   conceitos e modalidades realmente novos; medir falso aceite.
+6. Digestao Qwen: extracao direta de mecanismos e conhecimento dos
+   pesos, sem executar professor na operacao, sem confundir dados
+   supervisionados adicionais com conteudo digerido; comparacao
+   prospectiva das capacidades efetivamente preservadas. Extracao
+   integral sem perdas nao demonstrada nem garantida.
+7. Conversacao: dialogos livres, multi-turno, correcoes e tarefas
+   abertas, avaliacao cega de qualidade e coerencia, comparacao
+   equivalente com Qwen; sem respostas precomputadas por consulta.
+8. Autonomia: formular/testar/revisar hipoteses e adquirir novas
+   habilidades sem rotular manualmente cada tarefa, sob limites,
+   auditoria, retencao e controles de degradacao.
+
+Todos requerem integracao operacional, testes independentes e
+reprodutibilidade. Modulos experimentais atuais nao satisfazem
+esses gates integralmente. M1 continua aberto. Nao afirmar
+possibilidade de recuperar todo conhecimento por compactacao
+arbitraria, nem prometer data de conclusao.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-projection-native-20261214.log` bf04a3f93dcaa31227e4ddb93b70fb158df73c263e180203bccc8b65c28a22ae;
+`m1-projection-native-final-20261214.log` 93b98c5876f048358bde13e8c52e6564583da2173f6a068ccf747e5f77c7d54c;
+`m1-inductive-joins-20261214.log` 0bce53bb025fdafb709add193fbeaf3171356ea176b2520decd8bc99ea567f32;
+`m1-inductive-joins-v2-20261214.log` 95e8fe21a0cbbbd4d49ae641b81315b6316b47368ed7a1e616c9b76946522c04;
+`m1-join-native-20261214.log` b770307bd633bfd48c284ab80af67a321a357efb01b6ce241ae10eae997bd434;
+`m1-join-clippy-final-20261214.log` c8fb6e57902eacf4c41f4712fa2ef8de2c2edbe0bd4e436244f2d5e0eeeea933;
+`m1-join-library-20261214.log` 3cc3f30ec47f71753192b9f8ec1c28d889430de950655f2a24ceb629be4aac70;
+`m1-join-minimal-20261214.log` 02db5a66fa0c60ca8618bd08aac556eac4f3ec863e8630a0d353dba6a0f6e126.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

@@ -1,4 +1,4 @@
-use axon_uic::cognitive_event_grammar::{Grammar, RelationalProgram};
+use axon_uic::cognitive_event_grammar::{Grammar, ProjectionProgram, RelationalProgram};
 use std::{
     fs,
     io::{self, BufRead, Read, Write},
@@ -10,12 +10,20 @@ fn read(p: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<_> = std::env::args().collect();
-    if a.len() != 3 {
+    if !(3..=4).contains(&a.len()) {
         return Err("parent and program paths".into());
     }
     let g = Grammar::restore(&read(&a[1])?).map_err(|_| "parent")?;
     let p = RelationalProgram::restore(&read(&a[2])?).map_err(|_| "program")?;
     let mut s = p.session(&g);
+    let projections = if a.len() == 4 {
+        Some(ProjectionProgram::restore(&read(&a[3])?).map_err(|_| "projection program")?)
+    } else {
+        None
+    };
+    if let Some(ref p) = projections {
+        s = s.with_projections(p);
+    }
     let stdin = io::stdin();
     let mut r = stdin.lock();
     let mut line = String::new();
@@ -41,6 +49,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match s.observe(v) {
                 Ok(true) => println!("OK"),
                 Ok(false) => println!("UNKNOWN"),
+                Err(_) => println!("ERROR"),
+            }
+        } else if let Some(v) = q.strip_prefix("PROJECT\t") {
+            match s.projection(v) {
+                Ok(Some((a, b))) => println!("PROJECT\t{}\t{a}", u8::from(b)),
+                Ok(None) => println!("UNKNOWN"),
                 Err(_) => println!("ERROR"),
             }
         } else if let Some(v) = q.strip_prefix("ASK\t") {
