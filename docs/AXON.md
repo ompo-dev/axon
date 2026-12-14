@@ -14406,6 +14406,103 @@ Recibos SHA256 `.axon-memory/`:
 `m1-rule-guarded-build-20261214.log` 022c9f5cf8f2a6d7410eb82eb9407c20e50b23293c24f67c7506e97bff11ce50;
 `m1-rule-guarded-minimal-20261214.log` 6d77f64dfc8c5325b90fdbe05d8be367bdd578bcccec24f275c5ffee7d03dd6e.
 
+### 14.125 M1: digestao direcional, relacoes condicionais e quadros de consulta (2026-12-14)
+
+Referencias: circuitos OV https://www.transformer-circuits.pub/2021/framework/index.html;
+Sparse Weight Decomposition https://arxiv.org/abs/2608.03913;
+MechELK https://arxiv.org/abs/2605.28825; linear relation decoding
+https://arxiv.org/abs/2308.09124; LAMA https://aclanthology.org/D19-1250/.
+Inspiracao, nao reproducao de interpretabilidade causal.
+
+Corpus LAMA ConceptNet, parquet convertido facebook/lama, SHA256
+098c8681553fb1795b74cb32b3fd9438936a7631f9d93cc3b33ad2f8f48f21ee,
+2283379 B e29774 linhas. 14887 linhas tem sujeito vazio.
+`audit-m1-directed-digestion.py`: quatro cabecas (layer7/head0,
+14/4,21/8,27/12), Qwen3-0.6B Q8_0 fixado na14.113.
+Projecao estatica E V^T O^T E_anchor^T fatorada, sem forward
+contextual, QK, softmax ou geracao. Converte a incidencias
+categoricas top32 por entrada/cabeca, tensor AXOV0001 congelado
+antes da avaliacao,11119704 B,43436 entradas,5559808 incidencias,
+6.3833s, SHA256
+52ddd308b1e3a242053ac9f25a25637864ab4ddba2a2fbffdd64dbdccf672504.
+Primeira execucao falhou por duplicacao de chave no registro;
+reteste --frozen preservou o artefato sem recalcular. 15 predicados
+com >=60 sujeitos cobertos,20 fit/20 val/ate60 test por predicado,
+888 sujeitos-testes condicionados a vocabulario (e sujeito diferente
+do objeto). Disjuncao por sujeito dentro de cada relacao, nao entre
+todas relacoes. Candidatos vocabulario completo. Top1/top5:
+vizinhanca5/11, regra anterior32/52, selecao geral27/36,
+OV dirigido24/33, OV embaralhado24/31. Resultado negativo:
+nao admite o novo tecido OV no motor. Nao prova que toda
+interpretabilidade de pesos e impossivel.
+
+`audit-m1-conditional-relations.py`: aprendizagem suplementar
+supervisionada de300 sujeitos fit, com todos os objetos anotados,
+nao digestao do Qwen. Usa somente AXTI0001 preexistente.
+Distribuicoes esparsas de campos de objetos ponderadas por
+intersecao IDF do sujeito novo com os exemplos, mistura prior,
+penalidade IDF e semelhanca direta. 36 configuracoes condicionais
+e2 controles escolhidos no dev (top1/top5); teste anterior
+reutilizado, nao reserva confirmatoria nova. Top1/top5:
+condicional56/105, selecionado57/106, prior sem sujeito48/56,
+vizinhanca5/11. Ganho sobre prior com mesmos exemplos; comparacao
+com regra anterior tambem muda uso de multiplos alvos. Programa
+10025 B SHA256 ec3535030de976a8a5f37888a2b202209b448c258ff14627b8f230b125e19117.
+189.3783s inclui controles/calibracao e avaliacao, nao latencia.
+
+`ConditionalProgram` nativo no tecido relacional, propostas
+por votacao condicional esparsa, sem LLM em execucao ou cache
+de respostas de teste. Valida duplicatas, limites e parametros.
+Pode propor candidatos sem evidencia suficiente, nao e fonte
+de fatos certificados. `conditional_relation_probe` e auditoria
+`audit-m1-conditional-native.py`: 888/888 rankings exatos em cada
+uma das duas politicas, medianas .9293/.92655ms, p95
+1.0617/1.0682ms, artefatos3122010 B, WS13451264 B, pico16662528 B,
+startup57.1126ms. Qwen controle CPU4, context4096, mesmas
+demonstracoes e predicados, raw completion uma palavra,
+45 amostras (3 por relacao, seed84391). AXON2/45 top1,5/45
+top5; Qwen6/45 top1 estrito ou primeiro termo, mediana142.9251ms,
+WS1208287232 B. Ambos fracos; LAMA aceita um conjunto incompleto
+de objetos anotados. Amostra pequena e reutilizada, nao inteligencia
+geral ou equivalencia funcional.
+
+`audit-m1-semantic-frames.py`: aprende quadros com um slot aberto
+de sujeito e marcador [mask] fornecido pelo corpus. Split global
+por sujeito via SHA256. Protocolo inicial contaminado por campos
+sem sujeito anotado na validacao, 66 regras,750/2554 exatos.
+--clean exclui14887 sem sujeito,9364 fit/2969 val/2554 test;
+221 quadros com pelo menos2 sujeitos de treino,13979 B SHA256
+bf3a9f01acca68a1c2d311df6b728fd1d17f2d14ceb9e983de9d3fe3cce2e5ec.
+873/2554 interpretacoes completas,987 emissoes,960 relacoes
+corretas, 88.45% precisao entre emissoes completas. Teste
+reutilizado apos correcao do protocolo, nao reserva independente.
+Nao parser de conversacao livre, nem recuperacao factual.
+`FrameBank` nativo em cognitive_semantic_frames.rs indexa
+prefixos/sufixos, recusa empates ambiguos, preserva slot aberto.
+Probe recebe FRAME ou ASK; ASK emite PROPOSALS (nao fatos).
+`audit-m1-semantic-native.py`:2554/2554 paridade com Python,
+mediana IPC .016ms. Intersecao dos dois testes169 consultas,
+57 parseadas e propostas,4 top1 e5 top5 com interpretacao correta.
+Cobertura insuficiente para uso factual geral. Nenhuma promocao
+ao runtime integrado, nenhuma conversa livre, medicao de energia
+ou expansao autonomamente descoberta de hipoteses nesta rodada.
+QA final304 passed/0 failed/25 ignored, Clippy all-features lib
+e exemplo, release, minimal lib check, AST e diff-check.
+Nao suite integral. M1 e os oito gates continuam abertos.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-directed-digestion-20261214.log` 0f18f5da427dc2a9f93887824d77f4777d5e323365d40208ba0d42b8709f9280;
+`m1-directed-digestion-retest-20261214.log` 645c1563fc3d52411a2638b50bfa51b1d05874cca6b87358610921b44be0b85a;
+`m1-conditional-relations-20261214.log` a4c2c6f9cb45776406d996722c0dc9d1c9018b2c22410a910fe3f16765326837;
+`m1-conditional-native-20261214.log` e3e0c02053ccc294b0894b9fd3bf3e16810a0eaab09bb3112ec3c9ea4a92f420;
+`m1-semantic-frames-retest-20261214.log` 2e4e5d9ccea3b4472a18ec7097e6bb2bd26d699103398e736ce708f94e414d92;
+`m1-semantic-frames-clean-20261214.log` f2f7b995375f1da0603365e0cc66698ad0d8d01b07fd21f239bf52dcbbec3b78;
+`m1-semantic-native-20261214.log` d17173874bc10274eb8c07d7ea4954f397e716a54671519fc9785c4192c79922;
+`m1-semantic-native-clippy-20261214.log` ab55701d6838421571d483d56f7b96c9ee9bcae9e461a5e44ce86a697cbe7d47;
+`m1-semantic-native-library-20261214.log` 7a00d8cd0068b1a185e4a8623094117a63c9e4f8f3826e73859cc6a068aa5d46;
+`m1-semantic-native-build-20261214.log` e8a28feca216f779f110bba6ff781d1f40c08480e4225a09b06dd7f3f052d3b2;
+`m1-semantic-native-minimal-20261214.log` c545b6ac457597fa5e9fd09f324adeb77dde8b2e6c990f60e95cfa56b1f1aab4.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
