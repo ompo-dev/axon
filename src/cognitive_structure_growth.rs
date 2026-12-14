@@ -252,17 +252,22 @@ impl Growth {
         }
         Ok(())
     }
-    /// Store only validated active rules and their historical alternatives.
+    /// Store validated rules and historical alternatives, including dormant contexts.
     pub fn checkpoint(&self) -> Vec<u8> {
-        let mut b = b"AXGR0001".to_vec();
+        let mut b = b"AXGR0002".to_vec();
         b.push(self.arity);
-        b.push(self.cells.values().filter(|c| c.active.is_some()).count() as u8);
+        b.push(
+            self.cells
+                .values()
+                .filter(|c| !c.archive.is_empty())
+                .count() as u8,
+        );
         for (&id, c) in &self.cells {
-            if let Some(r) = c.active {
+            if let Some(r) = c.active.or_else(|| c.archive.last().copied()) {
                 b.extend(id.to_le_bytes());
                 b.push(r.mask);
                 b.extend(r.table.to_le_bytes());
-                b.push(c.archive.len() as u8);
+                b.push(c.archive.len() as u8 | if c.active.is_none() { 0x80 } else { 0 });
                 for h in &c.archive {
                     b.push(h.mask);
                     b.extend(h.table.to_le_bytes());
@@ -272,7 +277,8 @@ impl Growth {
         b
     }
     pub fn restore(bytes: &[u8]) -> Result<Self, Failure> {
-        if bytes.len() < 10 || bytes.len() > 2048 || !bytes.starts_with(b"AXGR0001") {
+        let v2 = bytes.starts_with(b"AXGR0002");
+        if bytes.len() < 10 || bytes.len() > 2048 || (!v2 && !bytes.starts_with(b"AXGR0001")) {
             return Err(Failure::Invalid);
         }
         let mut g = Self::new(bytes[8])?;
@@ -299,12 +305,13 @@ impl Growth {
             i += 6;
             let id = u16::from_le_bytes([h[0], h[1]]);
             let r = rule(&h[2..5], g.arity)?;
-            let count = h[5] as usize;
+            let dormant = v2 && h[5] & 0x80 != 0;
+            let count = (if v2 { h[5] & 0x7f } else { h[5] }) as usize;
             if count == 0 || count > 4 || g.cells.contains_key(&id) {
                 return Err(Failure::Invalid);
             }
             let mut c = Cell {
-                active: Some(r),
+                active: (!dormant).then_some(r),
                 ..Cell::default()
             };
             for _ in 0..count {
@@ -318,6 +325,9 @@ impl Growth {
             if !c.archive.contains(&r) {
                 return Err(Failure::Invalid);
             }
+            if dormant && c.archive.last() != Some(&r) {
+                return Err(Failure::Invalid);
+            }
             g.cells.insert(id, c);
         }
         if i != bytes.len() {
@@ -329,6 +339,36 @@ impl Growth {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dormant_archive_survives_checkpoint_without_reactivating() {
+        let mut g = Growth::new(4).unwrap();
+        let law = |x: u8| !(x & 0x95).count_ones().is_multiple_of(2);
+        for _ in 0..4 {
+            for x in 0..=255 {
+                g.observe(1, x, law(x)).unwrap();
+            }
+        }
+        let rule = g.rule(1).unwrap();
+        let mut legacy = g.checkpoint();
+        legacy[7] = b'1';
+        assert_eq!(Growth::restore(&legacy).unwrap().rule(1), Some(rule));
+        for x in 0..5 {
+            g.observe(1, x, !law(x)).unwrap();
+        }
+        assert_eq!(g.rule(1), None);
+        let bytes = g.checkpoint();
+        let mut restored = Growth::restore(&bytes).unwrap();
+        assert_eq!(restored.checkpoint(), bytes);
+        assert_eq!(restored.rule(1), None);
+        assert_eq!(restored.cells[&1].archive, vec![rule]);
+        for _ in 0..4 {
+            for x in 0..=255 {
+                restored.observe(1, x, law(x)).unwrap();
+            }
+        }
+        assert_eq!(restored.rule(1), Some(rule));
+        assert_eq!(restored.stats().reuses, 1);
+    }
     #[test]
     fn expands_and_reuses() {
         let mut g = Growth::new(4).unwrap();

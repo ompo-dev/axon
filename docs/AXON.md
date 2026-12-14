@@ -14591,6 +14591,24 @@ Recibos SHA256 `.axon-memory/`:
 `m1-growth-v3-build-20261214.log` e8a28feca216f779f110bba6ff781d1f40c08480e4225a09b06dd7f3f052d3b2;
 `m1-growth-v3-minimal-20261214.log` 6d77f64dfc8c5325b90fdbe05d8be367bdd578bcccec24f275c5ffee7d03dd6e.
 
+### 14.127 M1: preservacao de memoria durante deriva e retomada (2026-12-14)
+
+Defeito encontrado em AXGR0001: o checkpoint omitia contextos sem regra
+ativa, mesmo quando continham regras anteriormente validadas no arquivo.
+Uma interrupcao logo apos a deteccao de deriva apagava essa memoria.
+AXGR0002 conserva esses contextos com um bit de estado dormente no byte
+de contagem; leitores novos continuam aceitando AXGR0001. O restauro
+nao reativa regras suspensas nem dispensa nova validacao prospectiva.
+O tamanho de registros ativos permanece inalterado; evidencias e tentativas
+transitorias continuam fora deste codec. O teste dedicado aprende uma lei,
+provoca deriva com cinco erros, salva/restaura durante a suspensao,
+confirma ausencia de previsao e readmite a lei por evidencia nova, com
+contagem de reuso igual a um. Tambem verifica leitura do formato anterior.
+Teste direcionado: 2/2; biblioteca all-features: 307 aprovados, zero falhas,
+25 ignorados; Clippy lib all-features com -D warnings: aprovado.
+Nao houve nova medicao de linguagem, Qwen, energia ou suite integral.
+M1 permanece aberto; ganho restrito a continuidade da memoria estrutural.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
