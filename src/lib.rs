@@ -14,6 +14,12 @@ pub mod cli;
 pub mod cognitive_cycle;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_dialogue;
+#[cfg(feature = "curriculum")]
+pub mod cognitive_hierarchy;
+#[cfg(feature = "curriculum")]
+pub mod cognitive_sensory;
+#[cfg(feature = "curriculum")]
+pub mod cognitive_grounding;
 #[cfg(feature = "text-workflows")]
 pub mod constructive_lab;
 pub mod cumulative;

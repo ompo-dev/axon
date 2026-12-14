@@ -13195,6 +13195,114 @@ por evidencia local; adaptar leis dentro do mesmo contexto; adquirir
 hierarquias e percepcao natural, integrar linguagem fundamentada.
 Exemplos e scripts separados do runtime operacional, M1 aberto.
 
+### 14.112 M1: hierarquia causal nativa, habilidades reutilizaveis e planejamento fundamentado (2026-12-14)
+
+Diretriz do autor: resolver conjuntamente descoberta de leis, abstracao,
+planejamento, retencao e percepcao, nao acumular apenas exemplos isolados.
+Inspiracao em hierarquias de habilidades (https://ijcai.org/proceedings/2016/236)
+e bibliotecas de abstracoes executaveis DreamCoder (doi:10.1098/rsta.2022.0050).
+Nao reproduz DreamCoder nem options RL; nova biblioteca delimitada,
+sem LLM, gradiente, tokenizador linguistico ou efeitos externos.
+
+`src/cognitive_hierarchy.rs` (feature curriculum): descobre suporte de
+dependencias por intervencoes de um bit em ancoras fornecidas, observa
+quais saidas mudam e aprende tabelas booleanas locais de ate4 entradas.
+Max32 conceitos/64 acoes. Observacoes de validacao separadas, recusa
+inconsistencia, aridade e quota. O host fornece estados preparaveis,
+identidade de cada acao e oraculo deterministico; nao fornece equacao,
+alvos, fontes ou componentes. Amostragem finita nao garante identificar
+todas as dependencias; nao e prova causal para ambientes arbitrarios.
+Agrupa footprints de leitura/escrita sobrepostos em componentes conexos,
+planeja por componente, concatena habilidades e verifica replay no
+modelo aprendido. Independencia e exata dentro do modelo, nao certifica
+que o modelo e verdadeiro no mundo. Nao e hierarquia arbitrariamente
+profunda ou criacao de operadores fora das tabelas booleanas.
+`SkillBook`: cache de caminhos locais por componente/estado/meta, limite
+de4096 entradas e payload configuravel ate1 MiB, associado por lifetime
+ao modelo imutavel; conserva habilidades para outras combinacoes de metas.
+Nao conta overhead do HashMap; nao persiste cache. AXCH0001 serializa
+leis e deriva particao na restauracao, com checksum de corrupcao, limites,
+indices, alvos unicos, tabelas e trailing bytes verificados. Nao autenticacao.
+Revisao imutavel de uma acao reconstrui componentes; nao reutiliza cache
+antigo sob novo modelo. O host seleciona a lei a revisar, nao detector
+autonomo de drift nem aprendizagem em ambiente ruidoso.
+
+`examples/cognitive_hierarchy_probe.rs`:16 universos novos, oito com24
+e oito com32 conceitos, grupos ocultos de4, permutacao aleatoria, acoes
+de alternancia condicional com ate3 outros conceitos. 64 ancoras e128
+validacoes por acao, 908128 chamadas de descoberta inicial (custo alto,
+nao incluido nas contagens de planejamento),8192 previsoes adicionais
+iguais ao simulador apos restauracao. Checkpoint max258 B. 1024 metas
+geradas por96 acoes reais ocultas; 4096 avaliacoes de transicao por
+metodo/metas, sem executar efeito externo. BFS plano1/1024, 1023 quotas,
+4190658 avaliacoes; A* sem fatoracao com Hamming admissivel (acoes
+escrevem no max1 bit)213/1024,811 quotas,3632888 avaliacoes; particao
+aprendida1024/1024,87481 avaliacoes. Cache pre-aquecido com128 metas
+por mundo (custo extra, excluido da comparacao de buscas de teste),
+atualiza tambem durante as64 metas seguintes, sem exclusao explicita
+de duplicatas de pares globais;1024/1024,60871 avaliacoes,2927 hits,
+9741.1875 B payload medio. Razao de trabalho BFS/particao47.90 e
+A*/particao41.53; sem extrapolar para outras classes de problemas.
+Revisa acao0 para depender de outro componente, reaprende apenas
+essa lei, particao une os dois grupos,512/512 metas novas validadas
+no simulador (quota16384). Tempo acumulado campanha228.938 ms CPU
+exclui build e startup; nao latencia em ambiente real ou energia.
+
+`src/cognitive_sensory.rs`: extracao dos corpos nativos existentes do
+probe de morfogenese; preserva decoder historico de16 ativacoes;
+`decode_limit` admite ate64 com limite explicito. Reuso no exemplo
+standalone sem dependencias e no nucleo `src/cognitive_grounding.rs`.
+`Concepts` aprende de pares sensoriais com limite8192; `Grounding`
+associa duas modalidades por coativacao normalizada e correspondencia
+mutua, exige margem e bijecao. `GroundedPlanner` possui conjuntamente
+os conceitos e o modelo causal, impedindo troca acidental de coordenadas;
+aprende por oraculo de reset sensorial, verifica roundtrip estado->sinal
+e reconstrucao exata dos resultados, planeja de observacao A a meta B.
+Nao interage com dispositivos ou ambiente externo. Se o modelo OR
+nao distingue estados, recusa em vez de inventar previsoes.
+
+`examples/grounded_hierarchy_probe.rs`:16 universos,24 motivos em cada
+uma de duas modalidades binarias192 canais. 384 pares antes/depois
+por modalidade,384 exposicoes pareadas, sem IDs na percepcao. Harness
+exige24 conceitos para o protocolo, nao informa seus significados.
+O simulador interpreta preparacao sensorial usando motivos privados;
+ancoras e validacao fornecidas pelo host. Oito mundos de motivos
+disjuntos, oito de motivos sobrepostos. Primeiro teste, antes do
+limite de decoder corrigido, vinculou16 mas admitiu0/16; preservado.
+Teste integrado final: disjuntos8/8 admitidos,333216 observacoes de
+descoberta,1024/1024 previsoes adicionais,512/512 metas sensoriais
+atingidas pela execucao real do plano,0 recusas/0 erradas. Payload
+medio1374 B (motivos, links, checkpoint causal; exclui temporarios e
+RAM). Sobrepostos8/8 vinculados,0/8 admitidos,512/512 metas recusadas,
+0 erradas emitidas. Isso e FALHA de cobertura, nao sucesso de raciocinio.
+O limite decorre de estados sensoriais ambiguos/decoder sob densidade;
+precisa de modalidades informativas, contexto temporal e representacao
+mais robusta. ~999.94 ms acumulados da campanha, sem build/startup.
+Sem percepcao natural, linguagem livre, planejamento sob incerteza ou
+mente sintetica integral. M1 aberto, sem integracao ao DemandRuntime,
+sem promocao operacional, sem medicao de energia ou RAM do novo motor.
+
+QA: quatro testes unitarios novos (dependencia de3 fontes, limites,
+checkpoint/cache/revisao, vinculacao sem rotulos e recusa ambigua).
+Clippy all-features biblioteca+3 exemplos -D warnings, suite biblioteca
+all-features284 passed/0 failed/25 ignored, no-default-features lib check.
+Nao executada a suite completa de integracao (67 arquivos de teste).
+Reteste standalone dos fixtures antigos AXEV0001/2:191/188 conceitos
+identicos e512+512 previsoes identicas,476/251 alvos exatos. Builds
+release dos dois novos exemplos passaram antes de ajustes finais de
+Clippy (iteracao equivalente e as_chunks); fonte final verificada por
+Clippy/testes da biblioteca. Novos exemplos requerem curriculum no
+manifesto. Checkout principal do usuario preservado.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-hierarchy-guided-20261214.log` 85b0a825ad6654d7933c1675c704bb1fdd5e767641f7d8261e8a7061af42321c;
+`m1-grounded-hierarchy-integrated-20261214.log` 1e989cfe608e1e42f8145ce7f6314e6e0050741c949ffe6f0e1cf06512b9d3ff;
+`m1-grounded-hierarchy-native-retest-20261214.log` 138f52d14419ff1770eec70cbdce11cb50dece8ef1b0b223d90d3866e0b1704c;
+`m1-hierarchy-sensory-regression-20261214.log` 20d773a18bc00e96dee883613804613b5af67a785f06558cbe793736a3f215f3;
+`m1-hierarchy-library-20261214.log` 0271e8b65cc2a7e7a345a0c7becf1e9544dab2b6a2fcf2f23b1c47d42245bdd2;
+`m1-hierarchy-clippy-final-20261214.log` 49552e42e62239f85fe08b172f47187e5455c7ab73dc224858f9e441982b2197;
+`m1-hierarchy-minimal-20261214.log` 4c43076c869018327ca0bd5876bfd9e172a3db81b18cc81f5ff4094157f6f5e8.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
