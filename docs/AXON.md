@@ -13018,6 +13018,99 @@ identidade fornecida, ligacao com hipoteses matematicas executaveis,
 abstracoes hierarquicas, linguagem por conceitos; testes independentes
 e publicos antes de integrar DemandRuntime. M1 e tres objetivos abertos.
 
+### 14.110 M1: fatoracao incremental, vinculos multimodais e leis de transicao (2026-12-14)
+
+Hipotese: representar conceitos por conjuntos sensoriais desenvolvidos,
+vincular experiencias de modalidades diferentes e aprender operacoes
+locais sobre estados de conceitos. Sem backpropagation, vocabulario
+linguistico, next-token ou pesos de modelo externo. Inspiracao em
+https://arxiv.org/abs/2610.37327 (predictive coding local, preprint),
+https://proceedings.iclr.cc/paper_files/paper/2026/hash/aa31dc84098add7dd2ffdd20646f2043-Abstract-Conference.html
+(DiffPC), https://www.jmlr.org/papers/v23/21-0419.html (fatoracao online)
+e https://doi.org/10.1111/cogs.13122 (cross-situational multimodal).
+Nao reproduz integralmente estes trabalhos nem compara com seus sistemas.
+
+`audit-m1-sparse-morphogenesis.py`: estatisticas de coativacao em pares,
+atualizadas conforme chegam os eventos, sem replay para o aprendiz.
+Ancora forma candidato por frequencia condicional; agrupamento e
+consenso por maioria. Nao e rede biologica nem totalmente assincrona.
+4 mundos de selecao, limiares .55/.65/.75/.85, escolheu .65; 12 novos
+mundos de teste, mesmos eventos e analogias do controle batch da14.109.
+240 pares,2..3 causas simultaneas,192 sensores,24 motivos ocultos,
+2304 analogias novas, nenhuma identidade fornecida. Incremental1660
+exatos/F1.992118, batch1122/F1.991074. Motivos exatos medios21.6667
+vs18.4167, memoria consolidada594 vs760 B. Tempo acumulado incremental
+.778122s (inclui geracao de eventos, atualizacao e consolidacao) vs
+46.211744s batch (apenas fatoracao), exclui inferencia; aproximadamente
+59.4x menor tempo neste teste CPU, sem comparacao de energia.
+Estado logico de contagens Python81686 B em media (nao RAM, dict
+real maior); nao e reducao de todo o custo de aprendizagem, batch
+usa buffer menor mas grandes temporarios. Teste consumido.
+
+`export-m1-sparse-morphogenesis.py` e atualizacao do exemplo nativo
+`event_morphogenesis_probe.rs`: AXEV0002 em8 novos universos, fixture
+158220 B SHA256 c935c9abf54ffa2e3a05ee049a7809c53c2e0e22dd6de217b4ff57c7dfb4780a.
+Contagens triangulares u8 simetricas+192 contadores u16,18720 B;
+verifica overflow antes de cada evento (nao atomicidade do par inteiro),
+nao suporta aprendizagem ilimitada sem politica de decaimento.
+188 conceitos identicos ao Python,512/512 previsoes iguais,251/512
+alvos exatos em reserva distinta de7 entidades/ruido; max624 B de
+memoria consolidada,3.5726ms treino+inferencia8 mundos, exclui parse.
+Reteste AXEV0001 191 conceitos,512 paridades,476 acertos,2.263ms.
+Nao comparar diretamente exatidao das duas reservas. rustc release
+-D warnings, Clippy example -D warnings e biblioteca curriculum
+280 passed/0 failed/25 ignored. Nao suite all-features.
+
+`audit-m1-grounded-concept-dynamics.py`:16 mundos,2 modalidades
+independentes de192 sensores;24 motivos latentes, cada tecido aprende
+240 pares de mudanca unica em sua modalidade. 192 exposicoes pareadas
+ambiguas de3..4 entidades permitem associar motivos sem IDs do mundo.
+Normaliza coativacoes pela frequencia; threshold.55. Media23.4375/24
+vinculos exatamente corretos nas duas modalidades. 240 experiencias
+de acoes com pistas binarias de64 canais; cresce12 conceitos de acao
+por mundo e aprende quais motivos alternar por maioria. A familia
+XOR e fornecida, nao descoberta nessa etapa. 6144 problemas alvo
+(1536 por horizonte), cenas de5/7 entidades, ruido.008, horizontes
+0/1/3/5. Exatos modelo1445/1435/1439/1424; controle delta episodico
+1445/724/96/22; vinculos embaralhados0 em todos. 18432 recibos.
+Estado consolidado logico1303.3125 B medio, estatisticas de vinculacao
+1238.625 B, exclui dados temporarios, codigo e RAM. As modalidades
+sao canais binarios artificiais, nao imagens, audio ou texto reais.
+
+`audit-m1-discovered-transition-rules.py`: nova reserva12 mundos;
+mesma ideia de vinculacao, agora acoes incluem negar, ligar, desligar,
+copiar, AND, OR e XOR de dois conceitos, alvos e fontes ocultos.
+960 observacoes fit e240 selecao por mundo, cenas1..8 motivos.
+Aprendiz escolhe dependencia local e tabela booleana de dois argumentos
+por frequencia condicional e penalidade de complexidade; identidade
+default, sem receber a funcao verdadeira. Familia das16 tabelas
+fornecida; nao inventa operadores arbitrarios, treino em lote de
+observacoes latentes, nao plasticidade integral online.
+3456 problemas alvo,1152 por horizonte1/3/5, cenas9..12 motivos,
+sequencias de pistas ruidosas e composicao em outra modalidade.
+Regras994/896/816 exatos; XOR511/129/57; sem acao298/48/21.
+F1 regras.994955/.991009/.987265. Media22.9167 regras,68.75 B
+em tuplas compactadas de3 bytes, mais1272 B de conceitos/links/cues;
+nao serializacao real nem RAM, exclui delimitadores de tabelas e treino.
+10368 recibos. A perda de exatidao em horizonte longo permanece.
+Nao demonstra autonomia integral, linguagem natural, causalidade geral
+ou superioridade sobre LLM. Experimentos multimodal/regras em Python,
+nao integrados ao DemandRuntime. Nao medir energia sem instrumentacao.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-sparse-morphogenesis-20261214.log` 59297f9b621c189f5e557a02fa5a64783bdadd5255c85c6e10632d251210804a;
+`m1-grounded-concept-dynamics-20261214.log` 463d592f5d2b85a5f81f055af9c5426b2a2e806dcf5020701da2c1a98b94a88c;
+`m1-discovered-transition-rules-20261214.log` 02cbf48185d43d03965b0d17b30844630b0b8547a836c5826259b3a23685fa53;
+`m1-sparse-native-20261214.log` 1d04c137bd2f84d921decd7aec3685d82a9c4022a962a3bfb11c8d9a3ad2890e.
+Records JSON nos tres subdiretorios, respectivamente:
+4c4ad07ded7a3427ec57a6cee89924a143930ab0b293675db0162c60ad877263;
+86e8b3a547db20d7f7f5a84c5d84242702f999b2304f424c224d102482abf461;
+4c2b3b5964566d6d47417e35370cbcc7f5bd4f46360da3b73f60d91e7ebf77ce.
+Proximo limite: regra de decaimento e estabilidade de plasticidade,
+percepcao natural e invariancia, modalidade linguistica fundamentada,
+hierarquias aprendidas, predicao/planejamento com incerteza, avaliacao
+publica independente. M1 e os tres objetivos ainda abertos.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
