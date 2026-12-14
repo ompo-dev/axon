@@ -15104,6 +15104,98 @@ Recibos SHA256 `.axon-memory/`:
 `m1-cogs-v1/native.json` 892c1e3e5ecd960d56e0b683b650d849385b84c91bee69d59990dca09e0f693b;
 `m1-cogs-v1/realization.json` c162dbe6604ae4f566ba6c5bf88c9eb251240f85f64fa964d1f8d6eb87a05ee4.
 
+### 14.134 M1: contracoes de subgrafos e generalizacao estrutural SLOG (2026-12-14)
+
+Referencias consultadas: AM parser COGS https://aclanthology.org/2022.starsem-1.4/,
+supertagging https://aclanthology.org/2023.emnlp-main.69/,
+SLOG https://aclanthology.org/2023.emnlp-main.194/ e preprint
+https://arxiv.org/abs/2604.26157 (2026). Inspiração em decomposicao
+e composicao de estruturas, nao reproducao dos modelos ou de suas metricas.
+
+`audit-m1-cogs-reduction.py`: induz padroes de contracao a partir de
+arestas nmod.* supervisionadas, fechamento de span e determinacao do
+substantivo removido; seis padroes unanimes com>=3 exemplos. Nenhuma
+palavra/relacao especifica do corpus copiada como regra manual; classe
+nmod e politica rightmost-longest fornecidas. Retem ancora e IDs dos
+nos originais, compoe arestas, interpreta nucleo reduzido e usa parser
+anterior em caso de falha. Escolha fallback vs sempre reduzir no dev:
+2863 vs2883/3000; escolheu reduzir. Teste2878/3000 vs2854 anterior;
+gen18446/21000 vs17031 (87.84% vs81.10%),20738 emissoes; recursao
+PP985/1000 vs731, CP796 vs731, objeto->sujeito PP914 vs0. COGS ja
+consumido, diagnostico; nao reserva independente. `export-m1-cogs-reduction.py`
+AXCG JSON versao2,857109B. Rust paridade24000/24000, teste mediana
+21.0us, gen22.4us, P95 gen50.6us. Primeira auditoria parou apos3000
+por variavel Python sombreada; corrigida e executada integralmente.
+
+SLOG repo bingzhilee/SLOG rev1c55df85006d58b842520c79dcb8e1b43df2836f,
+train/dev/test cogs_LF, zip gen com senha publicada no README.
+`audit-m1-slog-graphs.py` le32755 treino (183 primitivas,32572 formas
+supervisionadas),4046 dev,4046 teste,17000 gen (17 familias); nenhum
+texto exato test/gen no treino. Benchmark relacionado a COGS, nao
+dominio natural independente. Schema estendido: '?' da forma logica
+vinculado ao primeiro Who/What como constante de consulta, sem usar
+gold na inferencia. Metrica de conjunto de arestas e identidades
+lexicais (nao exact-match oficial de strings). 768 formas lexicais,
+zero recusas gold. Dev local3769, fallback3781, reduce3808 de4046;
+teste3769/3806 local/reduce. Escolha congelada antes de abrir zip gen.
+Gen local5716/17000 (12811 emissoes) -> reduce8081 (12889 emissoes).
+PP profundidades3 e5..12:802/784->1000/1000, sujeito0->923,
+objeto indireto353->1000. Q_long_mv e Q_iobj_ditransV ainda0.
+
+`audit-m1-slog-subgraphs.py` diagnostico posterior sobre SLOG consumido:
+induz subgrafos de arestas nmod relativas, fechamento dirigido com
+ancora unica; rejeita conexoes externas em nos removidos, span<=12
+tokens,<=5 nos e unanimidade>=3. 74 regras RC,6 PP. Contracao
+rightmost-longest em sequencia de IDs, recomposicao preserva papeis
+e reentrancias. Dev fallback3821/4046, reduce3870; teste3867/4046.
+Gen11450/17000 (67.35%),15598 emissoes,4148 propostas incorretas,
+1402 recusas. Centro encaixado3 e5..12 0->1000/1000 cada,
+RC sujeito0->788, RC objeto indireto192->584, Q_modified_NPs184->628.
+PP permanece1000/1000, CP917/910. RC_iobj_extracted, Q_iobj_ditransV
+e Q_long_mv permanecem0. Nao afirmar generalizacao independente V3.
+
+`export-m1-slog-subgraphs.py`: artefato versao3 de1928637B,19130
+fragmentos locais,768 formas lexicais e80 contracoes. `GraphBank`
+Rust valida conexidade da fronteira, offsets, papeis, limites, nos
+removidos, rejeita duplicatas e versoes incompatíveis; v3 teto4MiB,
+32768 regras e512 subgrafos, v1/v2 limites anteriores preservados.
+Fallback para PP/core se contracao falhar. `audit-m1-slog-native.py`:
+21046/21046 grafos/recusas identicos ao Python; teste3867,gen11450,
+mediana IPC26.3/57.4us,P9540.1/160us. Sem LLM, sem memoria de
+treino carregada na operacao, sem energia/RSS medida.
+
+`audit-m1-slog-realization.py`: inversao diagnostica Python de
+subgrafos com ancora, canonizacao por papeis, 52 padroes inversos,
+geracao por expansao recursiva e morfologia aprendida. Recebe grafos
+gold, sem palavras/ordem da referencia, prova invariancia por
+renomeacao de IDs. Controle inteiro vs composicao no gen17000:
+4850->12971 emissoes,0->1476 strings identicas,4708->12787 roundtrips
+iguais pelo parser imperfeito (consistencia, nao prova independente).
+Teste4046: emissoes3863->4011, exatas2369->1536 (regressao),
+roundtrip3777->3956. Latencia gen mediana47.8/66us Python apenas
+realizacao. Nao conversa livre, nao resposta a pergunta, nao runtime
+nativo de geracao. Nao promover nem mascarar regressao de superficie.
+
+Compatibilidade: executavel v3 reavaliou os artefatos v1 e v2 do COGS,
+48000/48000 casos em paridade com os respectivos controles, mesmos
+2854/17031 e2878/18446 acertos teste/gen. QA biblioteca316 aprovados,
+0 falhas,25 ignorados; Clippy e check
+minimo, builds release graph aprovados. M1 aberto: sem nova digestao
+funcional Qwen, ciclo de conversacao geral, autonomia/energia ou suite
+integral. Master preservada; alteracoes na branch de pesquisa.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-cogs-v1/reduction-v2.json` 621ca84b5ea4d16049a40efbdf508f2fbee137917fb13e44e4cc49ec6e5b3b69;
+`m1-cogs-v1/graphs-v2.axcg.json` 6fac62339169e2213bb91a5340e2083b71daa8562e597af75af0a7b4857392e6;
+`m1-cogs-v1/native-v2.json` 269d712ef71ba343f2ac7a09fa31c66d4a3e4be0827b53f13104c635b0eeb63a;
+`m1-cogs-v1/native-compat-v3.json` 87eb947fb3fbe8ea7100a846114f79d68dc779f4de636cba038ce57642eba050;
+`m1-cogs-v1/native-v2-compat-v3.json` abbdb2e3aa4661d6e45b4b00e8c1e5357b95e3d68a6ab5f1e4e14a54aaac4de4;
+`m1-slog-v1/graph-campaign.json` 917abd808eecf2e2490ac00a81d38072eec91180af9c84792df1ae1771823609;
+`m1-slog-v1/subgraphs-v3.json` 5820b9077ae57aba34c0521fdc70f0702f7ea112f2d25a4b19b03f8445125edf;
+`m1-slog-v1/graphs-v3.axcg.json` 1aebb9b970b3b44cdab80945ef2c006d72f7480c9a70679329019813bf83aa17;
+`m1-slog-v1/native-v3.json` 0d90fbfbdc459ab75155bfa53afac7e3ecf8c736e43453cfcd56a8941ce79758;
+`m1-slog-v1/realization-v3.json` 56f17f8aeb3ac930246988bd5ab176c3cbedfcffd359d89974a4326fa793bdb7.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

@@ -1,4 +1,4 @@
-use axon_uic::cognitive_semantic_graph::GraphBank;
+use axon_uic::cognitive_semantic_graph::{GraphBank, MAX_BYTES};
 use std::{
     fs::File,
     io::{self, BufRead, Read, Write},
@@ -7,7 +7,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = std::env::args().nth(1).ok_or("graph artifact path")?;
     let mut b = Vec::new();
     File::open(path)?
-        .take(2 * 1024 * 1024 + 1)
+        .take(MAX_BYTES as u64 + 1)
         .read_to_end(&mut b)?;
     let bank = GraphBank::restore(&b).map_err(|_| "invalid graph artifact")?;
     drop(b);
