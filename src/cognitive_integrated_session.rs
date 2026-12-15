@@ -519,10 +519,19 @@ impl<'a> IntegratedSession<'a> {
                 .iter()
                 .all(|c| c.value.is_some() && !c.observations.is_empty())
         {
-            let ticket = NEXT_REVIEW
-                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
-                .map_err(|_| Failure::Budget)?
-                .to_string();
+            let mut current = NEXT_REVIEW.load(Ordering::Relaxed);
+            let ticket = loop {
+                let next = current.checked_add(1).ok_or(Failure::Budget)?;
+                match NEXT_REVIEW.compare_exchange_weak(
+                    current,
+                    next,
+                    Ordering::Relaxed,
+                    Ordering::Relaxed,
+                ) {
+                    Ok(sequence) => break sequence.to_string(),
+                    Err(observed) => current = observed,
+                }
+            };
             self.pending = Some(PendingClarification {
                 ticket: ticket.clone(),
                 scope,

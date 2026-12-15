@@ -394,7 +394,7 @@ mod tests {
     }
     #[test]
     fn active_fit_and_restore() {
-        let truth = |x: u16| ((x & 7).count_ones() % 2 != 0) ^ ((x & 0x8100) == 0x8100);
+        let truth = |x: u16| !(x & 7).count_ones().is_multiple_of(2) ^ ((x & 0x8100) == 0x8100);
         let mut g = QuadraticGrowth::default();
         assert!(g.observe(2, true).is_err());
         for _ in 0..POINTS * usize::from(REPEATS) {
