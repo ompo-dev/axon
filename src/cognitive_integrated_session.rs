@@ -8,7 +8,7 @@ use crate::{
     cognitive_pathways::{PathMode, PathStats, Pathways},
     cognitive_realization::Realizer,
     cognitive_relational_tissue::Tissue,
-    cognitive_semantic_frames::FrameBank,
+    cognitive_semantic_frames::{FrameBank, FrameIndex},
     cognitive_semantic_graph::GraphBank,
     cognitive_span_reader::{Proposal, Reader},
 };
@@ -146,11 +146,13 @@ pub struct IntegratedSession<'a> {
     path_mode: PathMode,
     paths: Pathways,
     frames: Option<&'a FrameBank>,
+    frame_index: Option<FrameIndex>,
     contextual: bool,
     graphs: Option<(&'a GraphBank, GraphMemory)>,
     realizer: Option<&'a Realizer>,
     reader: Option<(&'a Reader, i32)>,
     arbitration: bool,
+    parallel: bool,
 }
 impl<'a> IntegratedSession<'a> {
     pub fn new(
@@ -179,11 +181,13 @@ impl<'a> IntegratedSession<'a> {
             path_mode: PathMode::Off,
             paths: Pathways::default(),
             frames: None,
+            frame_index: None,
             contextual: false,
             graphs: None,
             realizer: None,
             reader: None,
             arbitration: false,
+            parallel: false,
         };
         s.rebuild_reasoning();
         Ok(s)
@@ -221,6 +225,10 @@ impl<'a> IntegratedSession<'a> {
     pub fn observe(&mut self, turn: Turn) -> Result<(), Failure> {
         let scope = turn.session;
         self.memory.observe(turn)?;
+        if let Some(i) = &mut self.frame_index {
+            let t = self.memory.turns().last().unwrap();
+            i.upsert(&t.id, &t.text);
+        }
         if let Some((bank, index)) = &mut self.graphs {
             index.upsert(bank, self.memory.turns().last().unwrap());
         }
@@ -239,6 +247,9 @@ impl<'a> IntegratedSession<'a> {
     pub fn revise(&mut self, id: &str, text: String) -> Result<(), Failure> {
         let scope = self.memory.turn(id).ok_or(Failure::Invalid)?.session;
         self.memory.revise(id, text)?;
+        if let Some(i) = &mut self.frame_index {
+            i.upsert(id, &self.memory.turn(id).unwrap().text);
+        }
         if let Some((bank, index)) = &mut self.graphs {
             index.upsert(bank, self.memory.turn(id).unwrap());
         }
@@ -254,6 +265,9 @@ impl<'a> IntegratedSession<'a> {
         };
         if !self.memory.retract(id) {
             return false;
+        }
+        if let Some(i) = &mut self.frame_index {
+            i.remove(id);
         }
         if let Some((_, index)) = &mut self.graphs {
             index.remove(id);
@@ -277,6 +291,16 @@ impl<'a> IntegratedSession<'a> {
     }
     pub fn with_frames(mut self, frames: &'a FrameBank) -> Self {
         self.frames = Some(frames);
+        self
+    }
+    pub fn with_indexed_frames(mut self) -> Self {
+        if self.frames.is_some() {
+            let mut i = FrameIndex::default();
+            for t in self.memory.turns() {
+                i.upsert(&t.id, &t.text);
+            }
+            self.frame_index = Some(i);
+        }
         self
     }
     pub fn with_graphs(mut self, bank: &'a GraphBank) -> Self {
@@ -362,8 +386,12 @@ impl<'a> IntegratedSession<'a> {
             self.reasoning_scope,
         )?;
         past.frames = self.frames;
+        if self.frame_index.is_some() {
+            past = past.with_indexed_frames();
+        }
         past.contextual = self.contextual;
         past.arbitration = self.arbitration;
+        past.parallel = self.parallel;
         past.reader = self.reader;
         if let Some((bank, _)) = &self.graphs {
             past = past.with_graphs(bank);
@@ -514,9 +542,70 @@ impl<'a> IntegratedSession<'a> {
         k: usize,
         trace: &mut Option<&mut Vec<Hypothesis>>,
     ) -> Result<Option<Response>, Failure> {
-        let graph = self.graph_report(scope, speaker, question, k, trace)?;
-        let frame = self.report(scope, speaker, question, k, trace)?;
-        let derived = if speaker.is_empty()
+        let (graph, frame, derived) =
+            if self.parallel && self.graphs.is_some() && self.frames.is_some() {
+                // Disjoint mutable graph index and immutable authoritative memory.
+                // Join before returning; mutation cannot race with a query.
+                let mut graphs = self.graphs.take();
+                let memory = &self.memory;
+                let mut graph_trace = Vec::new();
+                let mut frame_trace = Vec::new();
+                let traced = trace.is_some();
+                let result = std::thread::scope(|s| {
+                    let worker = std::thread::Builder::new()
+                        .spawn_scoped(s, || {
+                            Self::graph_route(
+                                &mut graphs,
+                                memory,
+                                scope,
+                                speaker,
+                                question,
+                                k,
+                                &mut traced.then_some(&mut graph_trace),
+                            )
+                        })
+                        .map_err(|_| Failure::Invalid)?;
+                    let frame = self.report(
+                        scope,
+                        speaker,
+                        question,
+                        k,
+                        &mut traced.then_some(&mut frame_trace),
+                    );
+                    let derived = self.scoped_derivation(scope, speaker, question);
+                    let graph = worker.join().map_err(|_| Failure::Invalid)?;
+                    Ok::<_, Failure>((graph?, frame?, derived?))
+                });
+                self.graphs = graphs;
+                if let Some(t) = trace.as_deref_mut() {
+                    t.extend(graph_trace);
+                    t.extend(frame_trace);
+                }
+                result?
+            } else {
+                (
+                    self.graph_report(scope, speaker, question, k, trace)?,
+                    self.report(scope, speaker, question, k, trace)?,
+                    self.scoped_derivation(scope, speaker, question)?,
+                )
+            };
+        let candidates = [graph, frame, derived];
+        for (route, response) in ["graph", "frame", "derived"].into_iter().zip(&candidates) {
+            record(trace, route, response.as_ref());
+        }
+        Self::choose_candidate(scope, candidates)
+    }
+    pub fn with_parallel_hypotheses(mut self) -> Self {
+        self.parallel = true;
+        self
+    }
+    fn scoped_derivation(
+        &self,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+    ) -> Result<Option<Response>, Failure> {
+        if speaker.is_empty()
             || self
                 .memory
                 .turns()
@@ -524,14 +613,15 @@ impl<'a> IntegratedSession<'a> {
                 .filter(|t| t.session == scope)
                 .all(|t| t.speaker == speaker)
         {
-            self.derive(scope, question)?
+            self.derive(scope, question)
         } else {
-            None
-        };
-        let candidates = [graph, frame, derived];
-        for (route, response) in ["graph", "frame", "derived"].into_iter().zip(&candidates) {
-            record(trace, route, response.as_ref());
+            Ok(None)
         }
+    }
+    fn choose_candidate(
+        scope: u32,
+        candidates: [Option<Response>; 3],
+    ) -> Result<Option<Response>, Failure> {
         let mut value = None;
         let mut selected = None;
         for (i, response) in candidates
@@ -621,7 +711,21 @@ impl<'a> IntegratedSession<'a> {
             return Ok(None);
         };
         let mut reports: Vec<(String, Turn)> = Vec::new();
-        for turn in self.memory.turns().iter().filter(|t| {
+        let positions = self.frame_index.as_ref().map(|index| {
+            let mut positions: Vec<_> = index
+                .candidates(&query)
+                .into_iter()
+                .filter_map(|id| self.memory.position(id))
+                .collect();
+            positions.sort_unstable();
+            positions
+        });
+        let candidates: Box<dyn Iterator<Item = &Turn> + '_> = if let Some(p) = positions {
+            Box::new(p.into_iter().map(|i| &self.memory.turns()[i]))
+        } else {
+            Box::new(self.memory.turns().iter())
+        };
+        for turn in candidates.filter(|t| {
             (scope == 0 || t.session == scope)
                 && (!self.arbitration || speaker.is_empty() || t.speaker == speaker)
         }) {
@@ -662,7 +766,26 @@ impl<'a> IntegratedSession<'a> {
         k: usize,
         trace: &mut Option<&mut Vec<Hypothesis>>,
     ) -> Result<Option<Response>, Failure> {
-        if let Some((bank, index)) = &mut self.graphs {
+        Self::graph_route(
+            &mut self.graphs,
+            &self.memory,
+            scope,
+            speaker,
+            question,
+            k,
+            trace,
+        )
+    }
+    fn graph_route(
+        graphs: &mut Option<(&GraphBank, GraphMemory)>,
+        memory: &DialogueMemory,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        k: usize,
+        trace: &mut Option<&mut Vec<Hypothesis>>,
+    ) -> Result<Option<Response>, Failure> {
+        if let Some((bank, index)) = graphs {
             let mut witnesses = Vec::new();
             let matches =
                 index.ask_with_witnesses(bank, scope, speaker, question, k, &mut witnesses)?;
@@ -688,7 +811,7 @@ impl<'a> IntegratedSession<'a> {
                     let reports = bindings
                         .into_iter()
                         .map(|(id, b)| {
-                            self.memory
+                            memory
                                 .turn(&id)
                                 .map(|t| (t.clone(), b.source_position))
                                 .ok_or(Failure::Invalid)

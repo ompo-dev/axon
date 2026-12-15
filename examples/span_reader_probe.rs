@@ -1,4 +1,4 @@
-use axon_uic::cognitive_span_reader::Reader;
+use axon_uic::cognitive_span_reader::{Reader, ReaderAverage};
 use serde::Deserialize;
 use serde_json::json;
 use std::{
@@ -26,17 +26,32 @@ enum Command {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().collect();
     if args.len() != 2
-        && !(args.len() == 3 && matches!(args[2].as_str(), "--contextual" | "--anchored"))
+        && !(args.len() == 3
+            && matches!(
+                args[2].as_str(),
+                "--contextual" | "--anchored" | "--averaged"
+            ))
     {
         return Err("checkpoint path".into());
     }
     let path = Path::new(&args[1]);
+    let mut average = if args.get(2).is_some_and(|v| v == "--averaged") {
+        if path.exists() {
+            return Err("average requires fresh training".into());
+        }
+        Some(ReaderAverage::default())
+    } else {
+        None
+    };
     let mut r = if path.exists() {
         if fs::metadata(path)?.len() > 1024 * 1024 {
             return Err("budget".into());
         }
         Reader::restore(&fs::read(path)?).map_err(|_| "invalid reader")?
-    } else if args.get(2).is_some_and(|s| s == "--anchored") {
+    } else if args
+        .get(2)
+        .is_some_and(|s| matches!(s.as_str(), "--anchored" | "--averaged"))
+    {
         Reader::anchored()
     } else if args.len() == 3 {
         Reader::contextual()
@@ -64,7 +79,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 history,
                 text,
                 answer,
-            }) => match r.learn(&question, &history, &text, answer.as_deref()) {
+            }) => match if let Some(a) = &mut average {
+                r.learn_averaged(&question, &history, &text, answer.as_deref(), a)
+            } else {
+                r.learn(&question, &history, &text, answer.as_deref())
+            } {
                 Ok(v) => json!({"learned":v}),
                 Err(_) => json!({"error":"budget"}),
             },
@@ -81,7 +100,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .create_new(true)
                     .write(true)
                     .open(path)?;
-                f.write_all(&r.checkpoint())?;
+                let checkpoint = if let Some(a) = &average {
+                    a.finish(&r).map_err(|_| "empty average")?.checkpoint()
+                } else {
+                    r.checkpoint()
+                };
+                f.write_all(&checkpoint)?;
                 f.sync_all()?;
                 json!({"ok":true})
             }

@@ -15944,6 +15944,102 @@ Arbitragem e retenção usam os corpora/tissue/grammar preservados no
 worktree original, executáveis release da branch consolidada e novos
 diretórios de saída; nunca sobrescrever os recibos anteriores.
 
+### 14.142 M1 — paralelismo, indexação de relatos e aprendizagem do leitor (2026-12-14)
+
+Continuação da branch `research/axon-p0-semantic-reserve-20261214`,
+base9968d7a. Nenhuma alteração dos gates de M1. Os seguintes caminhos
+são experimentais e opt-in; não alteram a política legada por padrão.
+
+`IntegratedSession::with_parallel_hypotheses` / AXON_PARALLEL_HYPOTHESES=1
+avalia o grafo em worker scoped enquanto a thread da sessão avalia o
+quadro e a derivação. Índice de grafos mutável disjunto da memória
+imutável, join antes de resolver; mesma precedência, testemunhos e
+ordem de trilha. Só executa em paralelo com arbitragem, grafos e
+quadros ativos. Não paraleliza toda a arquitetura, nem afirma ganho.
+`audit-m1-evidence-arbitration.py` 24/24 checks e recibo byte-idêntico
+ao anterior f2d0b973c3fb81dc7a369bdc6d1a7aea0eb89a5a6bdd876df275f0c566f60e2d.
+`audit-m1-parallel-routes.py` 1164 verificações de igualdade, conflitos,
+revisões e retrações, mediana IPC serial/paralelo (microsegundos):
+16 relatos87,8/232,2;256 relatos138,75/243,85;1024 relatos318,85/402,55.
+P95 160,7/703,0;231,9/393,1;520,1/727,4. Carga de compilação concorrente
+durante esse run, não ensaio isolado de CPU. Criação de thread por
+consulta custa mais do que a economia observada; não promover.
+
+`FrameIndex` filtra candidatos por primeira palavra de prefixo ou última
+palavra de sufixo, normalização idêntica à do extrator, sem truncar
+conflitos a top-k. Candidatos em ordem original da memória, extração
+exata continua sendo autoridade. Atualização incremental em observe,
+revise e retract; reconstrução no snapshot e no prefixo histórico.
+`with_indexed_frames`/AXON_INDEXED_FRAMES=1 é opcional. Caso denso
+com âncoras comuns ainda pode exigir enumeração linear e ordenação.
+O índice duplica IDs e âncoras, não o texto completo, sem cotas além
+das da DialogueMemory; uso adicional de RAM ainda não mensurado.
+Reteste final sem compilação simultânea, `audit-m1-parallel-routes.py
+--indexed`,1746 checks em três modos,192 consultas/modo/carga, ordem
+alternada. Serial/paralelo/indexado (mediana IPC us):16 relatos
+44,15/123,85/47,1;256 relatos85,2/152,9/55,45;1024 relatos
+220,25/322,4/68,45. P95 93,4/212,2/108,8;140,1/252/111,8;
+362,4/508,1/279,4. Índice reduz mediana 35% em256 e69% em1024,
+mas aumenta em16; fixture seletiva, não garantia universal.
+Com índice+paralelismo,24/24 verificações de arbitragem idênticas
+ao recibo anterior (inclui snapshot e prefixo histórico). Nenhuma
+promoção automática ou alegação de ganho energético.
+
+`ReaderAverage`: média dos pesos pós-update com acumulação lazy exata
+por índice tocado, arredondada em escala16 para checkpoint AXSR0003;
+limite10 milhões de passos. Usa 524288B adicionais de arrays no treino,
+sem aumento do artefato de inferência. Teste de paridade com acumulação
+densa. Referência [Collins, 2002](https://aclanthology.org/W02-1001/).
+`audit-m1-averaged-reader.py`: CoQA,2048 pares selecionados do treino,
+512 calibração de histórias disjuntas,3 épocas,4122 exposições aceitas,
+945 recusadas por modo, casos yes/no não entram no treino. Limiar por
+F1 em calibração, modelos congelados antes da obtenção do SQuAD2.
+Anchored vs averaged:19->41/512 EM, F1 .0787035->.1399794,
+450->408 emissões erradas,469->449 emissões, mediana840->846,7us,
+treino4,708->4,790s;131080B ambos. Resultado de calibração, não teste.
+SQuAD2 dev oficial rev eee5fdbf62f8613a7812b03419e6b29617b74fd1:
+todos35 títulos coincidem com os490 títulos dos conjuntos SQuAD pt
+anteriores;11873 perguntas excluídas, zero reserva elegível. Não baixar
+critérios por causa da indisponibilidade; script agora registra exclusão.
+
+Transferência congelada [ROPES](https://aclanthology.org/D19-5808/),
+CC BY 4.0, validação rev d59f1e2ee2b423d7c6ba71edd47fceb4158b07dd,
+SHA256 5ad558e4089cbc1c0014fcd72f2bdfa3271d0a2ab04d19823ebba927323b6e26.
+1688/1688 pares sem duplicata normalizada ou coincidência exata das
+passagens CoQA verificadas;1492 respostas lexicalmente extraíveis,
+196 não extraíveis. Não exclui coincidência com todo corpus histórico.
+`audit-m1-reader-ropes-transfer.py`, sem fit/limiar ROPES:
+
+| Leitor | EM /1688 | F1 | Emissões | Mediana IPC us |
+| --- | ---: | ---: | ---: | ---: |
+| Anchored bruto | 19 | .0516973 | 1688 | 487,4 |
+| Anchored calibrado | 8 | .0401621 | 1454 | 487,4 |
+| Averaged bruto | 8 | .0125658 | 1688 | 504,2 |
+| Averaged calibrado | 4 | .0091101 | 1539 | 504,2 |
+
+Resultado externo negativo, não promover os pesos médios como melhoria
+generalizada. ROPES exige ligar relações causais/qualitativas da passagem
+a uma situação nova; selecionar um span por similaridade não resolve
+essa composição. Nenhum novo forward Qwen nesta rodada; nenhuma nova
+evidência de digestão integral ou conversação aberta.
+
+Recibos SHA256 `.axon-memory/`:
+- `m1-averaged-reader-v1/frozen.json` 4b8514409d645b8715df090426b1bbd20faeb65e959b007bbebc61970a1eb3b3;
+- `m1-averaged-reader-v1/ropes-transfer-v1/results.json` b35f8a6934f748981d8a4fd2e19f201f6fd5c740d4f393ea788a73da9654987b;
+- `m1-averaged-reader-v1/dev-v2.0.json` 80a5225e94905956a6446d296ca1093975c4d3b3260f1d6c8f68bc2ab77182d8;
+- `m1-parallel-routes-v1/results.json` 1aea634ded6d73011f39c75e32f4d6ca4ec927aae7542758b1ae0f29670d7589.
+- `m1-indexed-frame-routes-v1/results.json` 57791a60aa2de8d271ce1669b44affe037270e7c819ca0c6c10a3963448e4278;
+- `m1-indexed-arbitration-v1/results.json` f2d0b973c3fb81dc7a369bdc6d1a7aea0eb89a5a6bdd876df275f0c566f60e2d.
+
+QA focado final:325 testes biblioteca aprovados,0 falhas,25 ignorados;
+Clippy lib/probes integrated_session e span_reader, check mínimo,
+build release de integrated_session final e span_reader anterior
+(leitor sem alterações posteriores), AST dos scripts e diff check.
+A tentativa de `cargo test --all-features` compilou por mais de seis
+minutos com muitos linkers concorrentes e foi interrompida pelo executor
+durante os testes da biblioteca para liberar a compilação final do índice.
+Não conta como suíte integral aprovada. M1 continua aberto, M2 não iniciado.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

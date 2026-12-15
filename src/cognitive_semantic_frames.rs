@@ -14,6 +14,62 @@ pub struct FrameBank {
 pub struct ReportQuery {
     patterns: Vec<(Vec<String>, Vec<String>)>,
 }
+/// An exact candidate filter: every accepted report must start with the
+/// first token of a nonempty prefix or end with the last token of a suffix.
+/// The original extractor remains the final authority, including ambiguity.
+#[derive(Default)]
+pub(crate) struct FrameIndex {
+    entries: BTreeMap<String, (String, String)>,
+    first: BTreeMap<String, BTreeSet<String>>,
+    last: BTreeMap<String, BTreeSet<String>>,
+}
+impl FrameIndex {
+    pub(crate) fn remove(&mut self, id: &str) {
+        if let Some((first, last)) = self.entries.remove(id) {
+            for (map, key) in [(&mut self.first, first), (&mut self.last, last)] {
+                if let Some(ids) = map.get_mut(&key) {
+                    ids.remove(id);
+                    if ids.is_empty() {
+                        map.remove(&key);
+                    }
+                }
+            }
+        }
+    }
+    pub(crate) fn upsert(&mut self, id: &str, text: &str) {
+        self.remove(id);
+        if text.len() > 8192 {
+            return;
+        }
+        let tokens = words(text);
+        if tokens.len() > 128 || tokens.iter().any(|w| w == "[mask]") {
+            return;
+        }
+        if let (Some(first), Some(last)) = (tokens.first(), tokens.last()) {
+            self.first
+                .entry(first.clone())
+                .or_default()
+                .insert(id.into());
+            self.last.entry(last.clone()).or_default().insert(id.into());
+            self.entries
+                .insert(id.into(), (first.clone(), last.clone()));
+        }
+    }
+    pub(crate) fn candidates<'a>(&'a self, q: &ReportQuery) -> BTreeSet<&'a str> {
+        let mut out = BTreeSet::new();
+        for (a, b) in &q.patterns {
+            let ids = if let Some(first) = a.first() {
+                self.first.get(first)
+            } else {
+                b.last().and_then(|last| self.last.get(last))
+            };
+            if let Some(ids) = ids {
+                out.extend(ids.iter().map(String::as_str));
+            }
+        }
+        out
+    }
+}
 impl ReportQuery {
     pub fn extract(&self, text: &str) -> Option<String> {
         if text.len() > 8192 {
@@ -166,6 +222,20 @@ impl FrameBank {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn index_preserves_both_frame_orientations_and_revisions() {
+        let p=FrameBank::restore(br#"[[["a","@","has","[mask]"],"HasA",3],[["[mask]","belongs","to","a","@"],"HasA",3]]"#).unwrap();
+        let q = p.report_query("A blue animal has [mask]").unwrap().unwrap();
+        let mut i = FrameIndex::default();
+        i.upsert("left", "A blue animal has horns");
+        i.upsert("right", "two eyes belongs to a blue animal");
+        i.upsert("other", "A red animal has horns");
+        i.upsert("absent", "unrelated text");
+        assert_eq!(i.candidates(&q), BTreeSet::from(["left", "right", "other"]));
+        i.upsert("left", "unrelated text");
+        i.remove("right");
+        assert_eq!(i.candidates(&q), BTreeSet::from(["other"]));
+    }
     #[test]
     fn acquired_slots_are_open_and_ambiguities_rejected() {
         let p = FrameBank::restore(
