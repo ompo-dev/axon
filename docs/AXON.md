@@ -95,6 +95,9 @@ e relacoes; os negativos continuam vinculantes e nenhum resultado parcial fecha 
 14.64 torna o controlador reproduzivel por plano JSON, atualiza a entrada
 operacional e adiciona Docker/CI sem alterar os limites de capacidade.
 
+14.138 mede recuperação de leis arquivadas, composição de relativas e
+seleção de destinatários frente ao Qwen3-0.6B local. M1 segue aberto.
+
 Nao confundir intencao, implementacao, resultado historico e capacidade ainda
 nao demonstrada. O anexo preserva os documentos substituidos integralmente,
 mas suas propostas antigas nao prevalecem sobre as clarificacoes atuais.
@@ -15465,6 +15468,103 @@ release dos tres probes, AST Python e diff check. M1 continua aberto:
 avaliacao semantica independente ampla, conversa aberta, assimilacao
 funcional integral, autonomia geral, energia e suite integral. Codigo
 na branch de pesquisa, master preservada.
+
+### 14.138 M1 — recuperação de leis e composição de relativas (2026-12-14)
+
+`ParityGrowth` conserva um histograma esparso durante a aquisição e aloca
+os 256 KiB da transformada apenas no ajuste. Uma lei arquivada precisa vencer
+as demais em 48 observações e passar por validação em outras 64. Se a
+hipótese falhar, as observações continuam disponíveis para descobrir outra
+lei. O checkpoint v2 registra a validação em curso. Estados representáveis no
+formato AXPG0001 mantêm a codificação anterior.
+
+O auditor executou cinco repetições alternadas por implementação e condição,
+240 medições com os mesmos fluxos para `147f31f` e o candidato. Nos mundos novos
+com a lei intermediária sorteada, as fases afins exatas passaram de 863/864
+para 864/864. A mediana por condição para recuperar a lei recorrente caiu de
+393,5–404 para 122–132 observações, incluindo a detecção da mudança. Em ambas
+as sementes, nenhuma fase quadrática do controle recebeu resposta final.
+A mediana das razões de tempo das 24 condições foi 3,58×. Os tempos incluem
+observações, retomadas e verificação exaustiva do domínio de 16 bits.
+Referência sobre aprendizagem com mudanças de regime. [Elwell e Polikar](https://pubmed.ncbi.nlm.nih.gov/21824845/)
+
+`GraphBank` codifica os contextos em chaves inteiras ao carregar os artefatos
+existentes. O parser recompõe cláusulas relativas que compartilham um nó com
+a oração principal. As operações de reconstrução do inglês são fornecidas.
+Os quadros verbais, fragmentos e moldes reutilizados foram adquiridos no treino
+original. O realizador recompõe a superfície e confere a estrutura e as
+identidades lexicais ao reinterpretar. A execução local usa apenas o AXON.
+
+No diagnóstico SLOG já consumido, o candidato corrigiu 1.273 grafos de
+generalização sem perder nenhum acerto anterior. O teste manteve 3.867/4.046
+grafos exatos. As versões 1 e 2 do banco COGS preservaram 48.000 previsões
+idênticas ao controle. [SLOG](https://aclanthology.org/2023.emnlp-main.194/)
+
+| Generalização SLOG | `147f31f` | Candidato |
+| --- | ---: | ---: |
+| Grafos exatos | 14.103/17.000 | 15.376/17.000 |
+| Significados corretos após interpretar, realizar e reinterpretar | 10.964/17.000 | 12.193/17.000 |
+| `RC_iobj_extracted` | 0/1.000 | 1.000/1.000 |
+| `RC_modif_iobj` | 584/1.000 | 854/1.000 |
+| P95 do parser por IPC | 244,2 µs | 135,2 µs |
+| P95 da realização verificada por IPC | 439,3 µs | 296,1 µs |
+
+Em 128 recombinações derivadas do SLOG, as relativas foram movidas para o
+sujeito e usadas em perguntas sobre o relato completo. O controle ficou com
+0/128 e o candidato com 128/128 em cada uma das três verificações de grafo,
+realização verificada e resposta. A sessão integrada acertou os mesmos
+128 vínculos com proveniência, além de 256 verificações de isolamento,
+256 de revisão e retração e 8 restaurações de snapshot. As recombinações
+mantêm a autoria e o domínio sintético do SLOG.
+
+O piloto com Qwen usa 72 frases do mesmo diagnóstico com o verbo marcado,
+quatro opções balanceadas por posição e 24 itens por família. O Qwen3-0.6B
+Q8_0 local rodou em CPU com quatro threads. O controle inicial repetiu a
+letra A e obteve 18/72. O controle com duas demonstrações e resposta pela
+palavra obteve 34/72, com 72 respostas. No recorte de 24 casos com raciocínio,
+a recontagem posterior creditou nove respostas conclusivas e seis acertos.
+Cinco gerações atingiram a cota de 256 tokens. O segundo incremento do AXON
+usou o diagnóstico de erros da primeira comparação. [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
+
+| Seleção do destinatário | `147f31f` | AXON após os dois incrementos | Qwen por palavra |
+| --- | ---: | ---: | ---: |
+| Relativa com destinatário extraído | 0/24 | 24/24 | 9/24 |
+| Destinatário com modificador preposicional | 24/24 | 24/24 | 11/24 |
+| Destinatário com modificador relativo | 11/24 | 24/24 | 14/24 |
+| Total | 35/72 | 72/72 | 34/72 |
+
+O contador cumulativo `Energy` do pacote Intel `RAPL_Package0_PKG` foi lido
+na mesma máquina, com os três processos já carregados. Três rodadas em
+ordens alternadas mediram 72 consultas por bloco Qwen e 147.456 por bloco
+AXON para dar resolução à leitura. As medianas foram 395.308 unidades
+por consulta no AXON anterior, 395.712 no candidato e 4.451.879.784 no
+Qwen. O Qwen registrou cerca de 11.250× mais unidades por consulta nesse
+piloto. A diferença por consulta entre as duas versões do AXON ficou dentro
+da variação entre rodadas. A melhora de acurácia reduziu em cerca de 51% a
+mediana estimada por resposta correta frente ao AXON anterior. A métrica
+é do pacote do processador na janela de execução, em unidades do contador.
+O AXON usou IPC e o Qwen respondeu pelo servidor HTTP local.
+
+Na biblioteca com todas as features, passaram 321 testes e 25 ficaram
+ignorados. Clippy com `-D warnings` na biblioteca e nos quatro probes alterados
+ou exercitados. `cargo check --no-default-features --lib` aprovado.
+A suíte completa no Windows aprovou 845 testes em 110 suítes e manteve 25
+ignorados. A reexecução acrescentou o PowerShell 7.6.11 portátil ao PATH
+do processo de teste para exercitar o conversor OWN-PT.
+M1 segue aberto. Faltam uma reserva ampla com autores independentes,
+conversação aberta, assimilação funcional integral e autonomia geral.
+
+Recibos SHA256 disponíveis no diretório `.axon-memory/`.
+
+- `m1-parity-recall-v2/parity.json` `551253165a6048619cd835f22e3ee1ddf34211c64a420969559ac814ea84a7f5`
+- `m1-semantic-frontier-v2/graphs.json` `a8a75b924476a2617f59536900371aa21ac7db4c3ffbc21e6468bd8d5b637ca9`
+- `m1-relative-transfer-v1/results.json` `1191656b99ca23fa859ee2f2b948b075f74c11e06e6ed08f7d435ec4b1cef2a9`
+- `m1-relative-session-v1/integrated.json` `2e01f3adc4eede44bda110c0b0be26a8f81642e7ca41d6785ea4e2afed79a07f`
+- `m1-recipient-control-v2/summary.json` `e731d9541d5b33e02d476bb1d240cf871f9223860b1a1c9ac557bfb89d396e8f`
+- `m1-recipient-thinking-rescore-v1/rescored.json` `a8f08fdf3537fdc1bcd5a070cd85453dbfa61118bc40f9cdb42136e970ae3b25`
+- `m1-semantic-frontier-v2/recipient-replay.json` `3f20978e9014c2602249df16fe23faabeca1218524b1b1b8e53ce5cff28c01d6`
+- `m1-recipient-package-energy-v1/energy.json` `d909919ff26dbed96564e1b3f8046da5be84902ebdd337543c085ca6f8f1b587`
+- `m1-frontier-full-qa-final-20261214.log` `4929d0badb00f799049a7998363e1846ab3becbefba0e8bdbad09f80c41fc909`
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

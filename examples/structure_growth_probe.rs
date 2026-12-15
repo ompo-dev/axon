@@ -14,8 +14,9 @@ impl Random {
     }
 }
 fn main() {
-    if std::env::args().any(|a| a == "--parity16") {
-        parity16();
+    let fresh_parity = std::env::args().any(|a| a == "--parity16-fresh");
+    if fresh_parity || std::env::args().any(|a| a == "--parity16") {
+        parity16(fresh_parity);
         return;
     }
     if std::env::args().any(|a| a == "--frontier5") {
@@ -153,8 +154,9 @@ fn main() {
         }
     }
 }
-fn parity16() {
+fn parity16(fresh: bool) {
     use axon_uic::cognitive_parity_growth::{Affine, ParityGrowth};
+    let seed = if fresh { 4_079_511_067 } else { 813_679_127 };
     for arity in [6, 12, 16, 0] {
         for noise in [0, 2, 5] {
             let mut exact = 0;
@@ -164,18 +166,26 @@ fn parity16() {
             let mut reused = 0;
             let mut parity = 0;
             let mut max_bytes = 0;
+            let mut prequential = [0u64; 3];
+            let mut first_correct = [const { Vec::new() }; 3];
             let start = Instant::now();
             for world in 0..32u64 {
-                let mut rng = Random(813_679_127 + world * 53177 + arity * 331);
+                let mut rng = Random(seed + world * 53177 + arity * 331);
                 let mut mask = 0u16;
                 while u64::from(mask.count_ones()) < arity {
                     mask |= 1 << (rng.next() % 16);
                 }
+                // Replay the original complement experiment unless the caller
+                // requests new worlds with independently sampled middle masks.
+                let mut middle = if fresh { 0u16 } else { mask };
+                while u64::from(middle.count_ones()) < arity {
+                    middle |= 1 << (rng.next() % 16);
+                }
                 let mut g = ParityGrowth::default();
                 let mut restarted = ParityGrowth::default();
-                for phase in 0..3 {
+                for (phase, acquisition) in first_correct.iter_mut().enumerate() {
                     let law = Affine {
-                        mask,
+                        mask: if phase == 1 { middle } else { mask },
                         offset: phase == 1,
                     };
                     let truth = |x: u16| {
@@ -185,12 +195,22 @@ fn parity16() {
                             law.apply(x)
                         }
                     };
+                    let mut first = 1025;
                     for step in 0..1024 {
                         let x = rng.next() as u16;
                         let y = truth(x) ^ (rng.next() % 100 < noise);
-                        assert_eq!(g.predict(x), restarted.predict(x));
+                        let prediction = g.predict(x);
+                        assert_eq!(prediction, restarted.predict(x));
+                        prequential[match prediction {
+                            Some(v) if v == truth(x) => 0,
+                            Some(_) => 1,
+                            None => 2,
+                        }] += 1;
                         g.observe(x, y);
                         restarted.observe(x, y);
+                        if arity != 0 && g.active() == Some(law) {
+                            first = first.min(step + 1);
+                        }
                         if step % 127 == 0 {
                             let b = restarted.snapshot();
                             max_bytes = max_bytes.max(b.len());
@@ -199,6 +219,7 @@ fn parity16() {
                             parity += 1;
                         }
                     }
+                    acquisition.push(first);
                     let mut ok = true;
                     for x in 0..=u16::MAX {
                         match g.predict(x) {
@@ -218,8 +239,12 @@ fn parity16() {
                 discoveries += g.stats().admitted;
                 reused += g.stats().reused;
             }
+            let median_observations = first_correct.map(|mut times| {
+                times.sort_unstable();
+                (times[15] + times[16]) as f64 / 2.
+            });
             println!(
-                "{{\"arity\":{arity},\"noise\":{noise},\"worlds\":32,\"phases\":96,\"exact\":{exact},\"wrong\":{wrong},\"refused\":{refused},\"discoveries\":{discoveries},\"reused\":{reused},\"restores\":{parity},\"max_snapshot_bytes\":{max_bytes},\"ms\":{}}}",
+                "{{\"seed\":{seed},\"arity\":{arity},\"noise\":{noise},\"worlds\":32,\"phases\":96,\"exact\":{exact},\"wrong\":{wrong},\"refused\":{refused},\"discoveries\":{discoveries},\"reused\":{reused},\"restores\":{parity},\"max_snapshot_bytes\":{max_bytes},\"prequential_correct_wrong_unknown\":{prequential:?},\"phase_median_observations\":{median_observations:?},\"ms\":{}}}",
                 start.elapsed().as_secs_f64() * 1000.
             );
         }

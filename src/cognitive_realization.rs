@@ -271,6 +271,50 @@ impl Realizer {
         };
         self.realize_checked(&g, parser)
     }
+    // Invert a recipient relative by reusing a learned declarative template.
+    // The relative head is spoken once and the preposition stays in its clause.
+    fn recipient_expansion(
+        &self,
+        head: usize,
+        root: usize,
+        kinds: &BTreeMap<usize, String>,
+        edges: &BTreeSet<Edge>,
+    ) -> Option<Pattern> {
+        let mut returns = edges.iter().filter(|(_, _, y)| *y == head as i16);
+        let (source, role, _) = returns.next()?;
+        if role != "recipient" || kinds.get(source)?.as_str() != "V" || returns.next().is_some() {
+            return None;
+        }
+        let mut clause = edges.clone();
+        if !clause.remove(&(head, "nmod".to_owned(), root as i16)) {
+            return None;
+        }
+        clause.insert((head, "noun".to_owned(), -1));
+        let c = rooted(root, kinds, &clause)?;
+        let mut pattern = remap(self.templates.get(&c.shape)?, &c.order);
+        match pattern.as_slice() {
+            [
+                ..,
+                Slot::Literal(prep),
+                Slot::Literal(det),
+                Slot::Node(noun),
+                Slot::Literal(stop),
+            ] if prep == "to"
+                && matches!(det.as_str(), "a" | "an")
+                && *noun == head
+                && stop == "." => {}
+            _ => return None,
+        }
+        pattern.truncate(pattern.len() - 3);
+        if let Some(Slot::Literal(word)) = pattern.first_mut()
+            && matches!(word.as_str(), "A" | "An" | "The")
+        {
+            word.make_ascii_lowercase();
+        }
+        let mut result = vec![Slot::Node(head), Slot::Literal("that".to_owned())];
+        result.append(&mut pattern);
+        Some(result)
+    }
     fn compose(&self, g: &Graph) -> Option<String> {
         let mut lex = g.lexicon.clone();
         let mut edges: BTreeSet<_> = g.edges.iter().cloned().collect();
@@ -325,7 +369,12 @@ impl Realizer {
                 let Some(c) = rooted(*x, &kinds, &touch) else {
                     continue;
                 };
-                let Some(p) = self.reverse.get(&c.shape) else {
+                let pattern = self.reverse.get(&c.shape).map(|p| remap(p, &c.order));
+                let Some(pattern) = pattern.or_else(|| {
+                    (r == "nmod")
+                        .then(|| self.recipient_expansion(*x, *y as usize, &kinds, &touch))
+                        .flatten()
+                }) else {
                     continue;
                 };
                 let rank = original.ids[x];
@@ -333,7 +382,7 @@ impl Realizer {
                     .as_ref()
                     .is_none_or(|b| (nodes.len(), rank) < (b.0, b.1))
                 {
-                    best = Some((nodes.len(), rank, *x, removed, touch, remap(p, &c.order)));
+                    best = Some((nodes.len(), rank, *x, removed, touch, pattern));
                 }
             }
             let Some((_, _, x, removed, touch, p)) = best else {

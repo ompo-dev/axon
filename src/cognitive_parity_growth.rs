@@ -3,8 +3,14 @@
 //! observations; a disjoint online validation phase precedes admission.
 //! This specialist complements, rather than replaces, arbitrary tables.
 use crate::cognitive_hierarchy::Failure;
+use std::collections::BTreeMap;
 const FIT: u32 = 256;
 const VALIDATE: u32 = 128;
+const VALIDATION_ERRORS: u32 = 10;
+const RECALL_FIT: u32 = 48;
+const RECALL_VALIDATE: u32 = 64;
+const RECALL_ERRORS: u32 = 6;
+const ARCHIVE_CAPACITY: usize = 4;
 const DOMAIN: usize = 1 << 16;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Affine {
@@ -30,27 +36,15 @@ struct Trial {
     n: u32,
     errors: u32,
 }
+#[derive(Default)]
 pub struct ParityGrowth {
-    hist: Box<[i32]>,
+    hist: BTreeMap<u16, i16>,
     n: u32,
     active: Option<Affine>,
     trial: Option<Trial>,
     archive: Vec<Affine>,
     recent: u32,
     stats: Stats,
-}
-impl Default for ParityGrowth {
-    fn default() -> Self {
-        Self {
-            hist: vec![0; DOMAIN].into_boxed_slice(),
-            n: 0,
-            active: None,
-            trial: None,
-            archive: Vec::new(),
-            recent: 0,
-            stats: Stats::default(),
-        }
-    }
 }
 fn transform(v: &mut [i32]) {
     let mut h = 1;
@@ -78,7 +72,7 @@ impl ParityGrowth {
         self.stats
     }
     fn reset(&mut self) {
-        self.hist.fill(0);
+        self.hist.clear();
         self.n = 0;
         self.trial = None;
         self.recent = 0;
@@ -91,11 +85,30 @@ impl ParityGrowth {
         }
         self.archive.retain(|x| *x != law);
         self.archive.push(law);
-        if self.archive.len() > 4 {
+        if self.archive.len() > ARCHIVE_CAPACITY {
             self.archive.remove(0);
         }
         self.active = Some(law);
         self.reset();
+    }
+    fn recall_candidate(&self) -> Option<Affine> {
+        let score = |law: Affine| {
+            self.hist
+                .iter()
+                .map(|(&x, &count)| i32::from(if law.apply(x) { -count } else { count }))
+                .sum::<i32>()
+        };
+        let (&best, strength) = self
+            .archive
+            .iter()
+            .map(|law| (law, score(*law)))
+            .max_by_key(|&(_, strength)| strength)?;
+        (strength >= RECALL_FIT as i32 - 10
+            && self
+                .archive
+                .iter()
+                .all(|&law| law == best || score(law) <= strength - 16))
+        .then_some(best)
     }
     pub fn observe(&mut self, x: u16, y: bool) {
         self.stats.observations += 1;
@@ -108,26 +121,58 @@ impl ParityGrowth {
             }
             return;
         }
+        // A recall trial keeps the acquisition evidence. If it fails, the
+        // same observations still contribute to discovering a new law.
+        let recalling = self.n != 0 && self.trial.is_some();
+        if self.trial.is_none() || recalling {
+            let count = self.hist.entry(x).or_default();
+            *count += if y { -1 } else { 1 };
+            if *count == 0 {
+                self.hist.remove(&x);
+            }
+            self.n += 1;
+        }
         if let Some(t) = &mut self.trial {
             t.n += 1;
             t.errors += u32::from(t.law.apply(x) != y);
-            if t.errors > 10 {
+            let (limit, max_errors) = if recalling {
+                (RECALL_VALIDATE, RECALL_ERRORS)
+            } else {
+                (VALIDATE, VALIDATION_ERRORS)
+            };
+            if t.errors > max_errors {
                 self.stats.rejected += 1;
-                self.reset();
-            } else if t.n == VALIDATE {
+                if recalling {
+                    self.trial = None;
+                } else {
+                    self.reset();
+                }
+            } else if t.n == limit {
                 let law = t.law;
                 self.admit(law);
             }
             return;
         }
-        self.hist[x as usize] += if y { -1 } else { 1 };
-        self.n += 1;
+        if self.n == RECALL_FIT
+            && let Some(law) = self.recall_candidate()
+        {
+            self.trial = Some(Trial {
+                law,
+                n: 0,
+                errors: 0,
+            });
+            return;
+        }
         if self.n == FIT {
             self.stats.fits += 1;
-            transform(&mut self.hist);
+            let mut spectrum = vec![0; DOMAIN];
+            for (&i, &v) in &self.hist {
+                spectrum[usize::from(i)] = i32::from(v);
+            }
+            transform(&mut spectrum);
             let mut best = (0i32, 0usize);
             let mut runner = 0;
-            for (i, &v) in self.hist.iter().enumerate() {
+            for (i, &v) in spectrum.iter().enumerate() {
                 let a = v.abs();
                 if a > best.0 {
                     runner = best.0;
@@ -138,7 +183,7 @@ impl ParityGrowth {
             }
             let law = Affine {
                 mask: best.1 as u16,
-                offset: self.hist[best.1] < 0,
+                offset: spectrum[best.1] < 0,
             };
             let plausible = best.0 * 5 >= 4 * FIT as i32 && (best.0 - runner) * 5 >= FIT as i32;
             self.reset();
@@ -156,7 +201,12 @@ impl ParityGrowth {
     /// Exact resumable state including acquisition histogram, validation,
     /// drift window and archived laws; no teacher or future examples.
     pub fn snapshot(&self) -> Vec<u8> {
-        let mut b = b"AXPG0001".to_vec();
+        // Preserve byte identity for states representable by the old codec.
+        let mut b = if self.n != 0 && self.trial.is_some() {
+            b"AXPG0002".to_vec()
+        } else {
+            b"AXPG0001".to_vec()
+        };
         let put = |b: &mut Vec<u8>, r: Affine| {
             b.extend(r.mask.to_le_bytes());
             b.push(u8::from(r.offset));
@@ -187,13 +237,10 @@ impl ParityGrowth {
             b.extend(t.n.to_le_bytes());
             b.extend(t.errors.to_le_bytes());
         }
-        let occupied = self.hist.iter().filter(|v| **v != 0).count();
-        b.extend((occupied as u16).to_le_bytes());
-        for (i, &v) in self.hist.iter().enumerate() {
-            if v != 0 {
-                b.extend((i as u16).to_le_bytes());
-                b.extend((v as i16).to_le_bytes());
-            }
+        b.extend((self.hist.len() as u16).to_le_bytes());
+        for (&i, &v) in &self.hist {
+            b.extend(i.to_le_bytes());
+            b.extend(v.to_le_bytes());
         }
         b
     }
@@ -231,9 +278,14 @@ impl ParityGrowth {
                 offset: flag(b)?,
             })
         }
-        if b.len() > 2048 || take(&mut b, 8)? != b"AXPG0001" {
+        if b.len() > 2048 {
             return Err(Failure::Invalid);
         }
+        let recalling = match take(&mut b, 8)? {
+            b"AXPG0001" => false,
+            b"AXPG0002" => true,
+            _ => return Err(Failure::Invalid),
+        };
         let mut g = Self {
             n: u32v(&mut b)?,
             recent: u32v(&mut b)?,
@@ -257,7 +309,7 @@ impl ParityGrowth {
             return Err(Failure::Invalid);
         }
         let n = byte(&mut b)?;
-        if n > 4 {
+        if usize::from(n) > ARCHIVE_CAPACITY {
             return Err(Failure::Invalid);
         }
         for _ in 0..n {
@@ -276,11 +328,23 @@ impl ParityGrowth {
         } else if g.recent != 0 {
             return Err(Failure::Invalid);
         }
-        if flag(&mut b)? {
+        let has_trial = flag(&mut b)?;
+        if recalling && !has_trial {
+            return Err(Failure::Invalid);
+        }
+        if has_trial {
             let r = law(&mut b)?;
             let n = u32v(&mut b)?;
             let errors = u32v(&mut b)?;
-            if g.active.is_some() || g.n != 0 || n >= VALIDATE || errors > n || errors > 10 {
+            let valid = if recalling {
+                n < RECALL_VALIDATE
+                    && g.n == RECALL_FIT + n
+                    && errors <= RECALL_ERRORS
+                    && g.archive.contains(&r)
+            } else {
+                g.n == 0 && n < VALIDATE && errors <= VALIDATION_ERRORS
+            };
+            if g.active.is_some() || !valid || errors > n {
                 return Err(Failure::Invalid);
             }
             g.trial = Some(Trial { law: r, n, errors });
@@ -292,14 +356,14 @@ impl ParityGrowth {
         let mut sum = 0;
         let mut last = None;
         for _ in 0..count {
-            let i = u16v(&mut b)? as usize;
-            let v = i32::from(u16v(&mut b)? as i16);
+            let i = u16v(&mut b)?;
+            let v = u16v(&mut b)? as i16;
             if v == 0 || last.is_some_and(|p| p >= i) {
                 return Err(Failure::Invalid);
             }
             last = Some(i);
-            sum += v.unsigned_abs();
-            g.hist[i] = v;
+            sum += u32::from(v.unsigned_abs());
+            g.hist.insert(i, v);
         }
         if !b.is_empty() || sum > g.n || !(g.n - sum).is_multiple_of(2) {
             return Err(Failure::Invalid);
@@ -332,5 +396,70 @@ mod tests {
             }
         }
         assert_eq!(g.active(), Some(law));
+    }
+
+    #[test]
+    fn confirms_recurrence_after_restart_and_keeps_evidence_if_refuted() {
+        let old = Affine {
+            mask: 0x487a,
+            offset: false,
+        };
+        let alternate = Affine {
+            offset: true,
+            ..old
+        };
+        let mut g = ParityGrowth::default();
+        let mut rng = 0x91837u32;
+        let mut sample = || {
+            rng = rng.wrapping_mul(1664525).wrapping_add(1013904223);
+            (rng >> 8) as u16
+        };
+        for expected in [old, alternate] {
+            if let Some(active) = g.active() {
+                for _ in 0..10 {
+                    let x = sample();
+                    g.observe(x, !active.apply(x));
+                }
+            }
+            for _ in 0..FIT + VALIDATE {
+                let x = sample();
+                g.observe(x, expected.apply(x));
+            }
+            assert_eq!(g.active(), Some(expected));
+        }
+        for _ in 0..10 {
+            let x = sample();
+            g.observe(x, old.apply(x));
+        }
+        for _ in 0..RECALL_FIT {
+            let x = sample();
+            g.observe(x, old.apply(x));
+        }
+        assert!(g.active().is_none());
+        let snapshot = g.snapshot();
+        assert!(snapshot.starts_with(b"AXPG0002"));
+        let mut restarted = ParityGrowth::restore(&snapshot).unwrap();
+        assert_eq!(restarted.snapshot(), snapshot);
+        for _ in 0..RECALL_VALIDATE - 1 {
+            let x = sample();
+            restarted.observe(x, old.apply(x));
+            assert!(restarted.active().is_none());
+        }
+        let x = sample();
+        restarted.observe(x, old.apply(x));
+        assert_eq!(restarted.active(), Some(old));
+        assert_eq!((restarted.stats().fits, restarted.stats().reused), (2, 1));
+
+        for _ in 0..=RECALL_ERRORS {
+            let x = sample();
+            g.observe(x, !old.apply(x));
+        }
+        assert!(g.trial.is_none() && g.active().is_none());
+        assert_eq!(g.n, RECALL_FIT + RECALL_ERRORS + 1);
+        assert!(g.snapshot().starts_with(b"AXPG0001"));
+        assert_eq!(
+            ParityGrowth::restore(&g.snapshot()).unwrap().snapshot(),
+            g.snapshot()
+        );
     }
 }

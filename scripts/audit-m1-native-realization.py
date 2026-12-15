@@ -9,8 +9,8 @@ from pathlib import Path
 s=importlib.util.spec_from_file_location('export',Path(__file__).with_name('export-m1-realization.py'));e=importlib.util.module_from_spec(s);s.loader.exec_module(e);a=e.a;ROOT=e.ROOT
 BIN=Path.home()/'OneDrive/Documents/GitHub/axon/target/release/examples'
 class Process:
-    def __init__(self,exe,model):
-        self.p=subprocess.Popen([str(BIN/exe),str(model.resolve())],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding='utf8',bufsize=1);assert self.p.stdout.readline().strip()=='READY',self.p.poll()
+    def __init__(self,exe,model,*args):
+        self.p=subprocess.Popen([str(BIN/exe),str(model.resolve()),*map(str,args)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding='utf8',bufsize=1);assert self.p.stdout.readline().strip()=='READY',self.p.poll()
     def q(self,text):
         self.p.stdin.write(text+'\n');self.p.stdin.flush();s=self.p.stdout.readline();assert s,self.p.poll();return json.loads(s)
     def close(self):

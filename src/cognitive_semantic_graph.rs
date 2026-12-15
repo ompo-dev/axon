@@ -5,12 +5,24 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 const MAX_TOKENS: usize = 128;
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
+const RADIUS: usize = 6;
+const NOUN: u16 = 1;
+const VERB: u16 = 2;
+const PROPER: u16 = 3;
 type Context = (Vec<String>, String, Vec<String>, bool, bool);
+type ContextKey = [u16; RADIUS * 2 + 1];
 type Fragment = Vec<(String, i16)>;
-type Contractions = BTreeMap<Vec<String>, (String, String)>;
+type Edge = (usize, String, i16);
+type Contractions = BTreeMap<Vec<u16>, (String, String)>;
 type Subgraph = Vec<(usize, String, i16)>;
-type Subgraphs = BTreeMap<Vec<String>, Subgraph>;
+type Subgraphs = BTreeMap<Vec<u16>, Subgraph>;
 type GapFrames = BTreeMap<String, Vec<Vec<String>>>;
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RelativeGap {
+    Recipient,
+    Object,
+    Subject,
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
@@ -29,8 +41,8 @@ struct Snapshot {
 }
 pub struct GraphBank {
     lexicon: BTreeMap<String, (String, String)>,
-    literals: BTreeSet<String>,
-    rules: [BTreeMap<Context, Fragment>; 7],
+    literals: BTreeMap<String, u16>,
+    rules: [BTreeMap<ContextKey, Fragment>; RADIUS + 1],
     contractions: Contractions,
     subgraphs: Subgraphs,
     gap_frames: GapFrames,
@@ -39,7 +51,7 @@ pub struct GraphBank {
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Graph {
     pub lexicon: BTreeMap<usize, (String, String)>,
-    pub edges: Vec<(usize, String, i16)>,
+    pub edges: Vec<Edge>,
 }
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct GraphBinding {
@@ -222,6 +234,14 @@ fn role(s: &str) -> bool {
 fn slot(s: &str) -> bool {
     matches!(s, "@N" | "@V" | "@P")
 }
+fn context_key(left: &[u16], center: u16, right: &[u16]) -> ContextKey {
+    // Zero pads only the sentence boundaries. Real symbols start at one.
+    let mut key = [0; RADIUS * 2 + 1];
+    key[RADIUS - left.len()..RADIUS].copy_from_slice(left);
+    key[RADIUS] = center;
+    key[RADIUS + 1..RADIUS + 1 + right.len()].copy_from_slice(right);
+    key
+}
 impl GraphBank {
     pub fn restore(b: &[u8]) -> Result<Self, Failure> {
         if b.len() > MAX_BYTES {
@@ -270,17 +290,28 @@ impl GraphBank {
         {
             return Err(Failure::Invalid);
         }
-        let literals: BTreeSet<_> = s.literals.into_iter().collect();
-        let valid = |w: &str| slot(w) || literals.contains(w);
-        let mut rules: [BTreeMap<Context, Fragment>; 7] = std::array::from_fn(|_| BTreeMap::new());
+        let mut literals = BTreeMap::new();
+        for w in s.literals {
+            let id = PROPER + 1 + literals.len() as u16;
+            literals.entry(w).or_insert(id);
+        }
+        let encode = |w: &str| match w {
+            "@N" => Some(NOUN),
+            "@V" => Some(VERB),
+            "@P" => Some(PROPER),
+            _ => literals.get(w).copied(),
+        };
+        let encode_pattern =
+            |words: &[String]| -> Option<Vec<u16>> { words.iter().map(|w| encode(w)).collect() };
+        let mut rules: [BTreeMap<ContextKey, Fragment>; RADIUS + 1] =
+            std::array::from_fn(|_| BTreeMap::new());
         for (r, key, frag) in s.rules {
-            if !(1..=6).contains(&r)
+            if !(1..=RADIUS).contains(&r)
                 || key.0.len() > r
                 || key.2.len() > r
                 || !matches!(key.1.as_str(), "@N" | "@V")
                 || key.3 != (key.0.len() < r)
                 || key.4 != (key.2.len() < r)
-                || key.0.iter().chain(&key.2).any(|w| !valid(w))
                 || frag.is_empty()
                 || frag.len() > 16
                 || frag.iter().any(|(k, n)| {
@@ -290,7 +321,13 @@ impl GraphBank {
             {
                 return Err(Failure::Invalid);
             }
-            if rules[r].insert(key, frag).is_some() {
+            let left = encode_pattern(&key.0).ok_or(Failure::Invalid)?;
+            let right = encode_pattern(&key.2).ok_or(Failure::Invalid)?;
+            let center = if key.1 == "@N" { NOUN } else { VERB };
+            if rules[r]
+                .insert(context_key(&left, center, &right), frag)
+                .is_some()
+            {
                 return Err(Failure::Invalid);
             }
         }
@@ -301,12 +338,15 @@ impl GraphBank {
                 || pattern.last().map(String::as_str) != Some("@N")
                 || pattern[1..pattern.len() - 1]
                     .iter()
-                    .any(|w| !literals.contains(w))
+                    .any(|w| !literals.contains_key(w))
                 || !pair.0.starts_with("nmod.")
                 || !role(&pair.0)
                 || !matches!(pair.1.as_str(), "noun" | "def")
-                || contractions.insert(pattern, pair).is_some()
             {
+                return Err(Failure::Invalid);
+            }
+            let pattern = encode_pattern(&pattern).ok_or(Failure::Invalid)?;
+            if contractions.insert(pattern, pair).is_some() {
                 return Err(Failure::Invalid);
             }
         }
@@ -314,11 +354,9 @@ impl GraphBank {
         for (pattern, fragment) in s.subgraphs {
             if !(3..=12).contains(&pattern.len())
                 || pattern[0] != "@N"
-                || pattern.iter().any(|w| !valid(w))
                 || fragment.is_empty()
                 || fragment.len() > 32
                 || fragment.windows(2).any(|p| p[0] >= p[1])
-                || contractions.contains_key(&pattern)
             {
                 return Err(Failure::Invalid);
             }
@@ -356,7 +394,11 @@ impl GraphBank {
                     }
                 }
             }
-            if linked != nodes || subgraphs.insert(pattern, fragment).is_some() {
+            let pattern = encode_pattern(&pattern).ok_or(Failure::Invalid)?;
+            if linked != nodes
+                || contractions.contains_key(&pattern)
+                || subgraphs.insert(pattern, fragment).is_some()
+            {
                 return Err(Failure::Invalid);
             }
         }
@@ -374,74 +416,148 @@ impl GraphBank {
         if text.len() > 8192 {
             return Err(Failure::Budget);
         }
-        let words: Vec<_> = text.split_whitespace().collect();
+        let mut words: Vec<_> = text.split_whitespace().collect();
+        if let Some(&last) = words.last()
+            && let Some((stem, mark)) = last.split_at_checked(last.len().saturating_sub(1))
+            && !stem.is_empty()
+            && matches!(mark, "." | "?")
+            && !self.lexicon.contains_key(last)
+            && !self.literals.contains_key(last)
+            && self.literals.contains_key(mark)
+        {
+            *words.last_mut().unwrap() = stem;
+            words.push(mark);
+        }
         if words.len() > MAX_TOKENS {
             return Err(Failure::Budget);
         }
         if !self.gap_frames.is_empty()
-            && let Some(g) = self.parse_gap(&words)?
+            && let Some(g) = self
+                .parse_relative_gap(&words)
+                .or_else(|| self.parse_gap(&words))
         {
             return Ok(Some(g));
         }
-        self.parse_base(&words)
+        let base = self.parse_base(&words);
+        if !self.gap_frames.is_empty()
+            && words.contains(&"that")
+            && let Some(g) = self.parse_ditransitive_relative(&words, base.as_ref())
+        {
+            return Ok(Some(g));
+        }
+        Ok(base)
     }
-    fn parse_base(&self, words: &[&str]) -> Result<Option<Graph>, Failure> {
-        if !self.subgraphs.is_empty()
-            && let Some(g) = self.parse_contracted(words, true)?
-        {
-            return Ok(Some(g));
+    fn lexical_nodes(&self, words: &[&str]) -> BTreeMap<usize, (String, String)> {
+        words
+            .iter()
+            .enumerate()
+            .filter_map(|(i, w)| self.lexicon.get(*w).map(|v| (i, v.clone())))
+            .collect()
+    }
+    fn parse_base(&self, words: &[&str]) -> Option<Graph> {
+        let shape: Vec<_> = words
+            .iter()
+            .map(
+                |w| match self.lexicon.get(*w).map(|(kind, _)| kind.as_str()) {
+                    Some("N") => Some(NOUN),
+                    Some("V") => Some(VERB),
+                    Some(_) => Some(PROPER),
+                    None => self.literals.get(*w).copied(),
+                },
+            )
+            .collect::<Option<_>>()?;
+        let edges = self
+            .parse_contracted(&shape, !self.subgraphs.is_empty())
+            .or_else(|| {
+                if self.subgraphs.is_empty() || self.contractions.is_empty() {
+                    None
+                } else {
+                    self.parse_contracted(&shape, false)
+                }
+            })
+            .or_else(|| self.core_edges(&shape))?;
+        Some(Graph {
+            lexicon: self.lexical_nodes(words),
+            edges: edges.into_iter().collect(),
+        })
+    }
+    fn initial_determiner(&self, word: &str) -> Option<String> {
+        let mut chars = word.chars();
+        let cap = chars
+            .next()?
+            .to_uppercase()
+            .chain(chars.flat_map(char::to_lowercase))
+            .collect::<String>();
+        self.literals.contains_key(&cap).then_some(cap)
+    }
+    fn licensed_root(&self, g: &Graph) -> Option<usize> {
+        let targets: BTreeSet<_> = g
+            .edges
+            .iter()
+            .filter(|(_, _, y)| *y >= 0)
+            .map(|(_, _, y)| *y as usize)
+            .collect();
+        let mut roots = g.lexicon.iter().filter(|(i, _)| !targets.contains(i));
+        let (&root, (kind, _)) = roots.next()?;
+        if kind != "V" || roots.next().is_some() {
+            return None;
         }
-        if !self.contractions.is_empty()
-            && let Some(g) = self.parse_contracted(words, false)?
-        {
-            return Ok(Some(g));
-        }
-        self.parse_core(words)
+        g.lexicon
+            .iter()
+            .all(|(i, (k, lemma))| {
+                if k == "V" {
+                    let mut roles: Vec<_> = g
+                        .edges
+                        .iter()
+                        .filter(|(x, _, y)| x == i && *y >= 0)
+                        .map(|(_, r, _)| r.as_str())
+                        .collect();
+                    roles.sort();
+                    roles.windows(2).all(|p| p[0] != p[1])
+                        && self.gap_frames.get(lemma).is_some_and(|frames| {
+                            frames
+                                .binary_search_by(|f| {
+                                    f.iter().map(String::as_str).cmp(roles.iter().copied())
+                                })
+                                .is_ok()
+                        })
+                } else {
+                    k != "N" || g.edges.iter().filter(|(x, _, y)| x == i && *y < 0).count() == 1
+                }
+            })
+            .then_some(root)
     }
     /// Bounded reconstruction of English do-support questions. Only an
     /// unambiguous supported graph is accepted. This is a supplied syntactic
     /// operation over learned graph fragments and verb frames, not a proof.
-    fn parse_gap(&self, words: &[&str]) -> Result<Option<Graph>, Failure> {
+    fn parse_gap(&self, words: &[&str]) -> Option<Graph> {
         if words.len() < 5
             || !matches!(words[0], "Who" | "What")
             || words[1] != "did"
             || words.last() != Some(&"?")
         {
-            return Ok(None);
+            return None;
         }
         let body = &words[2..words.len() - 1];
         if body
             .iter()
-            .any(|w| !self.lexicon.contains_key(*w) && !self.literals.contains(*w))
+            .any(|w| !self.lexicon.contains_key(*w) && !self.literals.contains_key(*w))
         {
-            return Ok(None);
+            return None;
         }
-        let Some(first) = body
+        let first = body
             .iter()
-            .position(|w| self.lexicon.get(*w).is_some_and(|(k, _)| k == "V"))
-        else {
-            return Ok(None);
-        };
+            .position(|w| self.lexicon.get(*w).is_some_and(|(k, _)| k == "V"))?;
         let carrier = if words[0] == "What" {
             self.gap_carrier.as_deref()
         } else {
             None
         };
         let mut chosen: Option<Graph> = None;
-        let original_lexicon: BTreeMap<_, _> = words
-            .iter()
-            .enumerate()
-            .filter_map(|(i, w)| self.lexicon.get(*w).map(|v| (i, v.clone())))
-            .collect();
+        let original_lexicon = self.lexical_nodes(words);
         // Match the original sentence-initial determiner convention without
         // changing the identity of any semantic node.
-        let mut chars = body[0].chars();
-        let cap = chars
-            .next()
-            .unwrap()
-            .to_uppercase()
-            .chain(chars.flat_map(char::to_lowercase))
-            .collect::<String>();
+        let cap = self.initial_determiner(body[0]);
         for pos in first + 1..=body.len() {
             let mut surface = body[..pos].to_vec();
             let mut mapping: Vec<Option<usize>> = (2..2 + pos).map(Some).collect();
@@ -459,10 +575,10 @@ impl GraphBank {
             if surface.len() > MAX_TOKENS {
                 continue;
             }
-            if self.literals.contains(&cap) {
-                surface[0] = &cap;
+            if let Some(cap) = &cap {
+                surface[0] = cap;
             }
-            let Some(g) = self.parse_base(&surface)? else {
+            let Some(g) = self.parse_base(&surface) else {
                 continue;
             };
             if g.edges.iter().filter(|(_, _, y)| *y == gap as i16).count() != 1
@@ -470,39 +586,7 @@ impl GraphBank {
             {
                 continue;
             }
-            let targets: BTreeSet<_> = g
-                .edges
-                .iter()
-                .filter(|(_, _, y)| *y >= 0)
-                .map(|(_, _, y)| *y as usize)
-                .collect();
-            let roots: Vec<_> = g
-                .lexicon
-                .iter()
-                .filter(|(i, _)| !targets.contains(i))
-                .collect();
-            if roots.len() != 1 || roots[0].1.0 != "V" {
-                continue;
-            }
-            let supported = g.lexicon.iter().all(|(i, (k, lemma))| {
-                if k == "V" {
-                    let mut roles: Vec<_> = g
-                        .edges
-                        .iter()
-                        .filter(|(x, _, y)| x == i && *y >= 0)
-                        .map(|(_, r, _)| r.clone())
-                        .collect();
-                    roles.sort();
-                    roles.windows(2).all(|p| p[0] != p[1])
-                        && self
-                            .gap_frames
-                            .get(lemma)
-                            .is_some_and(|f| f.binary_search(&roles).is_ok())
-                } else {
-                    k != "N" || g.edges.iter().filter(|(x, _, y)| x == i && *y < 0).count() == 1
-                }
-            });
-            if !supported {
+            if self.licensed_root(&g).is_none() {
                 continue;
             }
             let mut edges = BTreeSet::new();
@@ -534,56 +618,229 @@ impl GraphBank {
             };
             if let Some(previous) = &chosen {
                 if previous != &proposal {
-                    return Ok(None);
+                    return None;
                 }
             } else {
                 chosen = Some(proposal);
             }
         }
-        Ok(chosen)
+        chosen
     }
-    fn parse_contracted(
-        &self,
-        words: &[&str],
-        include_subgraphs: bool,
-    ) -> Result<Option<Graph>, Failure> {
-        let mut shape = Vec::with_capacity(words.len());
-        let mut lexicon = BTreeMap::new();
-        for (i, w) in words.iter().enumerate() {
-            if let Some((k, v)) = self.lexicon.get(*w) {
-                shape.push(format!("@{k}"));
-                lexicon.insert(i, (k.clone(), v.clone()));
-            } else if self.literals.contains(*w) {
-                shape.push((*w).to_owned());
-            } else {
-                return Ok(None);
+    // A stranded recipient can close a relative clause before a matrix
+    // predicate or sentence boundary. Reuse the parser on both clauses.
+    fn parse_relative_gap(&self, words: &[&str]) -> Option<Graph> {
+        if !words.contains(&"to")
+            || !words.contains(&"that")
+            || ["a", ".", "to", "that"]
+                .iter()
+                .any(|w| self.lexicon.contains_key(*w))
+        {
+            return None;
+        }
+        let ends: Vec<_> = words
+            .windows(2)
+            .enumerate()
+            .filter_map(|(i, pair)| {
+                (pair[0] == "to"
+                    && (i + 2 == words.len() && matches!(pair[1], "." | "?")
+                        || self.lexicon.get(pair[1]).is_some_and(|(k, _)| k == "V")))
+                .then_some(i)
+            })
+            .collect();
+        let mut chosen = None;
+        for (head, pair) in words.windows(2).enumerate() {
+            if pair[1] != "that" || self.lexicon.get(pair[0]).is_none_or(|(k, _)| k != "N") {
+                continue;
+            }
+            for &end in ends.iter().filter(|&&end| end >= head + 5) {
+                let Some(proposal) =
+                    self.compose_relative(words, head, end, RelativeGap::Recipient)
+                else {
+                    continue;
+                };
+                if chosen
+                    .as_ref()
+                    .is_some_and(|previous| previous != &proposal)
+                {
+                    return None;
+                }
+                chosen = Some(proposal);
             }
         }
-        let mut ids: Vec<_> = (0..words.len()).collect();
+        chosen
+    }
+    // An indirect object can carry a relative before the remaining direct
+    // object. Reconstruct only when the ordinary parser lacks a licensed graph.
+    fn parse_ditransitive_relative(&self, words: &[&str], base: Option<&Graph>) -> Option<Graph> {
+        if let Some(graph) = base
+            && self.licensed_root(graph).is_some()
+        {
+            return None;
+        }
+        let mut chosen = None;
+        let mut attempts = 0;
+        for (head, pair) in words.windows(2).enumerate() {
+            if pair[1] != "that" || self.lexicon.get(pair[0]).is_none_or(|(k, _)| k != "N") {
+                continue;
+            }
+            let Some(first) = words.get(head + 2) else {
+                continue;
+            };
+            let subject = self.lexicon.get(*first).is_some_and(|(k, _)| k == "V")
+                || matches!(*first, "was" | "were");
+            let (gap, after) = if subject {
+                (RelativeGap::Subject, head + 3)
+            } else {
+                (RelativeGap::Object, head + 4)
+            };
+            for split in after..words.len().saturating_sub(1) {
+                let word = words[split];
+                if !matches!(word, "a" | "an" | "the")
+                    && !self.lexicon.get(word).is_some_and(|(k, _)| k == "P")
+                {
+                    continue;
+                }
+                attempts += 1;
+                if attempts > 32 {
+                    return None;
+                }
+                let Some(proposal) = self.compose_relative(words, head, split - 1, gap) else {
+                    continue;
+                };
+                if chosen
+                    .as_ref()
+                    .is_some_and(|previous| previous != &proposal)
+                {
+                    return None;
+                }
+                chosen = Some(proposal);
+            }
+        }
+        chosen
+    }
+    fn compose_relative(
+        &self,
+        words: &[&str],
+        head: usize,
+        end: usize,
+        gap: RelativeGap,
+    ) -> Option<Graph> {
+        let start = head + 2;
+        let body = &words[start..=end];
+        let article = if gap == RelativeGap::Subject && self.literals.contains_key("A") {
+            "A"
+        } else {
+            "a"
+        };
+        if body.len() + 3 > MAX_TOKENS
+            || [article, ".", "that"]
+                .iter()
+                .any(|w| self.lexicon.contains_key(*w))
+        {
+            return None;
+        }
+        let mut outer = words[..=head].to_vec();
+        outer.extend_from_slice(&words[end + 1..]);
+        let mut main = self.parse_gap(&outer).or_else(|| self.parse_base(&outer))?;
+        self.licensed_root(&main)?;
+        if gap != RelativeGap::Recipient
+            && !main.edges.iter().any(|(x, r, y)| {
+                r == "recipient"
+                    && *y == head as i16
+                    && main.lexicon.get(x).is_some_and(|(k, _)| k == "V")
+            })
+        {
+            return None;
+        }
+        let cap = self.initial_determiner(body[0]);
+        let mut clause = Vec::with_capacity(body.len() + 3);
+        let (carrier, offset) = if gap == RelativeGap::Subject {
+            clause.extend([article, words[head]]);
+            clause.extend_from_slice(body);
+            clause.push(".");
+            (1, start - 2)
+        } else {
+            clause.extend_from_slice(body);
+            clause.extend([article, words[head], "."]);
+            if let Some(cap) = &cap {
+                clause[0] = cap;
+            }
+            (body.len() + 1, start)
+        };
+        let relative = self.parse_base(&clause)?;
+        let root = self.licensed_root(&relative)?;
+        let mut incoming = relative
+            .edges
+            .iter()
+            .filter(|(_, _, y)| *y == carrier as i16);
+        let (owner, role, _) = incoming.next()?;
+        let supported = match gap {
+            RelativeGap::Recipient => role == "recipient",
+            RelativeGap::Object => role == "theme",
+            RelativeGap::Subject => matches!(role.as_str(), "agent" | "theme"),
+        };
+        if !supported
+            || relative.lexicon.get(owner)?.0 != "V"
+            || incoming.next().is_some()
+            || relative
+                .edges
+                .iter()
+                .any(|(x, _, y)| *x == carrier && *y >= 0)
+        {
+            return None;
+        }
+        let outer_id = |i| if i <= head { i } else { i + end - head };
+        for (src, _, dst) in &mut main.edges {
+            *src = outer_id(*src);
+            if *dst >= 0 {
+                *dst = outer_id(*dst as usize) as i16;
+            }
+        }
+        main.edges
+            .push((head, "nmod".to_owned(), (offset + root) as i16));
+        for (x, role, y) in relative.edges {
+            if x != carrier {
+                let target = match y {
+                    -1 => -1,
+                    y if y == carrier as i16 => head as i16,
+                    y => offset as i16 + y,
+                };
+                main.edges.push((offset + x, role, target));
+            }
+        }
+        main.lexicon = self.lexical_nodes(words);
+        main.edges.sort_unstable();
+        Some(main)
+    }
+    fn parse_contracted(&self, shape: &[u16], include_subgraphs: bool) -> Option<BTreeSet<Edge>> {
+        if !include_subgraphs && self.contractions.is_empty() {
+            return None;
+        }
+        let mut ids: Vec<_> = (0..shape.len()).collect();
         let mut edges = BTreeSet::new();
         // Each contraction strictly shrinks the sequence. Rightmost first
         // preserves nested attachment; stable original indices survive.
         loop {
             let mut found = None;
             'scan: for start in (0..ids.len()).rev() {
-                if shape[ids[start]] != "@N" {
+                if shape[ids[start]] != NOUN {
                     continue;
                 }
-                for width in (3..=if include_subgraphs { 12 } else { 7 }).rev() {
-                    let end = start + width;
-                    if end > ids.len() {
-                        continue;
-                    }
-                    let pattern: Vec<_> =
-                        ids[start..end].iter().map(|&i| shape[i].clone()).collect();
+                let width_limit = (ids.len() - start).min(if include_subgraphs { 12 } else { 7 });
+                let mut pattern = [0; 12];
+                for (slot, &i) in pattern.iter_mut().zip(&ids[start..start + width_limit]) {
+                    *slot = shape[i];
+                }
+                for width in (3..=width_limit).rev() {
+                    let pattern = &pattern[..width];
                     let subgraph = if include_subgraphs {
-                        self.subgraphs.get(&pattern)
+                        self.subgraphs.get(pattern)
                     } else {
                         None
                     };
-                    let pair = self.contractions.get(&pattern);
+                    let pair = self.contractions.get(pattern);
                     if subgraph.is_some() || pair.is_some() {
-                        found = Some((start, end, subgraph, pair));
+                        found = Some((start, start + width, subgraph, pair));
                         break 'scan;
                     }
                 }
@@ -612,93 +869,129 @@ impl GraphBank {
             ids.drain(start + 1..end);
         }
         if edges.is_empty() {
-            return Ok(None);
+            return None;
         }
-        let reduced: Vec<_> = ids.iter().map(|&i| words[i]).collect();
-        let Some(core) = self.parse_core(&reduced)? else {
-            return Ok(None);
-        };
-        for (x, r, y) in core.edges {
+        let reduced: Vec<_> = ids.iter().map(|&i| shape[i]).collect();
+        for (x, r, y) in self.core_edges(&reduced)? {
             edges.insert((ids[x], r, if y < 0 { -1 } else { ids[y as usize] as i16 }));
         }
-        if lexicon
-            .keys()
-            .any(|i| !ids.contains(i) && !edges.iter().any(|(x, _, y)| x == i || *y == *i as i16))
-        {
-            return Ok(None);
-        }
-        Ok(Some(Graph {
-            lexicon,
-            edges: edges.into_iter().collect(),
-        }))
+        let lost_node = shape.iter().enumerate().any(|(i, &s)| {
+            s <= PROPER
+                && !ids.contains(&i)
+                && !edges.iter().any(|(x, _, y)| *x == i || *y == i as i16)
+        });
+        (!lost_node).then_some(edges)
     }
-    fn parse_core(&self, words: &[&str]) -> Result<Option<Graph>, Failure> {
-        let mut shape = Vec::with_capacity(words.len());
-        let mut lexicon = BTreeMap::new();
-        let mut ids = Vec::new();
-        for (i, w) in words.iter().enumerate() {
-            if let Some((k, v)) = self.lexicon.get(*w) {
-                shape.push(format!("@{k}"));
-                ids.push(i);
-                lexicon.insert(i, (k.clone(), v.clone()));
-            } else if self.literals.contains(*w) {
-                shape.push((*w).to_owned());
-            } else {
-                return Ok(None);
-            }
-        }
+    fn core_edges(&self, shape: &[u16]) -> Option<BTreeSet<Edge>> {
+        let ids: Vec<_> = shape
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &s)| (s <= PROPER).then_some(i))
+            .collect();
         if ids.is_empty() {
-            return Ok(None);
+            return None;
         }
         let mut edges = BTreeSet::new();
         for (at, &i) in ids.iter().enumerate() {
-            if shape[i] == "@P" {
+            if shape[i] == PROPER {
                 continue;
             }
-            let mut found = None;
-            for r in (1..=6).rev() {
-                let key = (
-                    shape[i.saturating_sub(r)..i].to_vec(),
-                    shape[i].clone(),
-                    shape[i + 1..(i + 1 + r).min(shape.len())].to_vec(),
-                    i < r,
-                    shape.len() - i - 1 < r,
+            let fragment = (1..=RADIUS).rev().find_map(|r| {
+                let key = context_key(
+                    &shape[i.saturating_sub(r)..i],
+                    shape[i],
+                    &shape[i + 1..(i + 1 + r).min(shape.len())],
                 );
-                if let Some(v) = self.rules[r].get(&key) {
-                    found = Some(v);
-                    break;
-                }
-            }
-            let Some(fragment) = found else {
-                return Ok(None);
-            };
+                self.rules[r].get(&key)
+            })?;
             for (role, offset) in fragment {
                 let dst = if *offset == -999 {
                     -1
                 } else {
-                    let Some(j) = at
+                    let &j = at
                         .checked_add_signed(isize::from(*offset))
-                        .and_then(|j| ids.get(j))
-                    else {
-                        return Ok(None);
-                    };
-                    if *j == i {
-                        return Ok(None);
+                        .and_then(|j| ids.get(j))?;
+                    if j == i {
+                        return None;
                     }
-                    *j as i16
+                    j as i16
                 };
                 edges.insert((i, role.clone(), dst));
             }
         }
-        Ok(Some(Graph {
-            lexicon,
-            edges: edges.into_iter().collect(),
-        }))
+        Some(edges)
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn binds_a_stranded_recipient_to_its_relative_head() {
+        let mut model = serde_json::json!({
+            "version": 4,
+            "lexicon": {"Alice":["P","Alice"], "Bob":["P","Bob"], "Who":["P","?"], "servant":["N","servant"],
+                        "clock":["N","clock"], "liked":["V","like"], "gave":["V","give"]},
+            "literals": [".","?","The","the","a","that","to"],
+            "rules": [
+                [1,[["@P"],"@V",["the"],false,false],[["agent",-1],["theme",1]]],
+                [1,[["@N"],"@V",["@P"],false,false],[["agent",-1],["theme",1]]],
+                [1,[["The"],"@N",["@V"],false,false],[["def",-999]]],
+                [1,[["the"],"@N",["."],false,false],[["def",-999]]],
+                [1,[["the"],"@N",["?"],false,false],[["def",-999]]],
+                [1,[["the"],"@N",["a"],false,false],[["def",-999]]],
+                [1,[["@P"],"@V",["a"],false,false],[["agent",-1],["recipient",2],["theme",1]]],
+                [1,[["a"],"@N",["to"],false,false],[["noun",-999]]],
+                [1,[["a"],"@N",["."],false,false],[["noun",-999]]],
+                [3,[["@P"],"@V",["the","@N","a"],true,false],[["agent",-1],["recipient",1],["theme",2]]],
+                [3,[["@P"],"@V",["a","@N","."],true,false],[["agent",-1],["theme",1]]]
+            ],
+            "gap_frames": {"like":[["agent","theme"]],"give":[["agent","recipient","theme"]]},
+            "gap_carrier": "servant"
+        });
+        let bank = GraphBank::restore(&serde_json::to_vec(&model).unwrap()).unwrap();
+        let text = "Alice liked the servant that Bob gave a clock to.";
+        let g = bank.parse(text).unwrap().unwrap();
+        assert_eq!(
+            g,
+            bank.parse("Alice liked the servant that Bob gave a clock to .")
+                .unwrap()
+                .unwrap()
+        );
+        assert_eq!(
+            g.lexicon.keys().copied().collect::<Vec<_>>(),
+            [0, 1, 3, 5, 6, 8]
+        );
+        assert!(g.edges.contains(&(3, "nmod".into(), 6)));
+        assert!(g.edges.contains(&(6, "recipient".into(), 3)));
+        assert!(g.edges.contains(&(6, "theme".into(), 8)));
+        assert!(!g.edges.contains(&(3, "noun".into(), -1)));
+        let query = bank
+            .parse("Who liked the servant that Bob gave a clock to?")
+            .unwrap()
+            .unwrap();
+        let bound = g.bind_unique(&query).unwrap().unwrap();
+        assert_eq!(bound.lemma, "Alice");
+        let subject = bank
+            .parse("The servant that Bob gave a clock to liked Alice.")
+            .unwrap()
+            .unwrap();
+        assert!(subject.edges.contains(&(1, "nmod".into(), 4)));
+        assert!(subject.edges.contains(&(4, "recipient".into(), 1)));
+        assert!(subject.edges.contains(&(8, "agent".into(), 1)));
+        assert!(subject.edges.contains(&(8, "theme".into(), 9)));
+        let middle = bank
+            .parse("Alice gave the servant that Bob liked a clock.")
+            .unwrap()
+            .unwrap();
+        assert!(middle.edges.contains(&(1, "recipient".into(), 3)));
+        assert!(middle.edges.contains(&(3, "nmod".into(), 6)));
+        assert!(middle.edges.contains(&(6, "theme".into(), 3)));
+        assert!(middle.edges.contains(&(1, "theme".into(), 8)));
+        model["gap_frames"]["give"] = serde_json::json!([["agent", "theme"]]);
+        let bank = GraphBank::restore(&serde_json::to_vec(&model).unwrap()).unwrap();
+        assert!(bank.parse(text).unwrap().is_none());
+    }
     #[test]
     fn binds_new_words_without_copying_old_entities() {
         let b=br#"{"version":1,"lexicon":{"Alice":["P","Alice"],"Bob":["P","Bob"],"sees":["V","see"]},"literals":["."],"rules":[[1,[["@P"],"@V",["@P"],false,false],[["agent",-1],["theme",1]]]]}"#;
