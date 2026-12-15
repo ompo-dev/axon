@@ -73,6 +73,11 @@ path = "src/bin/axon_uic_specialist_lab.rs"
 name = "axon-uic-episodic-stream"
 path = "src/bin/axon_uic_episodic_stream.rs"
 
+[[bin]]
+name = "axon-cognitive"
+path = "src/bin/axon_cognitive.rs"
+required-features = ["curriculum"]
+
 [dependencies]
 csv = { version = "1.4.0", optional = true }
 microlp = { version = "0.6.0", default-features = false, optional = true }
@@ -83,6 +88,116 @@ serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
 default = ["text-workflows"]
 text-workflows = ["dep:csv", "dep:microlp"]
 curriculum = ["text-workflows", "dep:serde", "dep:serde_json"]
+
+[[example]]
+name = "cognitive_hierarchy_probe"
+path = "examples/cognitive_hierarchy_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "grounded_hierarchy_probe"
+path = "examples/grounded_hierarchy_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "adaptive_causal_probe"
+path = "examples/adaptive_causal_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "compositional_language_probe"
+path = "examples/compositional_language_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "digested_knowledge_probe"
+path = "examples/digested_knowledge_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "relational_digestion_probe"
+path = "examples/relational_digestion_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "relational_tissue_probe"
+path = "examples/relational_tissue_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "conditional_relation_probe"
+path = "examples/conditional_relation_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "event_grammar_probe"
+path = "examples/event_grammar_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "relational_event_probe"
+path = "examples/relational_event_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "inductive_join_probe"
+path = "examples/inductive_join_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "conversation_memory_probe"
+path = "examples/conversation_memory_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "integrated_session_probe"
+path = "examples/integrated_session_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "rule_metabolism_probe"
+path = "examples/rule_metabolism_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "structure_growth_probe"
+path = "examples/structure_growth_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "span_reader_probe"
+path = "examples/span_reader_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "angular_tissue_probe"
+path = "examples/angular_tissue_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "entailment_probe"
+path = "examples/entailment_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "relation_council_probe"
+path = "examples/relation_council_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "semantic_graph_probe"
+path = "examples/semantic_graph_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "contextual_tissue_probe"
+path = "examples/contextual_tissue_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
+name = "realization_probe"
+path = "examples/realization_probe.rs"
+required-features = ["curriculum"]
 
 [[bin]]
 name = "axon-uic-curriculum-lab"

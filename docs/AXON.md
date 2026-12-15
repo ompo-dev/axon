@@ -10,6 +10,22 @@ M1 permanece aberto; a rodada 14.63 adiciona treino plastico com reserva
 independente, mas nao inicia M2.
 Referencia funcional documentada: v20 (consolidacao lexical e arquivos no M1); M0 v17 validado no escopo prospectivo v2.
 Estado: visao atual, inventario do prototipo, historia e plano de pesquisa.
+A secao 14.139 registra arbitragem de evidencias, QuAC e investigacao entre contextos.
+A secao 14.144 registra leitura de trechos longos, esclarecimento com fontes, reutilizacao de indices e auditoria M1.
+A secao 14.145 registra a integracao das linhas de pesquisa e o ensaio de energia com respostas identicas.
+
+A seção 14.146 registra isolamento por autor, auditoria de arquivos e três critérios M1 aprovados no escopo medido.
+
+
+A seção 14.147 registra esclarecimento de referências e as avaliações externas em linguagem e transações.
+
+
+A seção 14.148 registra seleção com fontes, limites da combinação de leitores e transferência de negação.
+
+
+A seção 14.149 registra o ensaio pareado com Qwen3.5-0.8B e a energia na carga relacional.
+
+
 Este e o documento canonico do projeto. README e ui/README sao apenas entradas.
 Base v8 preservada; a secao 14.7 e planejamento; 14.8/14.9/14.10 registram entregas delimitadas.
 Secao 14.11 preserva a proposta; 14.12 registra a primeira entrega e seus limites.
@@ -94,6 +110,9 @@ consolidacao e evolucao com controles. Propostas, nao capacidades ja entregues.
 e relacoes; os negativos continuam vinculantes e nenhum resultado parcial fecha M1.
 14.64 torna o controlador reproduzivel por plano JSON, atualiza a entrada
 operacional e adiciona Docker/CI sem alterar os limites de capacidade.
+
+14.138 mede recuperação de leis arquivadas, composição de relativas e
+seleção de destinatários frente ao Qwen3-0.6B local. M1 segue aberto.
 
 Nao confundir intencao, implementacao, resultado historico e capacidade ainda
 nao demonstrada. O anexo preserva os documentos substituidos integralmente,
@@ -12203,6 +12222,4627 @@ historico, ampliar certificacao de proveniencia, melhorar
 composicao prospectiva e avaliar corpus independente M1.
 Nao houve demonstracao de vida, consciencia, AGI,
 aprendizagem exponencial ou M1 concluido.
+
+Nota desta branch: os registros 14.99-14.101 foram portados isoladamente
+para a base 14.79, sem incluir alteracoes locais nao relacionadas.
+
+### 14.99 M1: auditoria de sinais multiplos e fases ciclicas (2026-12-11)
+
+Hipotese experimental do usuario: terceiro sinal plecativo. A operacao
+testada foi soma de raios com cancelamento entre sinais distintos;
+nao se atribui essa convencao a toda teoria multissinal. A alternativa
+usa raizes da unidade e soma vetorial sem colapsar as fases. Referencias:
+[Multisign Algebra](https://arxiv.org/abs/2512.05421),
+[RotatE](https://arxiv.org/abs/1902.10197),
+[VSA](https://arxiv.org/abs/2111.06077).
+
+`python scripts/audit-m1-multisign.py` e `--ridge` executam o audit
+independente com NumPy, sem dependencia nova no runtime Rust.
+Para magnitudes inteiras1..4 e zero canonico, falhas de associatividade
+da soma de raios:0/729 (2),324/2197 (3),1296/4913 (4).
+Vinculacao ciclica modulo q passa associatividade e inversao exatas.
+
+Memoria sintetica:16 seeds,8/32/64/128 associacoes,64 candidatos,
+2048 B de estado (exclui chaves, codebook e scratch). 3712 consultas
+por variante e condicao; contagens limpo/ruido angular pareado:
+real2079/1227, raios3 678/517, raios4 432/359,
+fases3 2064/1245, fases4 2066/1243. Raios alteram estado em64/64
+permutacoes por variante, fases e real em0/64 sob tolerancia1e-5;
+uma resposta trifasica diverge apos permutacao na carga128;
+causa nao isolada (arredondamento/empate possiveis). Ruido com taxa fixa15% favorecia
+fases: corr esperada diferente; controle pareado corr0.70 reduz o
+ganho aparente. Nenhuma superioridade geral demonstrada.
+
+MASSIVE pt-PT consumido: fit6840, autor retido1686, refit8526,
+dev1504. Tres seeds fixas17/31/53, hash de palavras/bigramas/trigramas
+de caracteres, 245760 B de parametros por variante, 60 intencoes.
+Media de acertos (autor/dev): centroides real989.67/949.67,
+fases3 996/956.67, fases4 986.33/958.67; ridge penalidade1 fixa
+real1109.33/1158.67, fases3 1097.33/1160.33,
+fases4 1106.33/1148. Sem selecao pela avaliacao externa.
+Resultados nao superam leitor de intencao anterior1236/1504 e
+nao medem estrutura integral. Treino temporario e encoder nao
+incluidos na cota de parametros. Nao medir melhoria de runtime Rust
+por latencia do audit Python/NumPy. Sem nova reserva ou M2.
+
+Recibos em `.axon-memory/`:
+`m1-multisign-matched-20261211.log` SHA256
+351d22fb5064573599372a30ddbbdcf69bd5735973fcbce8301516efb7bf973a;
+`m1-multisign-ridge-20261211.log` SHA256
+80e02c62184dc8be241294965d3b7624654b1beb20b487d67158319ce309c9b5.
+Decisao: nao substituir aritmetica nem promover modelo. Investigar
+vinculacao contextual por fase somente se comparada a controles
+reais equivalentes e sob os gates existentes de M1.
+
+### 14.100 M1: desenvolvimento neuronal generativo em bytes (2026-12-11)
+
+Pedido: desenvolver linguagem natural com populacoes, mutacoes e
+crescimento a partir de uma dimensao, sem LLM pretreinado. O audit
+`scripts/audit-m1-neural-development.py` usa NumPy somente no laboratorio;
+`examples/neural_language_probe.rs` demonstra inferencia Rust nativa.
+Nao confundir dimensao de estado com dimensao fisica nem multiplicar
+neurônios como garantia de inteligencia. Nao houve medida de energia.
+Referencias: [Net2Net](https://arxiv.org/abs/1511.05641),
+[Progressive Neural Networks](https://arxiv.org/abs/1606.04671),
+[BDH](https://arxiv.org/abs/2509.26507).
+
+Celula recorrente: a=tanh(E[b]+hR+c), h'=h+leak*(a-h), logits=h'O+bias.
+Treino autoregressivo de proximo byte por BPTT e Adam, gradiente limitado,
+sem modelo externo. Crescimento preserva E,R,O,bias, leak e momentos
+antigos; conexoes de neuronios novos para antigos e para saida comecam
+em zero, permitindo aprendizado posterior. Nao e simulacao biologica
+completa nem implementacao integral de BDH. Candidatos diferem em leak
+dos novos neuronios. Primeiro ciclo usa cronograma de largura, nao
+uma demonstracao de saturacao de cada largura.
+
+Corpus MASSIVE/PLUE ja local: frases deduplicadas e particao por SHA256,
+31382/1711/1827 frases distintas fit/seleção/teste; 1.569.440 bytes fit;
+MASSIVE autor12 e dev excluidos dos textos de treino por igualdade exata.
+Proximidade semantica entre particoes nao foi auditada. Semente20261211,
+19 individuos treinados,10 larguras1/2/3/4/5/8/16/32/64/128;
+614400 alvos na linhagem,1167360 na populacao. Controle fixo128 recebe
+mesmos lotes da linhagem, nao todo orcamento de busca da populacao.
+Selecao bits/byte [7.362,5.442,4.605,4.400,4.022,3.454,3.035,2.803,2.687,2.630];
+fixo2.429 na ultima etapa. Teste de texto 2.596/2.403 (evoluido/fixo),
+bigram3.118; acuracia46.995%/50.417% vs31.608%; 30720 alvos amostrados.
+MASSIVE autor3.224/3.068 e dev3.227/3.055. Evolucao nao supera controle.
+Continuacoes ainda incoerentes. Modelo128 tem329216 B de parametros/leak.
+
+**Dialogo:** OpenAssistant/oasst1, revisao fdf72ae0827c1cda404aff25b6603abec9e3399b,
+ready messages34196309 B, SHA256
+286a6e9a5a413b3272ae9c0b5a20d327983dea1c24342ae28cb244a6da65185c.
+Filtra pt, aprovados, nao deletados/sinteticos, pares com pai prompter,
+rank0 ou ausente, particao por arvore;268/34/19 pares fit/sel/teste.
+`--fetch-dialogue` baixa fonte fixa sem sobrescrever; `--dialogue` treina.
+Checkpoint inicial da primeira execucao sem Adam salvo; reset explicito.
+Tres geracoes com continuacao128 vs crescimento256,327680 alvos por
+candidato, replay25% e selecao ponderada75% dialogo/25% texto.
+Exige ganho0.02 bits/byte para crescer; nenhuma expansao aprovada.
+Dialogo selecao3.768->3.026->2.957->2.863; texto2.575->2.556.
+Teste2.863, acuracia41.565% em40960 alvos amostrados; resposta com
+pergunta correta2.82350 vs embaralhada2.82566 (1216 bytes,19 pares).
+Nao comprova que entende pergunta; geracao ininteligivel.
+
+**Contexto persistente:** `--context`, cue de contagem hash de bytes e
+bigramas normalizada, projeção treinada C[256,128] somada em cada passo.
+Zero-inicializada; treino responde janelas da resposta, replay25%.
+Controle embaralha cue no lote; mesmos exemplos,640 passos cada,
+655360 alvos por candidato. Checkpoints incluem Adam para novas geracoes.
+Selecao correta2.83875, cue embaralhado2.87726, cue zero2.91718.
+Teste correto2.67040, embaralhado2.69980, zero2.68321; controle treinado
+com cue embaralhado2.63104/2.62345/2.67572. Pequeno efeito condicional
+nao supera controle global nem produz respostas coerentes. Teste ja
+consumido na etapa de dialogo; nao uma nova reserva independente.
+
+**Rust:** `--export-rust` gera AXNL0001,460308 B, limite512 unidades,
+checksum FNV64, dimensoes, pesos/leaks e cotas validados; checksum nao
+autenticacao. `neural_language_probe.rs` compilado rustc -D warnings,
+768 logits comparados a NumPy, erro max0.00000858; payload corrompido
+recusado. Inferencia4096 bytes, mediana5 processos0.0328s (inclui
+startup/IO), aprox125 mil bytes/s neste PC; nao tokens/s ou energia.
+`--self-check` testa crescimento contextual128->256 em131072 logits,
+erro0, momentos herdados, plasticidade apos nascimento. Rust ainda
+experimento isolado, sem promocao no DemandRuntime ou TUI.
+
+Recibos `.axon-memory/m1-neural-{development,dialogue,context}-20261211.log`:
+SHA256 respectivamente
+bcf01680edc822ec6a343157ff9c748eaf8d26dc633991baf04bfaaab0e91b88,
+23cfeca8a930d3c892752fc63f40add325d716350eae6835fda9807b303d2d01,
+6c377339a723bce3690c72008a7930aca8cf69757d9bbe265495b1bbabe350eb.
+AXNL SHA256 b9281ddef0ac2d23defd9bd1380e041f45227fb8b70468459cfda838e67c84d0.
+Modelos, fonte e paridade em `.axon-memory/m1-neural-development-20261211/`.
+Executar nova campanha com AXON_NEURAL_RUN para preservar artefatos.
+Sem M1 aprovado, sem M2; nenhum ganho de inteligencia geral alegado.
+
+**Representacao lexical adquirida:** `--lexical` acrescenta768 blocos
+de bytes de2..24 B selecionados por frequencia apenas no fit (segmentacao
+generica por espacos, sem gramatica manual); alfabeto1024 inclui os256
+bytes originais como fallback. Roundtrip integral do corpus confirmado.
+Herdados os pesos recorrentes e contextuais, embeddings novos por media
+dos bytes constituintes, bias inicial-6; nao preserva distribuicao exata
+por expandir softmax. Reset Adam em ambos os controles. 480 lotes,
+737280 bytes-alvo por candidato, mesmas janelas96 B, metade dialogos;
+mascara exclui padding. Comparacao de NLL do caminho de segmentacao
+canonica por byte, nao marginalizacao de todas as segmentacoes.
+Selecao byte2.68577->2.52981, lexical3.49161->2.39578; avaliacao49152 B
+byte2.59063 vs lexical2.41957 (6.60% menor),31932 tokens lexicais vs
+49152 bytes. Parametros/leak460288 vs1249792 B, tempos17.14 vs36.28s.
+Orcamento pareado de exposicao, nao de RAM/FLOPs/tempo. Texto gerado
+permanece incoerente; tamanho e latencia crescem. Nao promover como
+compreensao ou ganho eficiente; requer corpus maior e reserva nova.
+Recibo `.axon-memory/m1-neural-lexical-20261211.log`, SHA256
+69be910e5a0d1a16795da5a513cfbdbbf30db73c1fde77d03ac769be651b4f85.
+Teste de heranca contextual e paridade Rust repetidos apos alteracoes.
+
+### 14.101 M1: evolucao neuronal fundamentada em evidencias (2026-12-11)
+
+Objetivo: significado, expressao natural e desenvolvimento continuo.
+Referencias adicionais [PANINI ICML2026](https://proceedings.mlr.press/v306/rajesh26a.html),
+[replay](https://arxiv.org/abs/1811.11682) e
+[BDH](https://arxiv.org/abs/2509.26507). Nao importar LLM pretreinado.
+Dois audits Python/NumPy, sem alterar nucleo Rust/TUI.
+Fonte nova [SQuAD pt](https://github.com/nunorc/squad-v1.1-pt),
+87599 treino/10570 dev. Arquivos em `.axon-memory/m1-grounded-language-20261211/`,
+SHA256 train 3ffd847d1a210836f5d3c5b6ee3d93dbc873eece463738820158dc721b67ed2f,
+dev cc27ce3bba8b06056bdd1c042944beb9cc926f21f53b47f21760989be9aa90cf.
+Traducao automatica possui respostas ausentes e erros; nao confiar como
+fonte factual geral. Separacao fit/validacao por titulo, sem dev no treino.
+Gold localizado por texto normalizado, nao offset de traducao; limite
+320 tokens e8 por span. Casos nao localizaveis permanecem no denominador
+de teste. EM/F1 locais por tokens alfanumericos, nao script oficial SQuAD.
+
+`scripts/audit-m1-grounded-evolution.py`: amostra6000 fit/500 sel,
+3775 exemplos treinaveis,87 features;6 geracoes,3 descendentes cada,
+replay de historico e gate de retencao F1 em125 exemplos fixos de sel.
+Controle heuristico30/1000 EM, F1.07656; rede2 unidades87/1000,
+F1.15905, oracle734; parametros1060 B (exclui idf e scratch).
+Em100 documentos trocados,0 acertos e nenhuma recusa: arquitetura
+insuficiente. `--advanced`:97 features e interacoes bilineares de
+pergunta/trecho, Adam herdado, negativos de fronteira e proximidade.
+Larguras4->8->16->32, rejeita nova expansao para64;5/6 geracoes aceitas.
+Validacao antiga125 F1.15379->.22587; restante375 .12149->.18883.
+Dev1000 (amostra diferente da primeira)101 EM,F1.17286,oracle744.
+Gate logistico de relevancia treinado com documentos pareados/trocados,
+limiar fixado na sel com90% aceitos: dev877/1000 pares originais aceitos,
+988/1000 trocas recusadas. Entre877 emitidos94 EM. Gate de relevancia
+nao certifica resposta ou contradicoes, e reduz cobertura.
+
+`scripts/audit-m1-semantic-sentences.py`: memoria de frases, vetores hash512,
+projecoes neurais contrastivas, residual sobre similaridade lexical;
+6456 exemplos fit de10000,6 geracoes2 descendentes,1 geracao aceita,
+4 unidades16400 B; dev1000 542->544 frases contendo gold,oracle784.
+Primeira execucao abortou ao serializar bool NumPy; corrigido e repetido.
+`--hybrid` substitui hash de similaridade por features exatas IDF/BM25,
+projecao bilinear+neuronal e gate de retencao. 12000 fit amostrados,
+7744 treinaveis,500 sel. 6 geracoes2 descendentes,4 aceitas,
+larguras4->8->16->32; parametros7992 B. Sel245/240/265 acertos
+(IDF/BM25/aprendido). Dev1000 fixado por seed independente560/554/576,
+oracle754; MRR .63473/.63024/.64486. Cascata restringe extrator avancado
+a frase escolhida: nos MESMOS1000, EM117->132, F1.19569->.24433;
+oracle746->564. Frases retornadas sao citacoes da fonte, nao geracao
+livre ou garantia de veracidade. Nao selecionar pelos resultados dev.
+
+`--memory`:200 perguntas publicas,25 documentos concorrentes,sem gold
+na memoria. 184 emissoes,176 fontes corretas,104 fontes+frases com gold;
+163/200 recusas quando fonte-alvo removida (37 emissoes ainda ocorrem).
+100 ciclos sinteticos de revisao/retracao,200 observacoes,0 retornos
+obsoletos,100 recusas apos retracao, pesos inalterados. Memoria de sessao
+experimental em RAM, nao journal de producao, sem resolver pronomes ou
+aprender conhecimentos gerais sem feedback. `--ask QUESTION FILE` retorna
+recibo com fonte,versao,offsets e evidencia ou abstencao.
+Tempo memory audit1.22s; nao inclui carga e treino. Pesos excluem IDF,
+dados, memoria temporaria; nao sao memoria total do sistema.
+
+Recibos `.axon-memory/` com SHA256:
+m1-grounded-evolution-20261211.log:86958dd926c97088cb5c081a973eee57e1057c5bca0b865bc11f15f64b2471d8;
+m1-grounded-advanced-20261211.log:3fb4af6d57b1a60c2fe46a2179070a5d498f14c58ad1532c851a7b8b7a939063;
+m1-semantic-sentences-retest-20261211.log:cccd80244672321642b5acc1eb19006be6f0daccecab0d24a62971dbdc91972b;
+m1-semantic-hybrid-20261211.log:5d320e1c7063687f8f712ddbcafb239debe84c060fd11368f62553e43d03ab7f;
+m1-semantic-memory-20261211.log:9e32b7e688da083fb4150a7753dde636a23a5d8cc7d1613092c7641fb888aff8.
+Resultado limitado: mecanismo de evolucao automatizada sob objetivos
+fixos, recuperacao de linguagem natural com proveniencia e extracao
+aprendida. Nao generalizacao semantica ampla, conversa tipo LLM ou
+evolucao cognitiva autonoma integral. Sem M1/M2 aprovados ou promocao.
+
+### 14.102 M1: leitor alinhado, diario e plasticidade nativa (2026-12-11/14)
+
+Branch isolada `research/axon-cognitive-development-20261211`, base
+65279eb; primeira publicacao 81fe4a6. Nao incorpora as demais alteracoes
+locais do checkout principal. Mantem objetivos de linguagem e aprendizado
+continuo; nao aprova M1 nem M2. Treino Python permanece laboratorio.
+
+`scripts/audit-m1-aligned-neurons.py`: leitor neural de alinhamento local
+entre pergunta e documento, embeddings aprendidos, inicio/fim de span e
+alternativa nula. PyTorch CPU2.9.1, sem pesos externos. 9022 exemplos
+treinaveis de14000 amostrados,500 selecao,3 geracoes,2 candidatos cada.
+Campanha v1: 170/1000 EM e F1 .26725 SQuAD (mesma amostra da cascata
+117->132), oracle757; 4/464 EM e F1 .09307 LARI (oracle73).
+974959 parametros,2 adaptadores residuais. Reteste da normalizacao de
+negativos corrigido, mas v3 interrompido antes de exportar encoder e
+avaliar; nao atribuir resultados externos a ele. V1 permanece referencia
+historica com limitacao de normalizacao. LARI PROPOR2026 e corpus com
+validacao humana de perguntas/respostas produzidas com auxilio de modelo,
+nao exclusivamente anotacao humana: https://aclanthology.org/2026.propor-1.110/.
+
+`audit-m1-neural-utterances.py`: BPE2048 aprendido, GRU128, atencao e
+ponteiro/copia, 11854 pares e4051295 tokens de corpus;536225 parametros,
+1 adaptador, selecao em 271 exemplos e34 dialogos. F1 .10916 e0/100 EM
+na primeira campanha, sem fluencia. NLL condicional 3.03366 contra
+16.47346 com fonte/pergunta trocadas; nao prova raciocinio.
+
+`src/cognitive_dialogue.rs` e binario experimental `axon-cognitive`
+(feature curriculum): reutiliza EpisodeStore, evidencia com fonte,
+episodio e offsets UTF-8, revisao/retracao, conflito, ranker neuronal e
+gate de relevancia treinado. O comando session aceita JSONL; nao executa
+instrucoes encontradas nos documentos. Nao e gerador livre nem substitui
+DemandRuntime. `prepare-m1-native-dialogue.py`, `audit-m1-native-dialogue.py`
+e `fetch-m1-grounded-corpus.py` preparam entradas e ensaios. Corpus
+SQuAD e LARI fixados por revisao e SHA; pesos e dados em .axon-memory.
+7744 exemplos, 6 geracoes,18 candidatos,2 aceitos,2 unidades; selecao
+194->208/375, retencao51->52/125, SQuAD559->580/1000 frases com gold.
+LARI122/464 antes/depois. Gate treinado em documentos pareados/trocados;
+337/374 pares aceitos,372/374 trocas rejeitadas na calibracao.
+200 consultas em25 documentos, processos separados: sem gate200 emissoes,
+182 fontes corretas,110 evidencias,30 recusas sem fonte-alvo; com gate
+185 emissoes,180 fontes,106 evidencias,171 recusas. 0 erros em ambos,
+contrato conflito/reinicio passou. Politica gated48477 B serializados,
+nao RAM total. Fonte irrelevante pode passar; conflito limitado ao mesmo
+documento identificado, nao certifica semantica ou verdade.
+
+`resume PARENT TRAIN VALID RETENTION OUTPUT SEED` continua pesos salvos,
+rejeita experiencias identicas entre particoes (incluindo ordem das
+opcoes), preserva arquivo pai e gate; piso de retencao por campanha.
+7834 novos pares (exclui identidade contexto/pergunta da primeira
+amostra),18 candidatos,2 admitidos internamente. Selecao208->210/375,
+retencao52->53/125; SQuAD580->575/1000, LARI122->122/464. Nao promover
+candidato com regressao externa. Teste de particoes repetidas recusado
+sem gravar saida; gate identico. Nao impede sobreposicao semantica,
+nem garante piso historico global entre campanhas.
+Clippy -D warnings, check minimo, build release e suite biblioteca
+curriculum 280 passed,0 failed,25 ignored em2026-12-14. Nao suite
+integral all-features. Checkout principal intacto.
+
+### 14.103 M1: plasticidade seletiva sem apagar pesos (2026-12-14)
+
+Referencias: [Progressive Networks](https://arxiv.org/abs/1606.04671),
+[PackNet](https://arxiv.org/abs/1711.05769),
+[CoSyn-RNN preprint](https://pmc.ncbi.nlm.nih.gov/articles/PMC13596205/),
+[Pointer-Generator](https://aclanthology.org/P17-1099/),
+[plasticidade de redes crescentes preprint](https://arxiv.org/abs/2608.01475).
+Inspiracao, nao implementacao integral nem prova de biologicidade.
+`audit-m1-utterance-evolution.py`: 600 lotes iguais por descendente,
+alinhamento de copia BPE, cobertura de atencao e replay de dialogos.
+Selecao120: pai0 EM/F1.09611/repeticoes45; continuacao15/.22815/6,
+cobertura14/.22366/4. Ambos rejeitados por degradar NLL dialogo retido
+9.41088->12.77091/12.80880. Beam4 reduz repeticao mas piora F1; pai
+mantido. Dev diagnostico100 com fonte recuperada, nao gold.
+
+`audit-m1-scoped-plasticity.py`: congela todos os pesos do pai, cresce
+65920 parametros em projecao da consulta, estado e gate; novo circuito
+ativo somente no marcador explicito de resposta fundamentada. Nao
+aprende roteamento autonomo. Duas tentativas anteriores exigiam igualdade
+numerica bit a bit e falharam; v3 usa tolerancia 1e-4 para saidas e
+1e-5 bits/token, verifica igualdade exata de cada tensor herdado.
+800 passos de24 exemplos, selecao por F1 em120 retidos; 2 checkpoints
+superaram recorde anterior, escolhido passo800. Pai0/120 EM,F1.09611,
+45 repeticoes; filho10/120,F1.19903,18 repeticoes. Dev100 pareado:
+pai0 EM,F1.07395,29 repeticoes; filho3 EM,F1.12650,21 repeticoes,
+91 respostas em ambos. Retencao de34+19 dialogos: 4607080 valores,
+erro max7.62939453125e-6, todos os tensores antigos iguais; NLL selecao
+9.4108795434 inalterado. 602145 parametros totais. Testes de tarefas
+delimitadas, nao fluencia generalizada. Pesos congelados impedem
+esquecimento por desenho fora do escopo, nao garantem transferencia.
+
+Recibos SHA256 em `.axon-memory/`:
+`m1-aligned-neurons-20261211.log` 527e0536fc4dc7814ff16102360a1bd520cae9767c4a2ef6b38811197b53811d;
+`m1-neural-utterances-20261211.log` 9979977b93557af3fbd5992b17cabbab35efb049c5e3bb53b199f1fa68071e7a;
+`m1-native-evolution-20261211.log` 40fcb7181ce872e8aeb2c9f5bc51948cc53563823313a0e16fdd2e9feb5b0e41;
+`m1-native-gate-20261211.log` 0d16933f00ff7dd4b4448da7782b25428a33d4bb8a7e26c0682ad14ed571e678;
+`m1-native-resume-20261214.log` f26ed0294c9e1fb65bd8a15c3ba901df10fc438230672268d60de76da6bb7d68;
+`m1-utterance-evolution-20261214.log` c93c37b93017b3423e823f2a8c12de44d8bbbc22517c7f4b7d460abcf1b6dc24;
+`m1-scoped-plasticity-v3-20261214.log` 736117ae313798036757702f20a604672424b0ae50f8ea807ac90ddf512d2264.
+Checkpoint scoped `m1-grounded-language-20261211/scoped-plasticity-20261214-v3/model.pt`,
+SHA256 2b5e67f7e995abcb7531c78ebec5e47653fad683214e6da145ff3a0b24093796.
+Nao promover checkpoints generativos por NLL isolada. M1 permanece aberto.
+
+### 14.104 M1: transferencia do leitor para novos pares e dominio (2026-12-14)
+
+`audit-m1-reader-resume.py` herda encoder, vocabulario e checkpoint v1;
+nao reconstroi embeddings. Amostra12000 novos pares por identidade
+contexto/pergunta excluindo a amostra v1,7779 treinaveis; replay1251.
+3 geracoes,2 descendentes por geracao,200 passos por candidato de32
+exemplos; mesmo pool e seed para mutacao e controle. Selecao375,
+retencao125 por titulo separado. Piso de retencao historico na campanha.
+Tres geracoes admitidas, adaptadores2->2->3->4, parametros974959->981167.
+F1 selecao.28037->.30184->.30784->.33568; piso retencao.22967->.26661.
+SQuAD diagnostico1000 EM170->184,F1.26725->.29696,oracle757;
+LARI464 EM4->9,F1.09307->.12811,oracle73.
+Nova fonte de teste [Pira 2.0](https://github.com/C4AI/Pira), revisao
+4666d88f1ecec8c3662de3ffaa0d313d924529c2, licenca CC BY4.0;
+227 pares oficiais de test.csv, pergunta/resposta em portugues,
+contexto traduzido, referencia original e validada quando presente.
+SHA256 29013cdc302139e18f0610d549321b203b1cb01bf901e90f796a24bb58d78841.
+Nenhum par Pira no treino ou selecao; agora teste consumido. EM3->8,
+F1.10770->.13982,oracle42/227, respostas211->214. Metricas locais por
+tokens alfanumericos, nao protocolo oficial nem comparacao direta
+com baselines publicados. Limite de span e traducao restringem oracle;
+ausencia de span nao prova ausencia de evidencia. Alta taxa de emissao
+apesar da baixa exatidao; exige abstencao e geracao abstrativa melhores.
+Recibo `.axon-memory/m1-reader-resume-20261214.log` SHA256
+04cbd5b0339a414b8dde961f2b794ad26c6db0a03e54f668992081be23382cb5.
+Checkpoint `m1-grounded-language-20261211/aligned-resume-20261214/gen2.pt`
+SHA256 dbdbf8cb5d99a970ac7e4b3a667493e9dc777f04e439796ab5fdfb60ccb2d737.
+Ganhos nos tres corpora, mas ainda distantes de compreensao geral;
+laboratorio CPU isolado, nao integrado ao motor nativo nem promovido M1.
+
+### 14.105 M1: tecido causal, ecologia de memorias e simulacao interna (2026-12-14)
+
+Hipotese de pesquisa para uma mente sintetica: leis locais reutilizaveis,
+plasticidade durante a existencia, modelos causais, memorias contextuais
+que nascem por surpresa, simulacao interna e verificacao por experiencia.
+Linguagem deve expressar estados/conceitos adquiridos; nao e a unica
+fundacao da cognicao. Nao afirmar consciencia, vida, AGI ou primazia.
+Referencias de fronteira (preprints, nao reproducoes integrais):
+https://arxiv.org/abs/2609.36126 (NCA e raciocinio local),
+https://arxiv.org/abs/2609.29281 (v2 11/12/2026, plasticidade local),
+https://arxiv.org/abs/2602.11389 (Causal-JEPA),
+https://arxiv.org/abs/2609.36985 (modelos abdutivos),
+https://arxiv.org/abs/2609.22055 (aprendizagem composicional continua).
+
+`audit-m1-causal-tissue.py`: 12 leis aleatorias limitadas, entidades
+escalares em grafos dirigidos de duas relacoes,3 entradas por entidade,
+24 transicoes de8 entidades (192 observacoes locais) por modelo;
+comparacao pareada de RLS tipado nao linear, RLS linear, RLS sem tipos
+e delta SGD normalizado. Mesmas observacoes dentro de cada politica;
+acao aleatoria vs escolha por incerteza heuristica. O host fornece a
+familia de13 features (inclui a lei verdadeira), identidade das entidades
+e topologia; nao fornece coeficientes. Treino em grafos homogeneos;
+avaliacao em grafos mistos novos de8/32/128 entidades e lei deslocada
+com interacao cruzada fora da familia. 576 recibos por seed/condicao.
+128 entidades mistas/acao ativa: MSE RLS tipado7.60314e-7, linear
+.00140621, sem tipos.00644079, SGD.00421371; RLS tipado1456 bytes
+de coeficientes e matriz, exclui ambiente, dados e temporarios.
+Acao ativa vs aleatoria: erro contrafactual1.23169e-7 vs5.68152e-7,
+mas rollout12 passos3.18014e-7 vs2.83504e-7 (regressao pequena).
+Deslocamento fora da familia n32 MSE.00013474; nao generalizacao
+arbitraria. Planejamento de uma acao facil para ambos RLS tipado/linear.
+Implementacao Python usa matrizes densas do ambiente; nao prova
+escalabilidade esparsa, autonomia celular ou eficiencia energetica.
+
+`audit-m1-causal-discovery.py`: 12 novas leis e mundos de32/128
+entidades, aprende coeficientes relacionais em outros grafos, recebe
+intervencoes de estado pareadas +/-0.1 e respostas (ruido gaussiano
+.02 no contraste), sem mapa do grafo novo. Estimador esparso OMP
+vs ridge, mesmo orcamento e quantizacao em assinaturas aprendidas.
+Limite de grau3 e duas classes de relacao dados pelo host. Diferenca
+central cancela termos pares da lei particular. Em128 entidades com
+ruido, F1 de arestas ridge/sparse: 16 sondas0/.56457;32 sondas
+.00043/.98552;64 sondas.67145/1. Cada sonda custa duas transicoes.
+64 sondas: recupera todas384 arestas de cada um dos12 mundos;
+MSE previsao1.25421e-6 e rollout12 passos1.91271e-6, iguais ao
+controle topologia conhecida. 432 recibos; nao prova identificacao
+causal sob variaveis ocultas, ruido arbitrario ou grafos densos.
+
+`audit-m1-cognitive-ecology.py`:16 seeds,3 leis ocultas por seed,
+9 blocos de20 transicoes, alternancia recorrente sem rotulos para
+o banco. Limiar de surpresa.0004, maturidade32 observacoes,cap6,
+roteamento por erro observado e nascimento condicional. Comparado
+com memoria unica, unica com esquecimento e banco com rotulos oracle.
+Erro prequential banco.00114073, unica.00359789, esquecimento.00305806,
+oracle.00148404. Recall sem atualizar pesos apos uma transicao de
+calibracao em grafo misto novo de32 entidades: banco2.05189e-6,
+unica.00244064, esquecimento.00334071, oracle9.53495e-7. Banco
+3.4375 memorias em media,max5,5005 bytes de estado plastico medio
+(exclui ambiente). Nao e prova de identificacao perfeita de regime;
+ha sobresegmentacao, limite e limiar fornecidos, um resultado real
+necessario para selecionar a memoria no recall. Controle oracle
+comeca cada memoria vazia, nao limite inferior prequential universal.
+384 metas novas de horizonte3, estado terminal alcancavel gerado
+pelo simulador com sequencia oculta. Busca greedy51 previsoes:
+0 sucessos; beam16/561 previsoes internas:48/384 (12.5%); oracle
+beam mesmo orcamento48/384; busca aleatoria mesmo orcamento14/384.
+Sucesso MSE terminal<1e-8; erro terminal medio beam.00370747 vs
+oracle.00371252, greedy.00906302, aleatorio.00417888. Planejador
+com horizonte curto e alvo dado, nao gera desejos nem executa
+acoes externas. O gargalo dominante e busca, nao apenas previsao.
+
+`export-m1-causal-tissue.py` e `examples/causal_tissue_probe.rs`:
+reutilizam OnlineGraph/QR existente; estrutura de4 entradas e8
+produtos fornecida, saida escalar na primeira de4 dimensoes. Novos
+12 universos,192 treino/1024 teste cada; referencia ridge NumPy com
+mesmas entradas/targets f32, ridge.01. Rust release:12288 previsoes,
+MSE3.0673764308999215e-7, delta max NumPy1.790234627208065e-15,
+delta restauracao0, checkpoint max1258 B, loop10.0384 ms (exclui
+parse do fixture, compilacao e processo). Nao reimplementa o motor.
+Clippy example -D warnings e biblioteca curriculum280 passed,0 failed,
+25 ignored. Nao executada suite integral all-features.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-causal-tissue-20261214.log` 7c3c54559174826d32ecaac56a8120736913d021319d1647469f1e3fcb661eb0;
+`m1-causal-discovery-20261214.log` b473df24462b3d161b0c6d20faba03c7f5eb2e46caf132fc185aa1a2e9d58b13;
+`m1-cognitive-ecology-20261214.log` 9074baa4647860ae4f3ec6d67e631a20f28aa30472a0864fed2caef3b4e2dd1b;
+`m1-causal-tissue-native-20261214.log` 1c8181863565360d71250d7735aead18ab7ff313f21946f7f55afc912a07f262.
+`records.json` nos respectivos subdiretorios:
+6772db9b7c88d73b7edd463eb83866b0233a7f3c9e9d1039252cb22e8b01e745;
+823eaa9b398a7d5e2693da25b3ada2fa24bbc6091a65f7964a7dba4be6acf9c1;
+006d348365dbebe801ea3afdd0860df027a60fda1402763cbdde7ff37ef84eb6.
+Fixture nativo fc1e4c4b29a195d4e3267d8f0b9db6d36893c2b633a6ebf577a11c143b776706.
+
+Proximas hipoteses a falsificar: induzir familia de leis via crescimento
+estrutural/MDL em vez de fornecela; descobrir entidades a partir de
+observacoes brutas; reutilizar mecanismos em mundos com leis novas;
+compor conceitos e linguagem fundamentada; reduzir custo de planejamento
+com hierarquias aprendidas. Separar estado aprendido, estado ambiental,
+trabalho e energia medida. Integrar no DemandRuntime so apos reservas
+independentes, recuperacao e contratos. M1 e os tres objetivos abertos.
+
+### 14.106 M1: heranca de hipoteses executaveis e reparo estrutural (2026-12-14)
+
+Inspiracao em AutoSINDy (https://arxiv.org/abs/2605.09696),
+Library Design and Support Recovery (https://arxiv.org/abs/2612.11976,
+07/12/2026) e Bayesian Symbolic Regression
+(https://proceedings.mlr.press/v337/boussif26a.html). Nao implementacao
+integral nem comparacao direta com PySR/SINDy. Objetivo: herdar forma
+da lei, nao somente pesos, e discriminar hipoteses por experiencias.
+
+`audit-m1-law-induction.py`: quatro sensores, gramatica fixa de sete
+operacoes (sin,cos,tanh,softsign,square,add,mul), custo de arvore<=5,
+deduplicacao numerica em sondas independentes (nao prova equivalencia).
+5314 expressoes,24 mundos fonte com5 familias de composicao e
+coeficientes/permutacoes aleatorios,256 fit/128 selecao, ruido.001.
+Busca residual ortogonal com refit e penalidade de complexidade
+inspirada em MDL (nao codigo universal). Mediana MSE fonte1.10035e-6.
+74 termos herdados, sem coeficientes. 56 novos mundos,32 fit/32 selecao,
+teste256 em [-2,2], fit[-.8,.8], selecao[-1,1], ruido.005 no fit/selecao.
+40 mundos de familias conhecidas: busca completa MSE mediano.23415,
+heranca de termos.58293, biblioteca aleatoria pareada1.23798,
+polinomio grau3 1.71946. Apenas2/40 da heranca com MSE<.001,
+4/40 da busca. Heranca de termos isolados nao foi suficiente.
+8 composicoes novas e8 fora da gramatica: nenhum MSE<.001.
+
+`audit-m1-hypothesis-inheritance.py`: poda exaustiva de subconjuntos
+dos <=8 termos descobertos por mundo fonte, validacao independente;
+132 estruturas unicas apos permutar sensores,148 termos distintos.
+Nao herda pesos, rotulos de familia nem dados brutos para o alvo.
+70 novos mundos (seeds diferentes da campanha anterior), 8 observacoes
+iniciais comuns+24 aleatorias ou escolhidas por desacordo de16
+hipoteses plausiveis entre96 sondas/rodada, mesmas32 de selecao.
+Todas observacoes em[-1,1], teste512 em[-2,2]; ruido.005 apenas
+fit/selecao. A escolha ativa observa o resultado real da sonda,
+nao rotulo nem equacao do simulador. 350 recibos.
+50 mundos de composicoes ancestrais, MSE mediano e sucessos<.001:
+polinomio1.411866 0/50; estruturas aleatorias pareadas.967643 0/50;
+busca5314 termos.021353 16/50; heranca estrutural aleatoria1.03375e-5
+47/50; heranca ativa7.24298e-6 50/50. Mediana 2948x menor que busca
+completa. Composicoes novas10 e fora da gramatica10: zero sucessos
+em todos os controles. Nao alegar descoberta de leis arbitrarias.
+O controle de busca tem mesma quantidade de observacoes, nao mesmo
+trabalho computacional; custo ancestral nao incluido no alvo.
+
+`audit-m1-hypothesis-repair.py`: novo reserve60 mundos,64 fit/32 selecao
+em[-1,1], teste512 em[-2,2]. Cresce5670 termos de subarvores aprendidas,
+composicoes de ate7 nos; tenta substituir/acrescentar termos a
+estruturas candidatas, 3 geracoes, feixe limitado. Novo fit quando
+erro de selecao supera8e-5 (limiar fixado, nao calibracao garantida).
+30 familias conhecidas: heranca/reparo29/30 sucessos, uma emissao
+incorreta; busca expandida12/30. 18 casos de tres composicoes
+nao presentes no treino ancestral (familias5,7,8, seis cada):
+heranca0/18, busca expandida5/18, reparo8/18 (5,1,2 por familia).
+Mediana MSE1.06420->.20722; busca expandida.18882, portanto reparo
+ganha em sucessos, nao em todas as metricas. Reparo aceita11/18,
+3 desses com MSE>=.001. 12 casos fora da gramatica (mesma familia
+de exp e descontinuidade, seeds novos): rejeita12/12, zero sucessos.
+Total reparo aceita41/60,37 corretos no criterio,4 falsos confiantes.
+Rejeicao por ajuste em faixa conhecida nao garante extrapolacao.
+Exemplo recuperado seed5: sin(x1+x2)*x3, tanh(x0*x3), x1 e bias;
+MSE4.31771e-6 em entradas independentes. A linguagem de operadores
+continua definida pelo host, nao descoberta dos operadores primitivos.
+
+`export-m1-hypotheses.py` e `examples/hypothesis_probe.rs`: exporta
+70 modelos de heranca ativa (inclusive os que falharam), DAGs com
+subexpressoes compartilhadas, max15 nos observados. Interpretador
+Rust experimental com limites128 nos/16 termos, dependencias anteriores,
+entradas finitas e checagem de resultados. Nao altera VM numerica
+de producao. 4480 avaliacoes novas de paridade com Python, delta max
+3.552713678800501e-15, tres contratos negativos, loop0.1846ms
+(exclui parse/build, nao benchmark geral nem consumo de energia).
+Build release e Clippy example -D warnings passaram. A suite completa
+nao foi repetida nesta rodada: apenas exemplos/scripts/docs alterados.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-law-induction-20261214.log` 17f128170ab5587e96f574aba0445ec8bd710126a23b245841bbead26673736a;
+`m1-hypothesis-inheritance-20261214.log` 45cb2e4dc6c2136bebcf078af0038808aed62606c36ddfa8baa18ef106199a2e;
+`m1-hypothesis-repair-20261214.log` bb70e58ec860d3efd51c1a81760c15bc94cbe67daf88d25668ceb0da58b29ee2;
+`m1-hypotheses-native-20261214.log` 8df6df2bf606ab8d38a9e03346548d21a1fcdd953c0a2cb69370583308436251.
+`records.json` nos tres subdiretorios na ordem acima:
+a91353237f73b45bb92d2d8422e9305b2190c728b458b57ec86f47760c0645f1;
+bbbf95e3696c73571fae038ef34dab5d21db9e74683824267ec0822d34eb4492;
+301858fc7b110d69cc5db4c9ba02be8efb1ced6b2d17f448a15912c1dff9dfb8.
+Fixture nativo 13c89e26a1052df32113b48c769c15c8274739b5f51e22f17961cc11994d7cf7.
+
+Hipotese promissora: memoria de estruturas completas, simetria,
+intervencoes discriminativas e reparo composicional. Reservas desta
+rodada agora consumidas; avaliar benchmark publico e novas familias,
+incerteza estrutural sob extrapolacao, custo ancestral amortizado e
+aprendizagem de primitivas antes de integrar DemandRuntime. Sem M1/M2,
+consciencia, mente sintetica integral ou superioridade geral demonstrada.
+
+### 14.107 M1: linguagem recorrente incremental e memoria conversacional compacta (2026-12-14)
+
+Objetivo imediato: interacao natural util, latencia e memoria medidas,
+sem confundir recuperacao de conhecimento com geracao livre. Nenhuma
+comparacao controlada contra LLM externo; nenhuma reivindicacao de
+fluencia geral, compreensao completa, M1, M2 ou mente sintetica.
+
+`audit-m1-interactive-language.py`: cache do encoder e estado GRU,
+um passo recorrente por token, atencao/copia do contexto preservada.
+Paridade pai e scoped: 312/312 argmax cada, max delta de probabilidade
+1.0728836059570312e-6. 26 consultas por metodo, CPU uma thread,
+limite64 tokens, textos identicos, sem carga de modelo:
+prefixo mediana44.08025ms,p95 212.467325ms,total2.600526s;
+cache mediana18.72055ms,p95 45.246825ms,total.629803s,880 tokens.
+Mediana2.35x e total4.13x; nao e benchmark de qualidade ou de LLMs.
+
+Aya PT `botbotrobotics/aya_dataset_pt` revisao
+40343d896a9fc8e99b4890de40d5e097f8659774,8997/250 linhas brutas,
+somente `original-annotations`, dedup por pergunta normalizada,
+exclusao de prompts exatos de test; 4168 fit,471 validacao,250 test.
+Nao usa identificadores de anotadores. Fontes fixadas por hash em
+`fetch-m1-interactive-corpus.py`; pyarrow22.0.0 instalado isolado em
+`.axon-memory/m1-grounded-language-20261211/arrow-cpu` para leitura.
+Treino 1000 lotes de24 (20 Aya+4 replay OASST), limite80 tokens
+sem EOS falso em respostas truncadas; mantem536225 parametros.
+Selecao160, teste de NLL100 e geracao32 (subamostras fixas);
+retencao53 dialogos OASST ja avaliados, nao reserva nova.
+5 checkpoints admitidos, NLL Aya selecao10.01109->6.21272;
+teste9.78665->5.84551, retencao9.21855->6.96314 bits/token.
+Geracao livre32: F1.06056->.16226, repeticoes15->8, media tokens
+41->31.97. Respostas ainda incoerentes, erra capital do Brasil;
+F1 lexical e NLL nao certificam factualidade. Checkpoint2151809 B.
+Treino98.89s CPU, sem GPU. Modelo scoped QA anterior intacto;
+nao integra capacidades num unico substrato operacional.
+
+`audit-m1-associative-language.py`: encoder aprendido do zero
+com word/bigram/char ngrams hash8192, embedding64 e projecao64,
+contraste em lote com parafrases Pira 2.0 (humanas e automaticas
+somente no fit). Revisao4666d88f1ecec8c3662de3ffaa0d313d924529c2,
+1584 treino,190 validacao,191 teste com parafrase e resposta.
+Teste: banco recebe as perguntas originais e respostas associadas;
+consulta parafrase humana, alvo e identidade do registro, nao gerar
+resposta nova. Similaridade lexical top1 181/191, neural160/191,
+mistura selecionada na validacao20% neural top1 183/191, MRR.96875.
+Limiar de percentil de validacao.43689233,168 emissoes/167 fontes
+corretas; 250/250 prompts Aya test recusados (dominio diferente).
+Sem prova de verdade das respostas de corpus. 528384 parametros.
+
+`axon_associative_runtime.py` reutiliza as mesmas features, numpy/scipy
+sem torch em recall. `audit-m1-compact-language.py`: embedding int8
+por linha e escala f32; desquantiza apenas linhas acessadas; projecao
+e IDF f32. Arquivos float/calibracao2148961 B -> compact607690 B
+(71.72% menor),191/191 top1 iguais, max delta.00123096, MRR igual.
+Banco191,191 consultas: mediana.3896ms,p95.5500ms,168 emissoes/167
+corretas. Exclui inicializacao e carregamento, tamanho nao RAM total.
+`audit-m1-language-calibration.py`: valida contra retirar a resposta
+alvo do banco; margem.05, limiar anterior, compact-selective607942 B.
+Validacao190: falsas emissoes sem alvo6->5, errado com alvo1->0;
+teste191: sem alvo8/191 falso recall, com alvo168 emissoes/167 corretas
+antes/depois. Nao apresentar margem como melhoria no teste externo.
+
+`axon-chat-lab.py` interface CLI local, banco privado JSON de escritor
+unico, limite4096 registros/8MB; snapshot atomico, sem lock multiprocesso.
+`python -B scripts/axon-chat-lab.py --bank .axon-memory/chat-user.json`
+apos os artefatos preparados. `/remember {"question":"...","answer":"...","source":"..."}`
+inclui/substitui observacao por fonte; `/forget ID` retrai; `/exit` encerra.
+Pergunta livre faz recall com fonte; abstem em baixa similaridade ou
+conflito, nao faz verificacao factual geral. `--experimental-generate`
+habilita geracao livre explicitamente nao verificada, desativada por padrao.
+`--jsonl` para integracao experimental. Nao substitui o runtime Rust,
+nao e agente autossuficiente, nao altera pesos durante chat. Teste em
+processos separados: aprende codigo novo, recupera parafrase, corrige,
+retira e preserva estado apos restart; conflito de fontes bloqueado.
+Teste seletivo reexecutado191/168/167. Banco de demonstracao Pira deve
+ser explicitamente passado, nao carregado como conhecimento universal.
+Windows medida pontual de processos apos primeira pergunta: recall
+working set54054912 B (54.05 MB), primeira resposta444.25ms; recall
++ geracao224899072 B (224.90 MB), primeira resposta1819.92ms;
+modos com capacidades diferentes, inclui dependencias Python, nao
+comparacao de RAM com LLM, sem medida de energia ou pico sob carga.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-interactive-language-20261214.log` e464ec809ea261a8957a76a6731075fa504b8c7abb91f8b74ad20ba0a98f6279;
+`m1-associative-language-20261214.log` e713d7f580dc2a021cd2f2186f9d8ade8d70b9b328039dbf6a8bd62d2160bb6c;
+`m1-compact-language-20261214.log` 545d20af81bc645d3606cd5ddf1b69819987407962647501b180cabe1804df64;
+`m1-language-calibration-20261214.log` 59ec4d78ca9e8e2a03086c191da5bb9a0012667c8170dccc5e70b4b18a44e606;
+`m1-selective-runtime-20261214.log` c65945db2e4ca56f0924a9c56f39c64349ae16a5d93885c8a81cb5f7ec2d05f6;
+`m1-chat-process-memory-20261214.log` a60dfda4e2055df4c68a0dddc362ed988a8bf553c9cc4a83726490a530c8cc47.
+Pesos `interactive-language-20261214/dialogue.pt` SHA256
+1785e139ddde48abfda400886c9368d96eeac48e409ff9f9208ffa5662a0fd67;
+`associative-language-20261214/compact-selective.npz` SHA256
+3f1c11f98f29a3c3592e4a886692bbcea320f702359cbff528a5911fee0bad1c.
+Somente Python e documentacao modificados, AST/diff e contratos de
+processo verificados; suite Rust nao repetida nesta rodada. Sem
+promocao M1. Proximo limite: geracao nova fundamentada em conceitos,
+dialogo multi-turno e avaliacao independente contra modelos modernos.
+
+### 14.108 M1: substrato sensorial sem vocabulario e memoria binaria (2026-12-14)
+
+Diretriz do autor: AXON deve desenvolver um cerebro computacional, nao
+um LLM menor. Nucleo cognitivo nao depende de vocabulario BPE, objetivo
+de proximo token ou geracao autoregressiva. Linguagem como entrada/saida
+sensorial; memorias, conceitos, mecanismos causais e acoes como estado
+interno. Manter os laboratorios antigos para controles, nao assumir que
+geracao byte a byte resolva cognição. Orcamento em bytes de estado,
+conhecimento, executavel, memoria privada e working set separadamente.
+Nao prometer cerebro completo em KB nem superioridade sobre LLM sem
+testes equivalentes. Hardware/SO tem custos minimos independentes.
+Inspiracao: VSA/HDC (https://cis.taskforce.ieee.org/hdcvsa/about/;
+https://doi.org/10.1186/s40537-024-01010-8) e evidencias de limitacoes
+de tokenizacao (https://doi.org/10.1038/s41586-026-11111-4). Nao e
+implementacao integral desses modelos nem prova de biologicidade.
+
+`prepare-m1-sensory-memory.py` exporta Pira train1584/validation190/
+test191, mesmas particoes e hashes da14.107, fixture568594 B SHA256
+930f4b52d6bbf6a16f2b454a433aacb828b1f83aab8decc1352cba3c64088fa5.
+Test diagnostico ja consumido; sem rotulos test na selecao. Perguntas
+originais e respostas sao inseridas no banco avaliado; alvo da consulta
+e identificar a memoria por parafrase, nao inferir um fato novo.
+`examples/sensory_memory_probe.rs`: Rust std-only standalone, sem
+dependencias externas em inferencia, sem tokenizador/vocabulario.
+Entrada Unicode em fluxo, lowercase e separadores normalizados, quatro
+campos receptivos de2..5 caracteres, hash e contagens saturadas.
+Usa sinais discretos de caracteres, nao uma simulacao fisica continua.
+12 controles densos: dimensoes128..4096, pesos uniformes ou saliencia
+IDF aprendida; selecao por cobertura correta sob limite de erros e
+ausencia de alvo na validacao. Selecionado4096 uniforme (4096 B de
+ponderacao, nao pesos aprendidos), test178 top1,169 emissoes/167 corretas,
+13/191 emissoes incorretas sem alvo; traces783864 B, mediana.083ms.
+
+Variante `--packed`: 12 controles de512..16384 canais, um bit por
+canal ou duas bitplanes para contagens. Comparacao via intersecoes
+bitwise e popcount; dois planos reproduzem cosseno denso uniformemente
+ponderado (delta0 nas191 comparacoes de pares). Selecao somente pela
+validacao: 1024 canais,1 bit,128 B/trace+8 B norma, limiar.53,margem.05;
+validacao166/167 recuperacoes corretas,8 falsas emissoes sem alvo.
+Test178 top1,172 emissoes/170 corretas,16/191 sem alvo (regressao
+vs8/191 do encoder anterior); traces25976 B sem strings/headers/heap,
+mediana.0048ms,p95.0068ms em consultas no mesmo processo. Banco
+serializado completo de191 pares originais pergunta/resposta36957 B,
+sem pesos de rede; reconstroi traces ao carregar. Exportacao exclusiva
+AXPK0001, sem sobrescrever, leitura limitada. SHA256 do banco
+23b2c56091f4fa1a115461cbbea4a90c39962e4a82d7b467604e9a95db6c0b50.
+`--serve BANK` le perguntas em stdin, emite RECALL/ABSTAIN e indice
+do registro (na implementacao o status literal e RECALLED). Nao gera
+respostas, nem aprende novas memorias na sessao; banco demonstrativo
+somente leitura. Nao substitui o diario episodico nem DemandRuntime.
+
+Variante `--plastic`: 24 candidatos de512..4096 canais, ganho em4
+classes quantizadas por estatisticas locais de frequencia/coativacao
+das parafrases de treino. Selecionado1024, log-razao de coativacao vs
+acaso, ganhos2/3/4/5, limiar.5,margem.04. 512 B de mascaras aprendidas
+(mais configuracao), traces25976 B. Validacao169/170 corretas,9 sem alvo;
+test179 top1,174 emissoes/173 corretas,16/191 sem alvo. Melhora cobertura
+mas mantem falso recall na ausencia, nao promover; treino em lote
+de estatisticas, nao plasticidade integral online. Apenas a variante
+binaria fixa foi exportada e servida. Nenhuma capacidade de conversacao
+livre, inferencia geral ou autonomia comprovada por este teste.
+
+`audit-m1-sensory-native-process.py` verifica191 consultas em processo
+Rust real e corresponde cada resposta emitida ao registro original.
+Primeira build standalone otimizada: executable282624 B, startup10.454ms,
+working set apos consultas4718592 B, private commit774144 B,
+latencia interna mediana.00605ms, roundtrip.0174ms. Reteste apos
+incluir variante plastica: executable311296 B, startup9.304ms,
+working set4263936 B, private commit770048 B, mediana interna.0063ms,
+roundtrip.0217ms,172 emissoes/170 corretas. Medida Win32 pontual,
+nao pico sob carga, inclui custos SO/runtime. Estado e banco em KB,
+processo ainda em MB; comparavel apenas a funcao de recall anterior
+(54.05 MB WS Python, .3896ms), nao ao modo gerador de224.90 MB com
+funcionalidade distinta. Nenhuma medicao energetica.
+rustfmt, rustc -D warnings opt-level3 target-cpu=native, clippy example
+-D warnings e contratos do processo passaram. Suite Rust integral
+nao repetida; exemplo/script/docs, sem alterar checkout principal.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-sensory-memory-20261214.log` 28b7d579eb4535f8dc917c54c16a4f8425248081b4efbdb4e40f7efbdfefd566;
+`m1-sensory-packed-20261214.log` 236aeff395d0914cf77ab2e17dc438b2a55c32dbfacb29422e2fb46506ecdfb8;
+`m1-sensory-plastic-20261214.log` 0ea6e1401f1eac618d363da14653213c4f2854cdb718209ec287459d636099eb;
+`m1-sensory-native-process-20261214.log` ef64fbe2cb2e4c92f227765a7849097e0e4cc119ed4e461a783f1ff31a67f442;
+`m1-sensory-native-retest-20261214.log` 607090d108c31eaeec9150ee3f86fac7fa8217620cfc53fdbcf9b85bc00dd7b4.
+
+Proxima hipotese: acoplar sinais sensoriais a conceitos que nascem por
+experiencia e a hipoteses causais executaveis, com composicao e escolha
+de acoes sem copiar respostas prontas. Separar expressao de pensamento.
+Medir capacidade por byte, generalizacao independente, falsos recalls,
+latencia e energia; nao perseguir tamanho isolado em prejuizo da tarefa.
+M1 e os tres objetivos permanecem abertos.
+
+### 14.109 M1: morfogenese de conceitos por eventos e fatoracao sensorial (2026-12-14)
+
+Diretriz do autor: IA pos-moderna, substrato que desenvolve inteligencia
+por experiencia, nao otimizacao incremental de LLM. Investigar leis de
+dinamica local, memoria causal, plasticidade e crescimento estrutural,
+sem depender de backpropagation, tokenizacao linguistica, atencao global
+ou predicao autoregressiva. Horizonte de20 anos e meta de pesquisa,
+nao previsao verificavel de superioridade. Nao proibir ferramentas de
+controle cientifico nem confundir simulacao com cerebro biologico.
+Referencias: https://arxiv.org/abs/2609.36126 (NCA raciocinio local),
+https://arxiv.org/abs/2607.07743 (MetaNCA),
+https://arxiv.org/abs/2612.09387 (NPA dinamica interna),
+https://doi.org/10.1038/s41467-026-77209-5 (active inference e regras),
+https://doi.org/10.1038/s41593-025-01908-3 (composicao e replay).
+Inspiracao, nao reproducao integral; alguns trabalhos usam treino
+convencional. O laboratorio abaixo nao usa gradientes.
+
+`audit-m1-event-morphogenesis.py`:16 universos,192 sensores binarios,
+24 motivos ocultos aleatorios de10 canais sobrepostos, composicao OR.
+Host oferece pares antes/depois e intervencao de um motivo por par,
+mas nao identidade, contagem de motivos ou rotulo alvo ao aprendiz.
+192 pares por mundo, cenas iniciais0..2 motivos, ruido de flip.004.
+Nascimento por surpresa (Jaccard<.38), votos locais, consolidacao por
+frequencia e exclusao de quase duplicatas; cap64, min3 observacoes,
+limiares fornecidos. Media30.375 nascimentos,23.875 motivos maduros,
+pureza F1.99959, cobertura F1.99516,23.6875/24 motivos exatos.
+Estado plastico11724.75 B em uint16+contadores, memoria consolidada
+573 B em bitset (nao RAM total). 3840 analogias novas, antes/depois
+demonstrados e cena alvo com3/5/7 outros motivos, com/sem ruido.008,
+alvo oculto; decodifica por cobertura competitiva e aplica mudanca
+nos motivos internos, nao copia mascara de pixels. 30720 recibos
+incluem controles e reconstrucao. 7 motivos+ruido,640 problemas:
+tecido584 exatos/F1.996473, delta direto10/F1.961088, episodio0,
+prototipos congelados0/F1.949449. Agregado 3840: tecido3657 exatos,
+delta direto636, congelado73. Nao generaliza necessariamente para
+sensores naturais, entidades moveis ou interacoes fora da lei OR.
+
+`audit-m1-event-factorization.py`:12 universos independentes,240 pares
+com2..3 motivos mudando juntos (sem exemplos de mudanca unica), ruido
+.004. Intersecoes recorrentes de eventos formam sementes; consenso e
+consumo apenas de canais explicados, cap64. Usa buffer de eventos e
+busca densa de intersecoes; nao dinamica estritamente local assincrona
+nem custo linear. Media32.833 motivos propostos,18.4167/24 exatos,
+pureza F1.91057,cobertura.98393; sobresegmenta. Memoria compactada788 B,
+buffer compactado6656 B em media; numpy real e temporarios maiores.
+2304 analogias de2 mudancas, cenas de3/7 outros motivos, ruido0/.008.
+Fatoracao1141/2304 exatos, delta134, crescimento simples27, episodio6.
+7 motivos+ruido:279/576 exatos,F1.993149 vs delta4/F1.951895.
+9216 recibos,50.367s CPU laboratorio. Falhas de separacao e inferencia
+permanecem; nenhum teste de linguagem livre, nenhuma prova de causalidade
+arbitraria. Os testes anteriores nao garantem descoberta de novos sentidos.
+
+`export-m1-event-morphogenesis.py` e `examples/event_morphogenesis_probe.rs`:
+8 novos mundos (seeds47000..47007),192 pares e64 analogias por mundo,
+mesma regra de aprendizado e controles, sem dependencias Rust externas.
+Motivos192 bits em3 u64, votos u8 com decaimento antes de overflow.
+Consolida191 motivos com paridade exata Python,190 motivos reais
+recuperados de192,512/512 previsoes iguais,476/512 alvos exatos.
+Maximo6948 B de celulas plasticas (exclui capacidade do Vec e ambiente),
+576 B de motivos consolidados,2.2203 ms acumulados de treino e
+inferencia (exclui parse/fixture/compilacao). Nao confundir com RAM,
+energia ou benchmark geral. Fatoracao de mudancas simultaneas ainda
+Python; exemplo nativo implementa apenas mudanca unica. Build rustc
+-D warnings opt-level3 target-cpu=native e paridade passaram; Clippy
+detectou if aninhado, corrigido e reteste passou. Apos correcao apenas
+check/Clippy, nao rebuild do executavel. Suite integral nao repetida.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-event-morphogenesis-20261214.log` c32a4c8e2cf21cbb6527469966f0d217c1437e06a66aa7911669bff1a2328eb6;
+`m1-event-factorization-20261214.log` 43b1aea0672407f03653dc4380b29485353ada224c8ce30fe8d0f9e980bfa769;
+`m1-event-morphogenesis-native-20261214.log` 1f27e4150b5c3c838e47044d73df83456ebe50a2e81037c0858106fb0fda2852.
+`records.json` nos dois primeiros subdiretorios, respectivamente:
+91df6dfe55d74ce8548f0ada33eaa697c16ccab596e2b63b7a981a7fbe83bc29;
+ef5c9fd320181a3d36cbbf852638b1110d6079006756e6c0e820189652b9d62c.
+Fixture nativo139860 B, bfbed4a95c83b55f5ea3b16e1009ab3fc44173df085dfa75e43c9ce872d40012.
+Proximas hipoteses: fatoracao streaming esparsa e aprender composicao
+fora de OR; invariancia a transformacoes, ligacao multimodal sem
+identidade fornecida, ligacao com hipoteses matematicas executaveis,
+abstracoes hierarquicas, linguagem por conceitos; testes independentes
+e publicos antes de integrar DemandRuntime. M1 e tres objetivos abertos.
+
+### 14.110 M1: fatoracao incremental, vinculos multimodais e leis de transicao (2026-12-14)
+
+Hipotese: representar conceitos por conjuntos sensoriais desenvolvidos,
+vincular experiencias de modalidades diferentes e aprender operacoes
+locais sobre estados de conceitos. Sem backpropagation, vocabulario
+linguistico, next-token ou pesos de modelo externo. Inspiracao em
+https://arxiv.org/abs/2610.37327 (predictive coding local, preprint),
+https://proceedings.iclr.cc/paper_files/paper/2026/hash/aa31dc84098add7dd2ffdd20646f2043-Abstract-Conference.html
+(DiffPC), https://www.jmlr.org/papers/v23/21-0419.html (fatoracao online)
+e https://doi.org/10.1111/cogs.13122 (cross-situational multimodal).
+Nao reproduz integralmente estes trabalhos nem compara com seus sistemas.
+
+`audit-m1-sparse-morphogenesis.py`: estatisticas de coativacao em pares,
+atualizadas conforme chegam os eventos, sem replay para o aprendiz.
+Ancora forma candidato por frequencia condicional; agrupamento e
+consenso por maioria. Nao e rede biologica nem totalmente assincrona.
+4 mundos de selecao, limiares .55/.65/.75/.85, escolheu .65; 12 novos
+mundos de teste, mesmos eventos e analogias do controle batch da14.109.
+240 pares,2..3 causas simultaneas,192 sensores,24 motivos ocultos,
+2304 analogias novas, nenhuma identidade fornecida. Incremental1660
+exatos/F1.992118, batch1122/F1.991074. Motivos exatos medios21.6667
+vs18.4167, memoria consolidada594 vs760 B. Tempo acumulado incremental
+.778122s (inclui geracao de eventos, atualizacao e consolidacao) vs
+46.211744s batch (apenas fatoracao), exclui inferencia; aproximadamente
+59.4x menor tempo neste teste CPU, sem comparacao de energia.
+Estado logico de contagens Python81686 B em media (nao RAM, dict
+real maior); nao e reducao de todo o custo de aprendizagem, batch
+usa buffer menor mas grandes temporarios. Teste consumido.
+
+`export-m1-sparse-morphogenesis.py` e atualizacao do exemplo nativo
+`event_morphogenesis_probe.rs`: AXEV0002 em8 novos universos, fixture
+158220 B SHA256 c935c9abf54ffa2e3a05ee049a7809c53c2e0e22dd6de217b4ff57c7dfb4780a.
+Contagens triangulares u8 simetricas+192 contadores u16,18720 B;
+verifica overflow antes de cada evento (nao atomicidade do par inteiro),
+nao suporta aprendizagem ilimitada sem politica de decaimento.
+188 conceitos identicos ao Python,512/512 previsoes iguais,251/512
+alvos exatos em reserva distinta de7 entidades/ruido; max624 B de
+memoria consolidada,3.5726ms treino+inferencia8 mundos, exclui parse.
+Reteste AXEV0001 191 conceitos,512 paridades,476 acertos,2.263ms.
+Nao comparar diretamente exatidao das duas reservas. rustc release
+-D warnings, Clippy example -D warnings e biblioteca curriculum
+280 passed/0 failed/25 ignored. Nao suite all-features.
+
+`audit-m1-grounded-concept-dynamics.py`:16 mundos,2 modalidades
+independentes de192 sensores;24 motivos latentes, cada tecido aprende
+240 pares de mudanca unica em sua modalidade. 192 exposicoes pareadas
+ambiguas de3..4 entidades permitem associar motivos sem IDs do mundo.
+Normaliza coativacoes pela frequencia; threshold.55. Media23.4375/24
+vinculos exatamente corretos nas duas modalidades. 240 experiencias
+de acoes com pistas binarias de64 canais; cresce12 conceitos de acao
+por mundo e aprende quais motivos alternar por maioria. A familia
+XOR e fornecida, nao descoberta nessa etapa. 6144 problemas alvo
+(1536 por horizonte), cenas de5/7 entidades, ruido.008, horizontes
+0/1/3/5. Exatos modelo1445/1435/1439/1424; controle delta episodico
+1445/724/96/22; vinculos embaralhados0 em todos. 18432 recibos.
+Estado consolidado logico1303.3125 B medio, estatisticas de vinculacao
+1238.625 B, exclui dados temporarios, codigo e RAM. As modalidades
+sao canais binarios artificiais, nao imagens, audio ou texto reais.
+
+`audit-m1-discovered-transition-rules.py`: nova reserva12 mundos;
+mesma ideia de vinculacao, agora acoes incluem negar, ligar, desligar,
+copiar, AND, OR e XOR de dois conceitos, alvos e fontes ocultos.
+960 observacoes fit e240 selecao por mundo, cenas1..8 motivos.
+Aprendiz escolhe dependencia local e tabela booleana de dois argumentos
+por frequencia condicional e penalidade de complexidade; identidade
+default, sem receber a funcao verdadeira. Familia das16 tabelas
+fornecida; nao inventa operadores arbitrarios, treino em lote de
+observacoes latentes, nao plasticidade integral online.
+3456 problemas alvo,1152 por horizonte1/3/5, cenas9..12 motivos,
+sequencias de pistas ruidosas e composicao em outra modalidade.
+Regras994/896/816 exatos; XOR511/129/57; sem acao298/48/21.
+F1 regras.994955/.991009/.987265. Media22.9167 regras,68.75 B
+em tuplas compactadas de3 bytes, mais1272 B de conceitos/links/cues;
+nao serializacao real nem RAM, exclui delimitadores de tabelas e treino.
+10368 recibos. A perda de exatidao em horizonte longo permanece.
+Nao demonstra autonomia integral, linguagem natural, causalidade geral
+ou superioridade sobre LLM. Experimentos multimodal/regras em Python,
+nao integrados ao DemandRuntime. Nao medir energia sem instrumentacao.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-sparse-morphogenesis-20261214.log` 59297f9b621c189f5e557a02fa5a64783bdadd5255c85c6e10632d251210804a;
+`m1-grounded-concept-dynamics-20261214.log` 463d592f5d2b85a5f81f055af9c5426b2a2e806dcf5020701da2c1a98b94a88c;
+`m1-discovered-transition-rules-20261214.log` 02cbf48185d43d03965b0d17b30844630b0b8547a836c5826259b3a23685fa53;
+`m1-sparse-native-20261214.log` 1d04c137bd2f84d921decd7aec3685d82a9c4022a962a3bfb11c8d9a3ad2890e.
+Records JSON nos tres subdiretorios, respectivamente:
+4c4ad07ded7a3427ec57a6cee89924a143930ab0b293675db0162c60ad877263;
+86e8b3a547db20d7f7f5a84c5d84242702f999b2304f424c224d102482abf461;
+4c2b3b5964566d6d47417e35370cbcc7f5bd4f46360da3b73f60d91e7ebf77ce.
+Proximo limite: regra de decaimento e estabilidade de plasticidade,
+percepcao natural e invariancia, modalidade linguistica fundamentada,
+hierarquias aprendidas, predicao/planejamento com incerteza, avaliacao
+publica independente. M1 e os tres objetivos ainda abertos.
+
+### 14.111 M1: plasticidade de transicoes em fluxo, reparo perceptivo e experimentacao ativa (2026-12-14)
+
+Investigacao de inferencia booleana e aprendizagem em fluxo, inspirada
+em https://academic.oup.com/bib/article/27/5/bbag499/8796218 e
+https://pmc.ncbi.nlm.nih.gov/articles/PMC9622863/ (perturbacoes de redes),
+https://pmc.ncbi.nlm.nih.gov/articles/PMC7512337/ (drift). Nao reproduz
+algoritmos dos artigos nem afirma novidade mundial. Sem gradientes,
+tokenizacao linguistica ou next-token neste laboratorio.
+
+`audit-m1-online-concept-rules.py`: reutiliza o tecido sensorial e
+vinculos da14.110. Contagens u8 de resultado por conceito alvo, fonte,
+configuracao de dois bits e pista de acao; bancos separados de treino
+e validacao. Decaimento pela metade antes de contador atingir overflow,
+apenas no circuito atualizado. Nao armazena exemplos brutos no aprendiz
+online; o harness guarda exemplos para controle batch. Consolida com
+mesma penalidade e desempate deterministico da referencia em lote.
+12 novos mundos,24 motivos latentes,12 pistas de acao previamente
+aprendidas sem rotulos, duas fases de6 pistas,480 fit/120 validacao
+por fase, mesmas observacoes entre controles. 143/143 tabelas iguais
+ao batch; 72/72 tabelas da primeira fase preservadas na segunda.
+Retencao de contextos disjuntos, nao drift da propria lei; consolidacao
+em fronteiras fornecidas pelo host, nao agendamento autonomo.
+Estado de contagens medio108320 B, regras compactadas logicas67.25 B
+(exclui cabecalhos, representacoes sensoriais e RAM). Tempos somados
+online1.18242s vs batch1.70814s; online inclui atualizacoes e consolidacao,
+batch apenas fit, ambos excluem percepcao. Comparacao nao mede memoria
+total do processo nem amortizacao de treino em fluxo longo.
+
+Reparo perceptivo por descida discreta de energia: reavalia inclusao
+ou remocao de um conceito em ate6 passagens, penaliza sensores falsos
+e quantidade de conceitos ativos. Sem rotulo de entidade ou resultado
+alvo. Reaprende regras com essa percepcao e testa novas cenas de9..12
+motivos, ruido.008. 1152 alvos por horizonte1/5/15. Batch e online
+simples927/769/620 acertos exatos; online+reparo1000/825/643.
+F1 reparado.994939/.988086/.977396. Tempo somado de reparo+aprendizagem
+20.94423s, inclui decodificacao refinada (diferente da medicao simples).
+Ganho modesto no horizonte longo, maior custo; nao promover sem
+otimizacao. 10368 recibos. Mundos sintéticos OR, operadores booleanos
+de ate duas entradas; nao linguagem natural nem cognição geral.
+
+`export-m1-online-concept-rules.py` e `examples/online_concept_rules_probe.rs`:
+fixture independente AXRL0001,8 novos mundos no limite de conceitos
+ja identificados e pistas indexadas, nao pipeline sensorial integral.
+1200 observacoes/mundo;96/96 tabelas e1024/1024 previsoes iguais a
+Python,680/1024 resultados de horizonte15 exatamente corretos.
+Estado de contagens max110592 B, regras compactadas max72 B,
+tempo de treino+consolidacao6.9852ms, inferencia .0641ms acumulados
+para1024 sequencias, exclui parse, carga, compilacao e percepcao.
+Teste de10000 atualizacoes verifica decaimento sem overflow, nao
+estabilidade ou aprendizagem ilimitada. rustc release -D warnings,
+Clippy example -D warnings, biblioteca curriculum280 passed/0 failed/
+25 ignored. Nao suite all-features, sem medida de energia.
+Fixture124375 B SHA256 e1edb28b2baca271f7e3966bdbab26a380f78b7c7e21c82c9b6964544c3bdab2.
+
+`audit-m1-active-rule-experience.py`:16 mundos novos, conceitos e
+pistas indexadas fornecidos, leis ocultas. 40 observacoes fit+20
+validacao por pista. Escolhe antes da resposta real uma de16 cenas
+candidatas de1..8 conceitos, maximizando cobertura de configuracoes
+raras; controle aleatorio usa a primeira cena do mesmo pool. Terceiro
+controle amostra cenas9..15, prior de densidade distinto, nao mesmo
+pool. Validacao comum, teste9..12 conceitos, 2048 alvos por horizonte
+1/5/15/40. Cobertura de configuracoes (inclui combinacoes impossiveis
+de fonte=alvo): aleatorio.92661, ativo.97832, balanceado.97915.
+Acertos aleatorio1922/1558/1161/986; ativo1952/1655/1345/1170;
+balanceado1945/1644/1297/1162. Horizonte40, bit accuracy.966187/
+.973124/.972473 respectivamente. Ganho ativo sobre aleatorio184
+acertos/2048, sem aumentar observacoes com resposta; exige avaliar
+16 candidatos por intervencao. 24576 recibos,14.1884s campanha.
+Nao demonstra ganho fim-a-fim sensorial, nem selecao de objetivos
+autonomos; simulador permite preparar estados arbitrarios no pool.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-online-concept-rules-20261214.log` 65f98a9d4cd94816555827fb6466980ed25eeea7c04704b7ec7966fb12db5bfe;
+`m1-online-concept-rules-native-20261214.log` 65d938845d4c4dc6c842cbaa0b39a0415d1ea9376854b840b13f4d18eadc4979;
+`m1-active-rule-experience-20261214.log` c2a8d0d2d3d272dd42cb07228b67eb52b4e6180c207094af15176e7d11c4cfe4.
+Records JSON respectivos online e active:
+1dc029dfe1c93c66d6c306fc320b890b6e9cc0174b7c8d05bb20762d0d5026fe;
+daa09c6e005ffc41652bc650c6e681cba29e758b760130d0f493a5edc959331a.
+Proximos gargalos: selecionar dependencias por incerteza e verificar
+em estados mais diversos; compactar contagens de treino e consolidar
+por evidencia local; adaptar leis dentro do mesmo contexto; adquirir
+hierarquias e percepcao natural, integrar linguagem fundamentada.
+Exemplos e scripts separados do runtime operacional, M1 aberto.
+
+### 14.112 M1: hierarquia causal nativa, habilidades reutilizaveis e planejamento fundamentado (2026-12-14)
+
+Diretriz do autor: resolver conjuntamente descoberta de leis, abstracao,
+planejamento, retencao e percepcao, nao acumular apenas exemplos isolados.
+Inspiracao em hierarquias de habilidades (https://ijcai.org/proceedings/2016/236)
+e bibliotecas de abstracoes executaveis DreamCoder (doi:10.1098/rsta.2022.0050).
+Nao reproduz DreamCoder nem options RL; nova biblioteca delimitada,
+sem LLM, gradiente, tokenizador linguistico ou efeitos externos.
+
+`src/cognitive_hierarchy.rs` (feature curriculum): descobre suporte de
+dependencias por intervencoes de um bit em ancoras fornecidas, observa
+quais saidas mudam e aprende tabelas booleanas locais de ate4 entradas.
+Max32 conceitos/64 acoes. Observacoes de validacao separadas, recusa
+inconsistencia, aridade e quota. O host fornece estados preparaveis,
+identidade de cada acao e oraculo deterministico; nao fornece equacao,
+alvos, fontes ou componentes. Amostragem finita nao garante identificar
+todas as dependencias; nao e prova causal para ambientes arbitrarios.
+Agrupa footprints de leitura/escrita sobrepostos em componentes conexos,
+planeja por componente, concatena habilidades e verifica replay no
+modelo aprendido. Independencia e exata dentro do modelo, nao certifica
+que o modelo e verdadeiro no mundo. Nao e hierarquia arbitrariamente
+profunda ou criacao de operadores fora das tabelas booleanas.
+`SkillBook`: cache de caminhos locais por componente/estado/meta, limite
+de4096 entradas e payload configuravel ate1 MiB, associado por lifetime
+ao modelo imutavel; conserva habilidades para outras combinacoes de metas.
+Nao conta overhead do HashMap; nao persiste cache. AXCH0001 serializa
+leis e deriva particao na restauracao, com checksum de corrupcao, limites,
+indices, alvos unicos, tabelas e trailing bytes verificados. Nao autenticacao.
+Revisao imutavel de uma acao reconstrui componentes; nao reutiliza cache
+antigo sob novo modelo. O host seleciona a lei a revisar, nao detector
+autonomo de drift nem aprendizagem em ambiente ruidoso.
+
+`examples/cognitive_hierarchy_probe.rs`:16 universos novos, oito com24
+e oito com32 conceitos, grupos ocultos de4, permutacao aleatoria, acoes
+de alternancia condicional com ate3 outros conceitos. 64 ancoras e128
+validacoes por acao, 908128 chamadas de descoberta inicial (custo alto,
+nao incluido nas contagens de planejamento),8192 previsoes adicionais
+iguais ao simulador apos restauracao. Checkpoint max258 B. 1024 metas
+geradas por96 acoes reais ocultas; 4096 avaliacoes de transicao por
+metodo/metas, sem executar efeito externo. BFS plano1/1024, 1023 quotas,
+4190658 avaliacoes; A* sem fatoracao com Hamming admissivel (acoes
+escrevem no max1 bit)213/1024,811 quotas,3632888 avaliacoes; particao
+aprendida1024/1024,87481 avaliacoes. Cache pre-aquecido com128 metas
+por mundo (custo extra, excluido da comparacao de buscas de teste),
+atualiza tambem durante as64 metas seguintes, sem exclusao explicita
+de duplicatas de pares globais;1024/1024,60871 avaliacoes,2927 hits,
+9741.1875 B payload medio. Razao de trabalho BFS/particao47.90 e
+A*/particao41.53; sem extrapolar para outras classes de problemas.
+Revisa acao0 para depender de outro componente, reaprende apenas
+essa lei, particao une os dois grupos,512/512 metas novas validadas
+no simulador (quota16384). Tempo acumulado campanha228.938 ms CPU
+exclui build e startup; nao latencia em ambiente real ou energia.
+
+`src/cognitive_sensory.rs`: extracao dos corpos nativos existentes do
+probe de morfogenese; preserva decoder historico de16 ativacoes;
+`decode_limit` admite ate64 com limite explicito. Reuso no exemplo
+standalone sem dependencias e no nucleo `src/cognitive_grounding.rs`.
+`Concepts` aprende de pares sensoriais com limite8192; `Grounding`
+associa duas modalidades por coativacao normalizada e correspondencia
+mutua, exige margem e bijecao. `GroundedPlanner` possui conjuntamente
+os conceitos e o modelo causal, impedindo troca acidental de coordenadas;
+aprende por oraculo de reset sensorial, verifica roundtrip estado->sinal
+e reconstrucao exata dos resultados, planeja de observacao A a meta B.
+Nao interage com dispositivos ou ambiente externo. Se o modelo OR
+nao distingue estados, recusa em vez de inventar previsoes.
+
+`examples/grounded_hierarchy_probe.rs`:16 universos,24 motivos em cada
+uma de duas modalidades binarias192 canais. 384 pares antes/depois
+por modalidade,384 exposicoes pareadas, sem IDs na percepcao. Harness
+exige24 conceitos para o protocolo, nao informa seus significados.
+O simulador interpreta preparacao sensorial usando motivos privados;
+ancoras e validacao fornecidas pelo host. Oito mundos de motivos
+disjuntos, oito de motivos sobrepostos. Primeiro teste, antes do
+limite de decoder corrigido, vinculou16 mas admitiu0/16; preservado.
+Teste integrado final: disjuntos8/8 admitidos,333216 observacoes de
+descoberta,1024/1024 previsoes adicionais,512/512 metas sensoriais
+atingidas pela execucao real do plano,0 recusas/0 erradas. Payload
+medio1374 B (motivos, links, checkpoint causal; exclui temporarios e
+RAM). Sobrepostos8/8 vinculados,0/8 admitidos,512/512 metas recusadas,
+0 erradas emitidas. Isso e FALHA de cobertura, nao sucesso de raciocinio.
+O limite decorre de estados sensoriais ambiguos/decoder sob densidade;
+precisa de modalidades informativas, contexto temporal e representacao
+mais robusta. ~999.94 ms acumulados da campanha, sem build/startup.
+Sem percepcao natural, linguagem livre, planejamento sob incerteza ou
+mente sintetica integral. M1 aberto, sem integracao ao DemandRuntime,
+sem promocao operacional, sem medicao de energia ou RAM do novo motor.
+
+QA: quatro testes unitarios novos (dependencia de3 fontes, limites,
+checkpoint/cache/revisao, vinculacao sem rotulos e recusa ambigua).
+Clippy all-features biblioteca+3 exemplos -D warnings, suite biblioteca
+all-features284 passed/0 failed/25 ignored, no-default-features lib check.
+Nao executada a suite completa de integracao (67 arquivos de teste).
+Reteste standalone dos fixtures antigos AXEV0001/2:191/188 conceitos
+identicos e512+512 previsoes identicas,476/251 alvos exatos. Builds
+release dos dois novos exemplos passaram antes de ajustes finais de
+Clippy (iteracao equivalente e as_chunks); fonte final verificada por
+Clippy/testes da biblioteca. Novos exemplos requerem curriculum no
+manifesto. Checkout principal do usuario preservado.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-hierarchy-guided-20261214.log` 85b0a825ad6654d7933c1675c704bb1fdd5e767641f7d8261e8a7061af42321c;
+`m1-grounded-hierarchy-integrated-20261214.log` 1e989cfe608e1e42f8145ce7f6314e6e0050741c949ffe6f0e1cf06512b9d3ff;
+`m1-grounded-hierarchy-native-retest-20261214.log` 138f52d14419ff1770eec70cbdce11cb50dece8ef1b0b223d90d3866e0b1704c;
+`m1-hierarchy-sensory-regression-20261214.log` 20d773a18bc00e96dee883613804613b5af67a785f06558cbe793736a3f215f3;
+`m1-hierarchy-library-20261214.log` 0271e8b65cc2a7e7a345a0c7becf1e9544dab2b6a2fcf2f23b1c47d42245bdd2;
+`m1-hierarchy-clippy-final-20261214.log` 49552e42e62239f85fe08b172f47187e5455c7ab73dc224858f9e441982b2197;
+`m1-hierarchy-minimal-20261214.log` 4c43076c869018327ca0bd5876bfd9e172a3db81b18cc81f5ff4094157f6f5e8.
+
+### 14.113 M1: percepcao complementar exata e comparacao local com Qwen (2026-12-14)
+
+`Grounding::perceive_pair` determina o conjunto maximo de motivos
+compativeis com os dois sinais OR. Exige reconstrucao exata de ambos.
+Se algum motivo pode ser retirado sem alterar os sinais, o estado e
+ambiguo e recusado. Dentro do modelo OR aprendido, a prova e exata:
+qualquer outra solucao seria um subconjunto do conjunto maximo; se
+nenhuma retirada individual preserva a observacao, nenhum subconjunto
+proprio a preserva. Nao e certificado de verdade dos motivos aprendidos.
+`GroundedPlanner::learn_paired` e `plan_paired` integram a verificacao
+ao reset do simulador, descoberta de leis e planejamento; nao recorrem
+a um LLM. A segunda modalidade aumenta a informacao disponivel, nao
+resolve observacoes ambiguas em uma unica modalidade. Sem ruido no
+teste integrado, modalidades artificiais binarias, OR e correspondencia
+bijetiva; nao percepcao natural geral.
+
+`grounded_hierarchy_probe --paired`: mesmos seeds e protocolo da14.112,
+8 mundos disjuntos e8 sobrepostos,24 conceitos, metas em ambas as vistas.
+Disjuntos512/512, sobrepostos512/512, zero erros/recusas;1024 previsoes
+adicionais da primeira vista corretas por condicao. Payload1374 B por
+mundo,333216 observacoes de descoberta por condicao,983.96ms campanha
+acumulada, exclui build/startup. Reteste do modo single:512/512
+disjuntos,0/512 sobrepostos (512 recusas), sem regressao de cobertura.
+Comparacao com maior informacao de entrada e meta, nao ganho pareado
+sob exatamente as mesmas observacoes. Teste ja consumido.
+QA: teste unitario adicional enumera oito estados de tres conceitos,
+recusa redundancia nos dois sinais e sinal inexplicavel. Clippy
+all-features lib+exemplo -D warnings, lib all-features285 passed,
+0 failed,25 ignored. Nao suite integral de integracao. Rust release
+executado em ambos os modos. Sem medida de RAM/energia do novo planner.
+
+Controle LLM local: `fetch-m1-llm-control.py` baixa Qwen/Qwen3-0.6B-GGUF
+revisao23749fefcc72300e3a2ad315e1317431b06b590a, Q8_0 639446688 B,
+SHA256 9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031;
+llama.cpp b6500 CPU x64 zip13992302 B SHA256
+73e00267e852e666a6fce2c3fb7a2603dd1934a37259f3f45c2c1b6983fa605a.
+Ambos verificados e retidos em `.axon-memory/m1-llm-control-20261214`.
+Sem instalacao global, sem pesos externos no AXON, servidor restrito
+a loopback, encerrado apos cada rodada. Qwen CPU4 threads, contexto4096,
+temperatura0, modo sem thinking pelo template, sem GPU. Comparacao de
+artefatos/processos distintos, nao equivalencia de capacidade geral.
+
+`audit-m1-local-llm.py`: amostra fixa24 dos191 pares Pira ja utilizados
+em diagnosticos, mesmo banco de perguntas originais e respostas para
+ambos; consulta parafrase humana. Qwen recebe lista de perguntas e
+escolhe ID, host resolve ID para resposta; AXON recebe pergunta e
+recupera registro do banco. Nao teste de geracao de resposta inedita,
+nao reserva externa nova, nem avaliacao de LLM com RAG otimizado.
+Banco AXPK 5445 B, exe311296 B. AXON20/24 em tres repeticoes,
+medianas roundtrip .0213/.0176/.0303ms. Primeiro Qwen sem cache,
+opcao0 para abster,0/24 (22 zeros,2 escolhas erradas), mediana
+6644.841ms; controle cache+escolha obrigatoria0/24,24 formatos invalidos
+"1: 24", mediana648.783ms; controle cache+GBNF numeros1..24,2/24
+com formato valido (17 escolhas15,7 escolhas18), mediana576.203ms.
+Terceiro controle muda instrucao/restringe formato apos observar
+falhas, diagnostico no mesmo conjunto, nao comparacao confirmatoria.
+Controle lexical separado TF-IDF trigramas de caracteres, sem pesos
+pretreinados,22/24 top1, mediana.16415ms em processo (exclui IPC),
+supera AXON em acerto, nao comparacao de abstencao equivalente.
+Nao apresentar ganho de recall como superioridade geral a LLMs.
+
+Primeira rodada: AXON WS4145152 B, private commit634880 B, startup
+13.317ms; Qwen WS1170345984 B, private commit903008256 B, startup
+869.262ms; apos retrieval Qwen WS1209430016 B. Pico observado na
+rodada grammar1232314368 B; working set final818778112 B (SO varia).
+Medidas Win32 de processos individuais, nao consumo do sistema inteiro.
+8 perguntas abertas curtas de fatos/logica/aritmetica: Qwen4/8 por
+normalizacao estrita,6/8 por leitura manual do conteudo (17+26=43 e
+H2O corretos apesar do formato); erra Marte e Pacifico. Gerador legado
+AXON0/8 (gibberish), WS214237184 B, private commit831512576 B;
+mediana6.555ms inclui uma inicializacao de1522.58ms; Qwen mediana
+540.36ms, carregamento separado. Amostra pequena diagnostica, nao
+benchmark de conversa livre, treino equivalente ou competicao com
+LLMs modernos maiores. Novo nucleo sem tokens nao gera linguagem livre.
+Nao energia, VRAM, carga concorrente ou comparacao de treinamento.
+Nenhum uso do LLM dentro do AXON. M1 permanece aberto.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-llm-download-20261214.log` 0cc5ee41b1e9d460ae9b1d7980706b7d0835cfe5500583b53cc81ce875d9fb9d;
+`m1-local-llm-20261214.log` a57e9d098715b22e64d71a69e403a6185a827b188dfe86088c614f92fb9767af;
+`m1-local-llm-cached-20261214.log` 0706cf81f89e1e4b25748302421e0f5fa1eb6069db4f399bb9440a4db4e616a7;
+`m1-local-llm-grammar-20261214.log` d9b8261386c42eaddb1bc339e5bad935f4bf6464012fd47d35bc0c210f7247ae;
+`m1-local-llm-lexical-20261214.log` f13f348856674a3a2507ea0536d748e312450621bbbc29537e16f7783be9600e;
+`m1-grounded-hierarchy-paired-20261214.log` bc17f6395cfeeb2808a226acf1730b573e507b2e58fa801ae53cf94a0e8a9291;
+`m1-grounded-hierarchy-single-retest-20261214.log` 53beaa410b15fa4aa610aa5148d2db81838e1b0d143300a0c9a1a734ab709942.
+
+### 14.114 M1: descoberta adaptativa por contraexemplos e linguagem composicional adquirida (2026-12-14)
+
+Pesquisa: https://arxiv.org/abs/1706.06934 (juntas por membership queries),
+https://arxiv.org/abs/2602.16612 (abstracao causal composicional),
+https://doi.org/10.1007/s10458-025-09691-y (linguagem emergente),
+https://proceedings.mlr.press/v80/lake18a.html (SCAN),
+https://arxiv.org/abs/2003.05562 (sintese de regras),
+https://arxiv.org/abs/2309.16467 (CPG),
+https://papers.nips.cc/paper/2020/hash/12b1e42dc0746f22cf361267de07073f-Abstract.html
+(NeSS). Ha resultados anteriores de100% no SCAN; nao reivindicar
+recorde, prioridade cientifica ou equivalencia com inteligencia geral.
+
+`discover_action_adaptive` em `src/cognitive_hierarchy.rs`: memoriza
+respostas deterministicas de estados consultados; identifica alvos
+alterados nas ancoras; constroi tabelas nas dependencias conhecidas,
+busca contraexemplo nas observacoes e bissecta os bits discrepantes
+ate isolar uma nova dependencia. Max4 entradas, orcamento de consultas,
+validacao separada sem reparo a partir dela, recusa inconsistencias.
+O cache reduz consultas repetidas; comparacao usa sweep historico sem
+cache, portanto ganhos combinam algoritmo e memoizacao. Nao e prova
+de identificacao completa para leis raras, ruidosas ou arbitrarias.
+`adaptive_causal_probe`: tres campanhas de256 leis aleatorias,24/32
+bits,1..4 saidas alteraveis, aridade0..4, tabelas verdade aleatorias,
+128 validacoes e1024 estados de teste por lei. Sementes distintas
+entre campanhas; pares de controle compartilham observacoes. Ancoras32:
+sweep274076 consultas,256 perfeitas; adaptativo47991,254 perfeitas,
+2 recusadas. Ancoras64:511533 vs56254 consultas,256/256 perfeitas nos
+dois. Ancoras128:986767 vs72771,256/256 perfeitas. Zero predicoes
+erradas entre modelos admitidos nestas reservas. Tempos acumulados
+64 ancoras8.5423 vs2.4499ms; 12816.3943 vs3.1362ms. Nao mede RAM
+do cache de treino, nem energia. Teste de quota, cache e contraexemplo
+de validacao adicionado. A versao de uma modalidade preserva sweep.
+`GroundedPlanner::learn_paired` usa adaptativo: mesmas16 reservas da
+14.113, total666432->79829 observacoes,983.9627->170.3228ms de
+campanha,1024/1024 objetivos e2048/2048 previsoes adicionais preservados,
+payload1374 B por mundo. Reexecucao em seeds consumidos, nao prova de
+generalizacao independente. Ambiente deterministico resetavel, duas
+modalidades artificiais, sem sensores naturais ou autonomia integral.
+
+`audit-m1-compositional-language.py`: SCAN oficial, commit
+c4b756cbc010d75c912f16c42c8f15dc6b7e6c8f, 14 arquivos fixados por SHA256
+no script. Entrada strings de comandos, limites de segmentos por espaco,
+saida rotulos discretos de acoes observadas. Sem LLM, backpropagation,
+vocabulario BPE ou objetivo de proximo token. Aprende composicoes
+por comparacao de demonstracoes, substituicao de subsequencias de acoes
+por variaveis, prefixos/sufixos e concatenacao/reversao; as familias
+de operacoes e o bias de escopo sao fornecidos pelo programador, nao
+inventados integralmente. Nao ensinar lexemas ou mapeamentos SCAN
+manualmente. Treino supervisionado por pares comando/acoes, nao
+linguagem emergente sem supervisao. Modelo congelado antes de abrir
+cada test; disjuncoes de strings verificadas, sem acesso do aprendiz
+a rotulos test. Iteracoes guiadas por falhas nos testes anteriores,
+portanto nao tratar toda campanha como reserva confirmatoria.
+
+Negativos preservados: jump13204 treino/7706 teste, arquitetura inicial
+326 acertos,8828 B; length16990/3920,776 acertos,8747 B. Fatoracao
+descobre12 operadores locais e2 binarios, mas sem escopo na inferencia
+gera ambiguidades/memorizacao: jump3242/7706,2456733 B; length936/3920,
+2512587 B. Escopo binario antes dos operadores locais: jump7706/7706,
+length3920/3920,1277 B cada (10 atomos,12 unarios,2 binarios). Teste
+das tres divisoes adicionais sem alterar aprendiz: turn_left1208/1208
+(19702 treino,1277 B), jump_around_right1173/1173 (18528,1195 B),
+around_right0/4476 (15225,1086 B), falha integral de transferencia
+quando a combinacao do modificador esta ausente do treino.
+Variante analogica: aprende correspondencia entre terminacao de string
+e troca de constante de acao por pelo menos duas familias de operadores
+observadas; propoe transformacoes e atomos faltantes, rejeita propostas
+ambiguas e restaura modelo se perder acerto de treino. Reteste
+around_right4476/4476,1277 B. Sem nova alteracao, duas outras divisoes:
+opposite_right4476/4476,1277 B; right4476/4476,1120 B. Cada treino
+15225 exemplos, todos reexecutados corretamente. Nao sete reservas
+independentes entre si: comandos podem se sobrepor entre divisoes,
+modelos distintos, nenhum teste de dialogo natural ou significado
+sensorimotor de palavras; apenas predicao de acoes no SCAN.
+
+`src/cognitive_language.rs` e `compositional_language_probe`: restaura
+JSON adquirido, compila nomes de acoes em IDs u8, interpreta por
+substrings e slots, sem prever texto. Limita arquivo64KiB,256 regras,
+64 acoes,512 bytes de comando,256 passos,64 niveis,4096 expansoes de
+substrings, recusa comando sem derivacao ou derivacoes concorrentes
+validas distintas no mesmo nivel. Nao executa efeitos externos.
+Python ainda induz os operadores; Rust executa. 27435 linhas testadas
+nas sete divisoes/modelos aprovados,27435 acertos exatos; medianas
+1.5..1.9us, p95 1.9..2.4us, exclui IPC e carga. Modelo max1277 B
+(nao RAM). Interface `compositional_language_probe MODEL --serve`
+aceita comandos em stdin, RESULT/ABSTAIN/ERROR e /exit, limitada;
+`audit-m1-native-language-process.py` compara16 consultas iguais
+ao controle Qwen,16/16, comando desconhecido recusado. Roundtrip
+mediano13.35us, max50us, startup31.82ms, exe395264 B, WS4345856 B,
+private commit651264 B, medicao Win32 apos consultas, nao sistema todo.
+
+`audit-m1-compositional-llm.py`: Qwen3-0.6B Q8 CPU4 threads, cache,
+temperatura0, grammar de saida apenas acoes, fornece renderizacao
+textual de TODAS as regras aprendidas do modelo opposite_right,
+nao compara aprendizagem equivalente. Amostra fixa16 de test com
+ate16 acoes, ja consumida por AXON. Qwen0/16 sequencias exatas,
+AXON16/16; Qwen mediana789.3669ms inclui HTTP/prefill/geracao,
+AXON Python .0328ms parse, Rust roundtrip .01335ms medido depois,
+nao simultaneo. WS Qwen1201188864 B, pico1222012928, private
+commit908124160 B. Nenhum recorde geral, controle pequeno, uma
+configuracao de prompt, sem GPU, sem avaliacao de LLMs maiores.
+LLM permanece apenas controle externo, encerrado apos teste.
+
+QA: Rust release dos exemplos executado, Clippy all-features lib e
+3 exemplos -D warnings, biblioteca all-features287 passed/0 failed/
+25 ignored, no-default-features lib check. Nao suite integral de
+integracao. AST scripts, 14 hashes de fontes, diff --check verificados.
+Mudancas na biblioteca experimental, nao DemandRuntime operacional;
+M1 e objetivos de linguagem natural e autonomia permanecem abertos.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-adaptive-causal-20261214.log` cfeaa831bb0d3977dbdaea869fbb423f5a2981fb59e33bc249b13fd0db8c3c9e;
+`m1-compositional-language-20261214.log` 2f72a6f9be12005ecf2c4c80fa34116ec657175ff1e5ea564d27776a9cf9032a;
+`m1-compositional-language-factored-20261214.log` 00b60823416a6ca198d684a5c310549f051c0f50e5029be0522e3621047e00ee;
+`m1-compositional-language-scoped-20261214.log` cb147c05835648131f34ca6c66aa4a4aee1be4ecff63965d41ef20f7ca9407bc;
+`m1-compositional-language-fresh-20261214.log` 40003d69219f1c2409d1f1b79d6e4975ee2ae28caf8c60554e660997a9873f05;
+`m1-compositional-language-transfer-20261214.log` e78826a620e3ae2a338ea2774189b60e251e5642fa6199635c297c99a4b4cd0b;
+`m1-compositional-native-20261214.log` a9b79e6d6cff839f75f7ce620425a9cf950a6ee3c0a5511069316057f30883d7;
+`m1-adaptive-grounding-retest-20261214.log` abae62c84f24b4e9be58e10361856eeb7762286560afe6dbee38a1c67bd9a3af;
+`m1-compositional-llm-20261214.log` 93c7ee649b443f13ca28116d44de05e77d4c5b642237740f37649b52a8165e20;
+`m1-native-language-process-20261214.log` 381f66ae0370ea3ee1b66b26b668dc6c352d03b9353c0ec5191f9f12cda91655;
+`m1-adaptive-clippy-20261214.log` 707f562a142fb082e91cd84a43324cff6213bbbcf71d361d74f78c6377da3db5;
+`m1-adaptive-library-20261214.log` 36824784908b5f61865c753bb36151f91f0361f2ba1a2e97c7e0700db05121f9;
+`m1-adaptive-minimal-20261214.log` b869576292896645a38c6dd42c3601a3443f886413f70076308e1d2cb7948e9b;
+`m1-native-language-process-clippy-20261214.log` c5f9716ca253f0ee2141829f975f8b4b3216f7647bae0f21cbba966c4e7b1e5c.
+
+### 14.115 M1: digestao estrutural de pesos externos, sem executar o professor (2026-12-14)
+
+Diretriz do autor: decompor pesos de outros modelos e reorganizar seu
+conteudo em estruturas proprias do AXON; nao API de inferencia, copia
+de rede, distilacao por respostas ou simples compressao de pesos.
+Inspiracao em interpretabilidade mecanicista: Geva et al. (2021/2022),
+https://aclanthology.org/2021.emnlp-main.446/ e
+https://arxiv.org/abs/2203.14680; ROTATE https://arxiv.org/abs/2604.06005
+(extracao no espaco de pesos sem forward). Nao reproduz ROTATE.
+Nao ha prova de recuperacao integral do conhecimento de um LLM.
+
+`audit-m1-weight-assimilation.py`: leitura direta de GGUF v3 Q8_0
+fixado pelo SHA256 da14.113; 310 tensores, embedding1024x151936.
+Importador interpreta metadados BPE somente na fronteira, filtra
+43436 entradas alfabeticas, projeta em64 dimensoes e agrega campos
+de caracteres. Sem treino/forward do professor. Artefato261506 B,
+payload278528 B,2.916s. NEGATIVO: Pira test191 (ja consumido),
+lexical178 top1; direto135, pesos embaralhados140; mistura selecionada
+na validacao177, inferior a lexical178. Nao promover nem conservar
+estes vetores no runtime cognitivo.
+
+`audit-m1-weight-digestion.py`: seleciona8192 entradas por ordem de
+ID do vocabulario (inclui fragmentos e formas flexionadas, nao8192
+conceitos verificados). Extrai12 vizinhos por cosseno do embedding,
+98304 arcos dirigidos. Sonda estatica gate/up/down em128 unidades
+por camada0/7/14/21/27,640 grupos de8 entradas e8 saidas candidatas.
+Nao forward do Transformer, sem gradientes ou respostas; projecao
+estatica ignora contexto, atencao e dinamica residual. JSON619019 B
+SHA256 e0f5af14665ef6338398eca1a3fe4d3280f1726034c4e43d088b9b109bd7f3b1,
+1.8033s incluindo verificacao do arquivo, leitura e extracao, exclui
+benchmark. Pesos descartados da representacao de runtime. Qwen
+original continua armazenado no PC para novos controles.
+SimLex-999 e WordSim-353 (gensim commit37f90ec121eb7cd401448a947e80953e0c53ccdc,
+hashes fixados no script), avaliados depois de congelar grafo.
+Cobertura460/999 e173/353, respectivamente. Spearman nas intersecoes:
+embedding.419623/.649294; grafo discreto.332475/.610713; controle de
+permutacao de rotulos preservando topologia.044460/.045806; ortografia
+-.015396/-.090933. Pontuacao grafo: Jaccard de vizinhos + adjacencias
+diretas em ambas direcoes. Nao interpretar correlacao como acuracia.
+MLP grupos.048908/.074880 vs saidas permutadas.045343/.075166;
+relacoes MLP.039491/.019849 vs permutadas.021300/.050235. NEGATIVO:
+nao evidencia suficiente de ganho dos grupos, nao importar no runtime.
+Primeira leitura do benchmark falhou por formato de cabecalho; reteste
+e controles corrigidos, mesmo grafo byte a byte. Nao selecao por rotulos.
+As associacoes incluem erros e fragmentos, nao sao fatos, causalidade,
+regras de linguagem ou prova de compreensao semantica generalizada.
+
+`export-m1-digested-knowledge.py` exporta apenas grafo de associacoes
+AXDG0001,250529 B, SHA256 3eb6e4f97fb31a744821688d2cfef9d403367ff1e8e9a2301245195c63946862.
+`src/cognitive_digestion.rs` valida limites, formato, nomes unicos,
+indices, duplicatas, self-edges, trailing bytes. Proveniencia SHA
+do professor no cabecalho, nao autenticacao do artefato. Runtime
+sem vetores ou pesos importados, sem LLM. Probe Rust e audit nativo:
+1024/1024 listas e633/633 scores iguais ao grafo Python, desconhecido
+recusado; mediana IPC14.4us, p95 18.1us, startup36.14ms, WS6242304 B,
+private commit2203648 B, medicao Win32 pontual, nao energia. Estado
+serializado nao RAM. Sem teste de conversacao, conhecimento factual
+ou transferencia de capacidade completa. Biblioteca experimental,
+nao DemandRuntime; M1 aberto. Clippy all-features lib+exemplo passou.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-weight-assimilation-20261214.log` 4b786d74274d1b837a648c893d3e3ab85aa1627b0adb2b7d96b4027860c0accb;
+`m1-weight-digestion-controlled-20261214.log` 5e801461e4cbcfd0669e2ab39dcb35efc8cfb90c3c55ef4b44dc081bd8851a7b;
+`m1-digested-native-20261214.log` f46da8ba87c83746e69a8d12b6ef3aca8b38fabd2bdc10b53ffff1b8b29919aa.
+
+### 14.116 M1: comparacao prospectiva do grafo digerido com Qwen original (2026-12-14)
+
+`audit-m1-digested-vs-qwen.py`: mesmo PC i7-13650HX, 34 consultas por
+sistema, protocolo congelado antes das respostas. Qwen Q8_0 b6500 CPU
+4 threads, contexto4096, temperatura0, cache, template sem thinking,
+limites24/32/96 tokens (fatos/dialogo/abertas), gramatica A/B para
+associacoes. AXDG0001 original da14.115 sem modificacoes, sem fatos
+ou exemplos adicionados. Executa AXON e encerra antes de iniciar Qwen,
+Qwen encerra ao final. Nao e comparacao de arquiteturas equivalentes:
+AXDG e grafo de associacoes, nao agente conversacional. Um adaptador
+generico consulta scores dos dois pares e escolhe o maior; empate ou
+palavra desconhecida recusa. Qwen recebe as mesmas opcoes em linguagem
+natural. As perguntas abertas e os turnos de dialogo chegam diretamente
+ao probe AXDG (sem parser de linguagem ou estado conversacional).
+Qwen recebe o historico de respostas reais em cada dialogo, sem corrigir
+erros anteriores. Isso mede a interface atual e a falta de capacidade
+do grafo, nao a qualidade de uma hipotetica integracao de linguagem.
+
+12 associacoes com ancoras inglesas, opcoes A/B alternadas: AXON7
+corretas,0 incorretas emitidas,5 recusas (2 empates e3 vocabulario
+ausente); Qwen8 corretas,4 erradas,0 recusas. Mediana IPC AXON
+.0413ms (duas consultas por questao),.045ms entre acertos, Qwen HTTP
+106.7444ms. Qwen escolheu A10/12 vezes; amostra pequena, nao prova
+superioridade semantica geral nem compara cobertura equivalente.
+8 questoes curtas factuais/matematica/logica: AXON0/8,8 UNKNOWN;
+Qwen2/8 por correspondencia literal normalizada,3/8 por leitura do
+conteudo (23*4=92 e correto). 12 turnos em3 dialogos de4: AXON0/12,
+12 UNKNOWN; Qwen4/12 literais,7/12 por conteudo (12*3=36, as duas
+cores iniciais). Qwen falha em atualizar nome, saldo de livros e
+troca de bicicletas. Nenhum dialogo de4 turnos inteiramente correto.
+2 abertas: AXON UNKNOWN ambas; Qwen explicacao do gelo parcialmente
+adequada mas imprecisa e repete pedido de conselho sem responde-lo.
+Avaliacao qualitativa manual apos teste, nao juiz cego ou metrica
+validada de fluencia. Total objetivo32: AXON7/32, Qwen14/32 literal,
+18/32 conteudo. Nao agregar abertas como acertos objetivos.
+
+Medianas por categoria AXON/Qwen ms: fatos .02005/121.7719;
+dialogo .01935/505.8153; abertas .01535/1127.8301. Latencia de UNKNOWN
+nao e velocidade de geracao. Startup7.1793/559.5294ms; WS final
+5521408/1183096832 B, pico5738496/1200185344 B, private commit
+2203648/912121856 B. Arquivos250529/639446688 B; executaveis
+208384/4977152 B (Qwen depende tambem de DLLs). CPU time apos startup
+0.0/43.765625s (zero abaixo da resolucao Win32, nao custo nulo).
+Nao mede energia, GPU, consumo de todo o sistema ou carga simultanea.
+Sem alteracao do motor, AST e diff --check do harness verificados;
+suite Rust nao repetida. M1 permanece aberto. O grafo conserva parte
+das associacoes, mas digestao nao preservou fatos relacionais, operacoes
+executaveis ou memoria de dialogo neste teste. Nenhum acesso ao Qwen
+durante operacao AXON. Nao concluir equivalencia a LLM com base em bytes.
+
+Recibos SHA256: `.axon-memory/m1-digested-vs-qwen-20261214.log`
+b0bf29da4bf65c5e88a29ed2a89daedef077b2862ef302d7482a83d4b8d43b19;
+`m1-weight-digestion-20261214/comparison-20261214/protocol.json`
+40989e380aad4eaae4246e821a003b9453ce9b1d5aaa6276844d47c2e6a80df2;
+`records.json` no mesmo diretorio
+a2c18cde9104705c76f5bceab3a987c7867c6946b3723431055a155782fcc7ab.
+
+### 14.117 M1: digestao relacional direcional, contexto delimitado e controles mais fortes (2026-12-14)
+
+Meta do autor: superar o Qwen sem conserva-lo como motor. Pesquisas
+consultadas: ROTATE https://arxiv.org/abs/2604.06005, analise de pesos
+no espaco vocabular https://aclanthology.org/2023.acl-long.893/ e
+limites de analogia vetorial https://aclanthology.org/S17-1017/.
+Nao reproduz estes algoritmos, nem afirma recuperacao integral de
+conhecimento ou superioridade geral. Todo Qwen usado como controle
+e fonte de pesos, nunca dependencia da operacao do runtime AXON.
+
+`audit-m1-relational-digestion.py`: GGUF fixado da14.113,43436
+entradas alfabeticas, Google analogy corpus via gensim commit
+37f90ec121eb7cd401448a947e80953e0c53ccdc,603955 B SHA256
+8c29b3332afc46f3fb8be04cb5297bf96f39aa7131272dff57869b4485b22a36.
+Deduplica pares por14 familias,572 fontes (contadas por familia),
+413 fontes cobertas por entradas unicas do vocabulario; separa125
+fontes de calibracao,77 de selecao e211 de teste. O tipo de relacao
+e exemplos rotulados de calibracao sao fornecidos: nao extracao
+zero-shot nem aprendizagem sem qualquer supervisao. Metodo usa
+offset medio, regularizacao fechada de baixo rank e prior de tipo,
+sem gradiente, sem executar professor. Alvos em universo completo
+de43436 entradas, nao apenas candidatos corretos. Extracao
+transdutiva: o harness fornece palavras fonte da reserva para
+precomputar cinco candidatos por fonte, nao seus alvos verdadeiros.
+Modelo runtime nao generaliza para uma fonte que nao esteja no grafo.
+Selecao de metodo em validacao, test labels apenas para scoring.
+Primeira campanha159/211 top1,192 top5,79 vizinho simples; controle
+por permutar alvos teve159 porque offset medio e invariante a
+permutacao, controle inadequado para este metodo. Reteste --control
+com alvos aleatorios84/211, preserva159/211, payload17706 B,
+SHA256 f82d3cf3b8944667b5565f11fb9c2c2568ce656f6347173dfcb7bb134d111692,
+2.2544s de campanha CPU. Variante --extended agrega embeddings de
+variantes de grafia/espaco, centraliza e amplia transformacoes;
+24 combinacoes selecionadas por familia somente em validacao.
+Reteste163/211 top1,194 top5,79 vizinho,82 controle aleatorio;
+payload17767 B SHA256
+530f4c52edae140228418a89f25729963d0a6433d6c4f11a02a72df1f46c799d,
+13.3823s. Artefato contem strings e IDs implicitos de relacoes,
+nao vetores ou fatos verificados. Teste ja consumido, sem nova
+reserva independente; familias podem compartilhar palavras.
+Moedas continuam dificeis. Nao equiparar candidato a conhecimento
+factual certificado. Digestao nao aprende sintaxe livre ou conversa.
+
+`audit-m1-expanded-digestion.py`: amplia AXDG0001 de8192 para43436
+entradas, projecao aleatoria256 dimensoes, shortlist96 por cosseno,
+rerank com geometria original,12 vizinhos finais por entrada.
+521232 arcos,1370445 B, SHA256
+46a2c551b1f9b4a3b0f61e8e780d0ceb1959adf115fbe1bf85589aeb41aca9a2,
+26.6968s para snapshot. Descartados vetores; mantem strings/indices.
+SimLex cobertura460->964/999 e WordSim173->326/353; Spearman
+expandido.347959/.511450 em coberturas novas. Na intersecao antiga
+regressao .332475->.264273 e .610713->.510856, nao substituir grafo
+antigo como se fosse ganho universal. Nao distingue efeito do novo
+universo de candidatos de erro de busca aproximada. Sem medicao RAM
+de extracao ou do processo expandido.
+
+`src/cognitive_digestion.rs`: Relations restaura candidatos JSON
+com limites e validacao; RelationSession guarda explicitamente o
+foco relacional e responde novas fontes na mesma relacao, reseta
+contexto. Nao parser de linguagem livre, raciocinio de dialogo,
+aprendizagem de fatos de usuario ou memoria geral; formato separado
+por tab. Candidato ausente recusa; nao verifica verdade de um
+candidato presente. SHA do professor identifica fonte declarada,
+nao autenticacao. `relational_digestion_probe` e
+`audit-m1-relational-vs-qwen.py`: 211/211 listas nativas em paridade,
+teste reset e ausencia de foco. 84 consultas (6 por14 familias),
+amostra fixa independente do acerto, mas contida no test consumido.
+AXON usa campo relacao na primeira consulta e sujeito nas demais;
+Qwen recebe mesmos exemplos rotulados no prompt, sem candidatos
+extraidos. Qwen3-0.6B Q8 CPU4 threads contexto4096 temp0, cache.
+AXON inicial61/84,51/70 seguimentos,4/14 sequencias completas;
+Qwen chat2/84,1/70,0/14 (execucao em parte concomitante com QA Rust,
+latencia nao comparavel isoladamente). Controle mais forte
+--completion: Qwen completa pares diretamente, sem historico,
+62/84,53/70 nas posicoes subsequentes,6/14 grupos completos;
+nao chamar isto de conversa contextual do Qwen. Repeticao nativa
+61/84. --extended repete AXON com grafo novo e reutiliza respostas
+e tempos exatos do controle completion (assert de mesmas questoes),
+63/84,52/70,4/14. Ganho de um acerto no total, perde um nas
+posicoes subsequentes; nao significancia estatistica ou superioridade
+generalizada. Consulta transdutiva precomputada vs geracao online,
+sem custo de digestao no tempo de consulta. AXON extended mediana
+.01475ms, Qwen88.98355ms; WS4366336/1179729920 B, pico
+4386816/1179729920 B, private757760/906502144 B, startup6.2076/
+529.5355ms, CPU0 (abaixo resolucao Win32)/37.078125s. Comparacao
+de processos e funcionalidades delimitadas, nao de equivalencia
+de capacidades, nem inclui energia ou GPU. Professor desligado
+durante consulta AXON e apos controles.
+
+`audit-m1-digested-rewrite.py`: induz sufixos executaveis de pares
+rotulados e candidatos extraidos (sem rotular pseudopares), 9 familias
+gramaticais, divide fontes ja consumidas em pseudoexemplos e68
+novas para o indutor. Controle apenas calibracao28/68,35 emitidos;
+adicao de digestao25/68,26 emitidos,534 B de regras. NEGATIVO para
+acerto total, nao promover como habilidade. Aprendizagem de
+linguagem livre, conhecimento geral, memoria contextual e matematica
+nao demonstrados por este mecanismo. Nao repetiu a prova natural
+da14.116; seus resultados negativos continuam sendo os ultimos.
+M1 permanece aberto, nenhuma promocao ao DemandRuntime.
+QA release, Clippy all-features lib+exemplo -D warnings, biblioteca
+all-features289 passed/0 failed/25 ignored; AST e diff --check.
+Nao suite integral de integracao nem energia. Checkout principal
+preservado, experimentos no worktree de pesquisa.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-relational-digestion-20261214.log` c14fd54ba775a8ddd30075e3516c4f4b3ee06bbd5ddc19163fd720d5ab6a82db;
+`m1-relational-digestion-controlled-20261214.log` 2b1582e9e7a42d16638cdb44f01e1ded67ae9b451fd7e124675a8cec96e4c45f;
+`m1-relational-digestion-extended-20261214.log` dbf2314b0572a63a83cf4ba955c39761562e4a49e9e70128ff54890924c6aef6;
+`m1-expanded-digestion-20261214.log` 5aa70de69114d458728cf0babfb462f2d760574bab15960d14b210ee881eb28f;
+`m1-relational-vs-qwen-20261214.log` ea10c6db78b197f25e6620899507a23bdac654f931cafde16a6d9238dbada7b7;
+`m1-relational-vs-qwen-completion-20261214.log` 19f2d2e7aab99c7e7ed1ff561a077a39d9381acac4070631ea267f27aff28299;
+`m1-relational-vs-qwen-extended-20261214.log` 846962e1bd823f6795ddecf9c5fac2f7827eacea5b972280701eda4a7b5356eb;
+`m1-digested-rewrite-20261214.log` 802072285de0727477cb70799896381eeef8e87a24ac297b909528490acb1630;
+`m1-relational-clippy-20261214.log` ecf18da4fb650f90c8871a18a8094e05327124f7c9acc066fbcd73bc969478e2;
+`m1-relational-library-20261214.log` 0e8f81e949977012b913588d8e3b0dd667881c0cf0c9b39868abf79fa2805615.
+
+### 14.118 M1: tecido relacional generalizavel, morfologia aberta e memoria de eventos adquirida (2026-12-14)
+
+Pesquisa consultada: VSA/HDC https://doi.org/10.1007/s10462-025-11181-2;
+https://www.nature.com/articles/s44335-026-00100-5 (VSA e ARC, 2026-10-01);
+https://proceedings.mlr.press/v306/shao26i.html (inducao de habilidades,
+ICML 2026); ROTATE https://arxiv.org/abs/2604.06005 e os limites de
+weight-space programming https://arxiv.org/abs/2611.08070. Codigo de
+referencia publico https://github.com/ijoffe/ARC-VSA-2026. Nao reproduz
+esses trabalhos ou reivindica superioridade cientifica geral.
+
+Continua trabalho pendente da rodada anterior. `audit-m1-relational-tissue.py`
+digere o embedding Qwen da14.113 em 2048 marcos escolhidos sem rotulos,
+32 indices de membros por cada uma das43436 entradas alfabeticas.
+AXTI0001 3111985 B SHA256
+994a6bc21f650360c1c8074503c88b1af7b09a6424d83655dd1e0f6b03920555,
+2.4178s. Congela antes de ler BATS. Nao retencao de vetores originais;
+representacao discreta de informacao geometrica, nao compreensao integral
+do Transformer. Programas relacionais calculam contagens de diferencas
+entre membros e alvos e consultam todo vocabulario na hora. Sem cache de
+respostas por fonte de test. BATS via marzena/bats revisao
+276f0c6f22cbc5acfd0d93730568d7e545dff68d,532524 B SHA256
+0e2cd4323c5484aee7330415b50366e693e12d5a3fb2f27ac487d3c829380ab4.
+36 familias elegiveis,1363 fontes cobertas,332 calibracao,261 validacao,
+770 test. Primeiro controle incorreto: negacao do minimo inteiro
+causava overflow, 2 acertos. Corrigido,266/770 top1,400 top5;
+vizinho38, offset geometrico original326. Nao mascarar falha inicial.
+`audit-m1-tissue-composition.py`: aprende edicoes prefixo/sufixo por
+maior trecho comum, com condicoes e contagem de evidencias. Seleciona
+rota discreta/ortografica/hibrida na validacao. BATS consumido:
+426/770 top1,511 top5; so ortografia356. Modelo de programas35906 B.
+MATS espanhol do repositorio ATILF-UMR7118/MATS revisao
+76845154f1f92b25f6a30556d7132ca75bca3087,12 arquivos fixados por
+git blob no script, apenas2 familias elegiveis por cobertura;
+10/15 top1,15/15 top5. Native785/785 listas em paridade.
+Controle Qwen CPU4 threads Q8_0 raw completion,76 consultas
+amostradas (72 EN/4 ES),AXON40/76 vs Qwen54/76,medianas
+.39535/114.8825ms; WS native EN13312000 B e Qwen1180549120 B.
+
+`audit-m1-open-composition.py`: inclui fontes ausentes do vocabulario,
+edicoes produzem palavras sem lookup obrigatorio. Primeira tentativa
+reprovada na restauracao Rust pois BATS contem alvos vazios;
+excluidos alvos vazios antes de nova particao. Resultados limpos:
+EN40 familias,400 fit/400 val/1200 test,565 acertos,1031 emitidos,
+147 fontes OOV,20 corretas OOV; ES12 familias,120/120/360,180 acertos,
+238 emitidos,245 OOV,121 corretas OOV. Particao diferente da campanha
+filtrada; nao comparar acertos como ganho pareado. 46458/16388 B
+programas EN/ES. `cognitive_relational_tissue.rs` valida e executa
+contagens, rankings, edicoes abertas; harness `relational_tissue_probe`
+mantem foco explicito. 1560/1560 listas/recusas em paridade, mediana
+roundtrip EN.01995ms ES.0168ms, p95 .5137/.4401ms, WS12886016/
+12304384 B. Qwen mesmas104 consultas e exemplos, sem fonte de respostas
+do AXON,49/80 EN e10/24 ES (59/104); AXON35/80 EN e13/24 ES
+(48/104),mediana .0171/255.44725ms. Qwen WS1182580736 B. Resultado
+global inferior em acerto; inclui recusas e palavras sintetizadas.
+Sem promocao de equivalencia funcional ou conversa natural.
+
+`audit-m1-event-grammar.py`: bAbI toy tasks via RawthiL/babi_tasks
+revisao37f7914597816ab37438f56580c2639d299111cf, quatro parquets
+fixados por SHA256 no script. 900 exemplos QA task11 fit,100 val.
+Aprende slot variavel da pergunta, categorias de entidade/valor dos
+exemplos supervisionados,5 quadros explicitos,40 implicitos.
+Bias do programador: fragmentos delimitados por espaco, slots,
+foco mais recente, politica primeiro/ultimo registro ou sem foco.
+Sem dicionario manual de nomes, verbos ou pronomes, sem LLM/gradiente;
+nao digestao da capacidade de dialogo do Qwen. Seleciona ultimo
+registro (100/100 val vs16 primeiro,0 sem foco). 2477 B modelo
+SHA256 b55f189ea80bf75e75a636545dc664e3e0b5f35e1f882e4df885b7df7582ee2e,
+1.3186s incluindo carga fit/val. Congela antes de abrir reservas.
+Task11 test1000/1000, task1 test1000/1000 (sem treinar task1),
+zero pares passagem/pergunta identicos ao fit/val. Controle renomeia
+entidades/locais por simbolos novos, ambos1000/1000. Renomeacoes
+correlacionadas com originais, nao4000 problemas independentes.
+`cognitive_event_grammar.rs` executa quadros adquiridos, estado
+limitado4096 entidades, foco e revisao, recusa ambiguidades; sem
+memoria persistente ou entendimento de texto arbitrario. Eventos
+nao reconhecidos podem deixar informacao anterior desatualizada;
+nao verificador de verdade. `event_grammar_probe` usa OBS/ASK e reset.
+4000/4000 respostas native com paridade, revisoes intercaladas
+sem reset passam. Mediana .0992ms incluindo observacoes+consulta IPC,
+p95 .1619ms, WS4657152 B, private741376 B, startup38.32ms,
+CPU .171875s para replay e teste intercalado.
+Qwen Q8 CPU4, raw completion mesmas64 passagens/perguntas (32 originais,
+32 renomeadas), sem exemplos de treino no prompt,6/64 estritos;
+normalizacao adicional de resposta curta (artigos e prefixos declarativos)
+16/32 originais e7/32 renomeadas,23/64; AXON64/64. Medianas amostra
+.1045/740.1439ms, Qwen WS1196134400 B. Nao comparacao de treino
+equivalente; Qwen recebe passagem inteira e AXON programa especializado
+aprendido; sem avaliacao natural de dialogo livre, sem GPU ou energia.
+Parte do controle Qwen concorrente a QA Rust, tempos indicativos.
+
+`audit-m1-event-semantic-transfer.py`: integra marcos do tecido a
+interpretacao de quadros com um literal desconhecido. Retira uma
+variante lexical de todos os quadros por vez (journeyed/moved/travelled/went,
+extraidas de grupo de variacao observado); limita substituicao a posicoes
+com >=2 alternativas observadas, seleciona limiar na validacao com
+negativos sinteticos. Teste consumido,2915 casos agregados sobrepostos:
+literal1272,aceitacao cega2572,ortografia2280,semantica2244.
+Falsas admissoes em160 corrupcoes de validacao: cego136,ortografia8,
+semantica0. Negativos nao sao reserva independente; nao inferir
+taxa real de falsos positivos. Semantica nao supera ortografia em
+acerto total e rejeita journeyed completamente. Nao promover transfer
+ao runtime operacional. M1 aberto: linguagem livre e digestao integral
+continuam nao demonstradas. As duas novas bibliotecas sao experimentais,
+nao DemandRuntime. QA: release dos exemplos, Clippy all-features lib+2
+exemplos -D warnings, biblioteca291 passed/0 failed/25 ignored,
+minimal lib check e AST/diff. Nao suite completa de integracao. Build
+release do event probe antes de ajuste equivalente de Clippy.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-relational-tissue-retest-20261214.log` e0af1c4f5f4e55594855a1b1df902e9e69ced2f6a54e26633af081d21cbf9fd7;
+`m1-tissue-composition-retest-20261214.log` 48d0dc49e24da9db49af7f6e69b97a63bfc7edd7cce4560b27b4646da9d5a660;
+`m1-tissue-native-20261214.log` f43cb91a128b7cd4edc2af110c6339805af8a6620b182b2e461989a6c9c88893;
+`m1-open-composition-clean-20261214.log` f7a7ab964cad2be75121db8c589107fd6a507dc3d18a9cb475be1dc924a270da;
+`m1-tissue-native-open-clean-20261214.log` 3d67a908fadb1bed29980890fb48195fa3e8531470aa4918cd76d16af3831096;
+`m1-event-grammar-20261214.log` 640ca0bfca21d4ba9da5cbc5a76864942ffe28d1324b6466a5aa159f33f59dde;
+`m1-event-native-20261214.log` c0cf23e4145d9077e1145fbe1fa5a72ca89ceb3e8053ec9b0a9dd590ea03ab48;
+`m1-event-semantic-transfer-20261214.log` 388206fcbb73a661a6d7d15ecec78d40b3a733d8621d246adcd11235d6e0f7d9;
+`m1-event-clippy-final-20261214.log` 13ef168389097c7dba33f648027355fefc8aa02fb17d378e0e06580f5bb9e110;
+`m1-event-library-20261214.log` 303a591129e1fb2cc92321d0b471f6317832eb641c46c80e8d5c9a77be6ca094;
+`m1-event-minimal-20261214.log` 4562d81d0b13d5ba4f2246fe14db75fb8b3c565fc10a6cb7ceb2f2b399b980bd.
+
+### 14.119 M1: composicao de eventos relacionais, transferencia e retencao (2026-12-14)
+
+Referencias verificadas: bAbI https://arxiv.org/abs/1502.05698 e
+https://github.com/facebookarchive/bAbI-tasks; decomposicao relacional
+https://ijcai.org/proceedings/2025/504; aprendizado a partir de falhas
+https://github.com/logic-and-learning-lab/Popper; DreamCoder
+https://doi.org/10.1098/rsta.2022.0050; pesquisa temporal recente
+https://doi.org/10.1016/j.neunet.2026.108582. Inspiracao conceitual,
+nao reproducao dos algoritmos nem afirmacao de recorde.
+
+`audit-m1-relational-events.py`: reutiliza grammar.json da14.118,
+aprende quadros de interacao com objetos, escolhe operacoes em classe
+explicita ignorar/vincular/fixar/transferir por evidencias QA e busca
+coordenada, aprende rotulos de cardinalidade e perguntas. Operacoes
+e tipos de consulta sao bias fornecido; nao descoberta de computacao
+arbitraria, nem extracao destas capacidades dos pesos Qwen. bAbI
+tasks2/3/7/8 via mesma revisao da14.118, hashes dos12 parquets no
+script. 3600 fit,400 validacao,3999 testes apos exclusao de1 par
+passagem/pergunta repetido. Primeira versao16 quadros,998 B,
+3439/3600 fit,385/400 val,3818/3999 test (contagem818/999).
+Falha explicada pela ausencia de eventos ternarios. --transfer
+19 quadros,3 com receptor;3369 fit inicial,3600 apos busca,
+400/400 val,3999/3999 test (1000 localizacao,1000 temporal,
+999 contagem,1000 conjunto). Teste reutilizado apos diagnostico,
+nao reserva confirmatoria independente. 1161 B SHA256
+594760e6b4f4627fa43fb0f45d1b8c8696b91558e83c35fbffee2ad1e9184496,
+1.9529s carga local/inducao/validacao, nao download inicial.
+
+`RelationalProgram`/`RelationalSession` em `cognitive_event_grammar.rs`
+reutilizam Session da14.118. Ligacao objeto->portador ou local fixo,
+registro de ultimo predecessor distinto por par objeto/local, consulta
+de conjuntos e contagem. Limites256 objetos ativos,65536 predecessores,
+4096 entidades no pai, arquivos64KiB; observacao nao reconhecida
+marca sessao incerta e recusa consultas ate reset. Nao certifica
+consistencia fisica de eventos fornecidos; operacoes do simulador
+sao classe fixa, cardinalidades fora dos rotulos aprendidos recusadas.
+`relational_event_probe`: OBS/ASK, reset, sem modelo externo.
+Native3999/3999 com paridade Python, medianas passage+query IPC
+.22325/.645/.1292/.1293ms por task2/3/7/8. Retencao4000/4000 nas
+duas tarefas anteriores e suas variantes renomeadas sem reaprendizado.
+Total7999 replays, artefatos3638 B, WS4239360 B, private696320 B,
+startup7.5025ms, CPU .625s em replay (nao energia).
+
+`audit-m1-relational-worlds.py`:32 sementes83100..83131, cada mundo
+8 pessoas,12 locais,12 objetos com nomes novos,160 eventos aleatorios
+apos8 iniciais;5376 eventos validos, cinco consultas intercaladas
+por passo, mais32 consultas apos evento desconhecido. Oraculo de
+historico integral, sem mapa comprimido de predecessores. 25632/25632
+comportamentos corretos,21294 respostas e4338 recusas esperadas;
+person5120/5120,object5120 (469 abstencoes),chain5120 (3729),
+count5120 (108),list5120,unknown32 recusas. Nao 25632 respostas
+emitidas nem 25632 problemas independentes. Linguagem gerada dos
+quadros conhecidos, nao generalizacao de sintaxe livre. Mediana
+IPC consulta .0141ms p95 .0153ms, exclui ingestao de eventos;
+WS4894720 B. records SHA256
+d3da7e98e8643e3c79eb0570bee9b01d2245b8b5ea081cc7d95fd5ef7997bedf.
+
+Qwen3-0.6B Q8_0 CPU4 threads, mesmo benchmark32 amostras fixas,
+8 por tarefa, AXON encerra antes de iniciar professor. Raw completion
+sem exemplos, ctx4096:0/32 estrito, com erros de formato, nao
+interpretar como ausencia de competencia. Controle fortalecido
+`audit-m1-relational-event-qwen-control.py`, duas demonstracoes de
+treino por tarefa e GBNF com valores validos vindos somente do treino,
+ctx8192, temp0 cache. Qwen14/32 (3/5/2/4), AXON32/32, mesma
+amostra ja consumida. Medianas end-to-end .195/745.3781ms;
+Qwen WS1675907072 B, pico1696595968 B, private1376813056 B,
+startup769.4728ms. Qwen baseline WS1208111104 B, mediana869.8641ms.
+Contextos e treinamento distintos, programa especializado treinado
+em3600 exemplos; nao equivalencia funcional. Sem GPU/energia e
+sem teste de conversacao natural nesta rodada.
+
+`audit-m1-event-projections.py`: novo teste task5, utiliza quadros
+ternarios congelados e aprende perguntas como projecoes com
+restricoes de igualdade e selecao primeiro/ultimo evento. 900 fit,
+100 val,5 regras,253 B SHA256
+936e0e6a09ad11e2bc66a74c80c4bb6d6676168bf19274c03c68f90582960547,
+1.3441s;900/900 fit,98/100 val,998/1000 test, mediana Python
+.04815ms. Teste novo, sem reparo pelos rotulos do test. Nao portado
+para Rust nem comparado ao Qwen; falhas permanecem. Aprendizagem
+supervisionada e operadores predefinidos, nao digestao de conversacao.
+QA: release, Clippy all-features lib+exemplo -D warnings,
+292 passed/0 failed/25 ignored em lib all-features, AST e diff-check.
+Nao suite integral de integracao. M1 permanece aberto; nao DemandRuntime,
+sem promocao a motor definitivo, checkout principal preservado.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-relational-events-20261214.log` ec5e3136c2d5dd8e287f625266b7c3d7304d1d2f4d128170235d5453f9cd98b1;
+`m1-relational-events-transfer-20261214.log` 7abdeddf50c3799b469fb77ac61b6d2afd2b6737d1e383a631edf87c61a8e47d;
+`m1-relational-worlds-20261214.log` 165eb9fbda8afd1ad94ec80a017a87d28d17d5d4d1b2ed80d49fba37241dbefe;
+`m1-relational-event-native-20261214.log` f80cdeec95dfeee96340cb9c5c49b78c031994e4f5d782526070ca05d817a3bb;
+`m1-relational-event-qwen-control-20261214.log` a43191ab64a207903e63ef989bff6dc5ff08450e78797041ed8adb783ad6af8a;
+`m1-event-projections-20261214.log` 291724b42a0431e069e286fcfd16f55bc96ebbdcb381d591e9a187ef9cfa4fc4;
+`m1-relational-event-clippy-20261214.log` 6a89d52db4a2edd61192faee4f51f6684651b5c5718c156c1b245bb06d1b5df0;
+`m1-relational-event-library-20261214.log` 89e4f354b491229988aff874fe373f86599b855c5637a06a0791424514e0857a.
+
+### 14.120 M1: projecoes incrementais, inferencia relacional e criterios de conclusao (2026-12-14)
+
+Pesquisa: https://arxiv.org/abs/2607.23019 (Reason Popper-ly),
+https://ijcai.org/proceedings/2026/445 (inducao de regras),
+https://link.springer.com/article/10.1007/s10994-026-07129-4
+(survey interpretabilidade mecanicista, julho2026) e
+https://github.com/facebookarchive/bAbI-tasks. Inspiracao em
+inducao de programas e decomposicao de mecanismos; nao reproducao.
+
+`ProjectionProgram` integra as5 regras adquiridas da14.119.
+Indice incremental de primeiro/ultimo valor por chave de consulta,
+com flag de multiplicidade de valores distintos. Limite65536 chaves,
+validacao de aridade/indices, reset. Nao guarda todas alternativas:
+PROJECT retorna valor selecionado e flag; ASK recusa ambiguidades.
+Task5 ja consumida:1000 replays,998 valores selecionados iguais ao
+gabarito;262 consultas com alternativas distintas. Nos2 erros, a
+resposta do gabarito tambem e sustentada por evento anterior.
+Oraculo offline verifica1000/1000 cobertura de gabarito entre
+eventos, nao equivale a100% acuracia de uma resposta. ASK emite
+738 respostas nao ambiguas e recusa262. Reteste com projecoes
+habilitadas:7999/7999 replays anteriores preservados. Mediana IPC
+PROJECT .0168ms, p95 .0253ms, exclui observacoes.
+
+`audit-m1-inductive-joins.py`: bAbI tasks15/16/4,9 fontes fixadas
+por SHA256. Aprende quadros de fatos e perguntas por variacao de
+colunas; classe de hipoteses de joins, inversao binaria, alinhamento
+bijetivo lexical e compartilhamento de classe fornecida pelo
+programador.900 fit/100 val por tarefa, sem gradiente/professor.
+Task15:24 hipoteses,900/900 fit,100/100 val,1000/1000 test,
+213 B, alinhamento plural/singular aprendido pela supervisao.
+Task16:2 hipoteses,821/900 fit,93/100 val,936/1000 resposta unica,
+1000/1000 cobertura do conjunto,134 B.64 casos multivalorados:
+inducao por classe nao certifica propriedade individual.
+Task4 v1:0/900 fit,0/100 val,0/866 test porque perguntas com
+mesmo comprimento e arranjos distintos foram fundidas. --v2
+identifica slots pelas palavras observadas nos dominios dos fatos;
+48 hipoteses,900/900 fit,100/100 val,866/866 test (134 pares
+passagem/pergunta identicos ao fit/val excluidos).261 B. Reteste
+apos diagnostico, nao reserva independente. Total dos3 programas
+608 B. Aprendizagem supervisionada de tarefas especificas, nao
+digestao da capacidade do Qwen nem descoberta irrestrita de leis.
+
+`JoinProgram`/`JoinSession` em cognitive_event_grammar.rs e
+`inductive_join_probe`: interpretacao nativa dos quadros adquiridos
+com fatos acumulados limitados a4096, conjuntos de candidatos,
+recusa de quadro desconhecido ate reset. Sem inferencia de verdade
+externa, revisao de fatos ou sintaxe livre. `audit-m1-join-native.py`
+2866/2866 paridade das listas e2866/2866 paridade de variantes
+renomeadas (correlacionadas),2802/2866 resposta unica exata,
+2866/2866 cobertura do gabarito. Medianas passagem+consulta IPC
+task15 .1283ms, task16 .1409ms, task4 .044ms. Sem novo controle
+Qwen, sem medicao de RAM/energia, nao alegar superioridade geral.
+QA Clippy all-features lib+2 exemplos -D warnings,294 passed,
+0 failed,25 ignored, minimal lib check, AST/diff. Release dos
+exemplos antes de remover dois unit expressions redundantes
+reportados pelo Clippy; sem alteracao semantica nesse ajuste.
+
+#### Criterios de conclusao dos oito objetivos
+
+Solicitacao explicita do autor: todos completos e funcionais.
+Nao atribuir percentuais arbitrarios de inteligencia. Gates
+prospectivos propostos (ainda nao satisfeitos):
+
+1. Eficiencia: medir latencia, throughput, RAM, pico, energia e
+   armazenamento em tarefas equivalentes e cargas longas, junto
+   com qualidade e cobertura; nao usar latencia de abstencao.
+2. Memoria contextual: preservar revisoes, referencias, conflitos,
+   persistencia e recuperacao em conversas naturais e dominios novos.
+3. Raciocinio relacional/temporal: regras nao fornecidas previamente,
+   composicao entre dominios, rastreabilidade, negativos e incerteza.
+4. Aprendizagem cumulativa: aquisicao online, mudanca de distribuicao,
+   retencao longitudinal, capacidade e custo limitados, sem replay
+   integral, em reservas independentes.
+5. Semantica generalizada: transferencia entre expressoes, idiomas,
+   conceitos e modalidades realmente novos; medir falso aceite.
+6. Digestao Qwen: extracao direta de mecanismos e conhecimento dos
+   pesos, sem executar professor na operacao, sem confundir dados
+   supervisionados adicionais com conteudo digerido; comparacao
+   prospectiva das capacidades efetivamente preservadas. Extracao
+   integral sem perdas nao demonstrada nem garantida.
+7. Conversacao: dialogos livres, multi-turno, correcoes e tarefas
+   abertas, avaliacao cega de qualidade e coerencia, comparacao
+   equivalente com Qwen; sem respostas precomputadas por consulta.
+8. Autonomia: formular/testar/revisar hipoteses e adquirir novas
+   habilidades sem rotular manualmente cada tarefa, sob limites,
+   auditoria, retencao e controles de degradacao.
+
+Todos requerem integracao operacional, testes independentes e
+reprodutibilidade. Modulos experimentais atuais nao satisfazem
+esses gates integralmente. M1 continua aberto. Nao afirmar
+possibilidade de recuperar todo conhecimento por compactacao
+arbitraria, nem prometer data de conclusao.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-projection-native-20261214.log` bf04a3f93dcaa31227e4ddb93b70fb158df73c263e180203bccc8b65c28a22ae;
+`m1-projection-native-final-20261214.log` 93b98c5876f048358bde13e8c52e6564583da2173f6a068ccf747e5f77c7d54c;
+`m1-inductive-joins-20261214.log` 0bce53bb025fdafb709add193fbeaf3171356ea176b2520decd8bc99ea567f32;
+`m1-inductive-joins-v2-20261214.log` 95e8fe21a0cbbbd4d49ae641b81315b6316b47368ed7a1e616c9b76946522c04;
+`m1-join-native-20261214.log` b770307bd633bfd48c284ab80af67a321a357efb01b6ce241ae10eae997bd434;
+`m1-join-clippy-final-20261214.log` c8fb6e57902eacf4c41f4712fa2ef8de2c2edbe0bd4e436244f2d5e0eeeea933;
+`m1-join-library-20261214.log` 3cc3f30ec47f71753192b9f8ec1c28d889430de950655f2a24ceb629be4aac70;
+`m1-join-minimal-20261214.log` 02db5a66fa0c60ca8618bd08aac556eac4f3ec863e8630a0d353dba6a0f6e126.
+
+### 14.121 M1: memoria conversacional multiescala e evidencia natural (2026-12-14)
+
+Pesquisa consultada: BabyDS (https://www.mdpi.com/2226-471X/11/5/99),
+WeightLens/CircuitLens (https://proceedings.iclr.cc/paper_files/paper/2026/hash/91c2b78460e6a1b431a625c471b842b8-Abstract-Conference.html),
+TSHMem (https://aclanthology.org/2026.emnlp-main.1034/),
+LoCoMo-Conv (https://arxiv.org/abs/2609.03467),
+EviCover (https://arxiv.org/abs/2611.10170), SAG-Mem
+(https://arxiv.org/abs/2611.33124). Inspiracao em hierarquia,
+preservacao de mensagens, recuperacao de conjuntos complementares
+de evidencia e interpretabilidade. Nao reproduz os artigos nem
+compara suas metricas de geracao diretamente a recuperacao AXON.
+
+`audit-m1-natural-dialogue.py`: LoCoMo e LoCoMo-Conv, revisoes
+git e SHA256 fixados no script, 10 conversas sinteticas com
+verificacao humana no corpus original; reescritas correlacionadas.
+5882 falas; ingestao apenas de texto, identidade, sessao e data.
+Nao usa respostas, observacoes prontas, resumos, justificativas ou
+evidencias como entrada da recuperacao. Identidade explicita do
+interlocutor fornecida nas reescritas conforme metadados do dataset.
+Exclui446 adversariais e9 perguntas sem evidencia valida; nao mede
+abstencao adversarial. 1531 perguntas base, 4 estilos por pergunta,
+6124 consultas; dev conv-26/41/43:1916 consultas, test sete outras
+conversas:4208 consultas (1052 perguntas base). Nao 4208 problemas
+independentes. Usa campos ortograficos e palavras delimitadas por
+caracteres, nao tokenizador de LLM. Nao resolve datas nem pronomes
+explicitamente; nomes de interlocutor sao parte do texto consultado.
+
+Primeira campanha: BM25 (k1=1.2,b=.75), campos de caracteres 3/4,
+cosseno IDF de marcos semanticos AXTI0001 da14.118 e fusoes,
+difusao a vizinhos de mesma sessao. Selecao de uma configuracao
+por media recall@5 + all@5 no dev. Hibrido contextual escolhido
+(objetivo .8173377); test1477/4208 all@5 versus1374 BM25 e1476
+lexical-context. Ganho isolado da digestao pequeno. Segue
+--multiscale: 21 configuracoes totais, janela de3 falas dentro
+da sessao, agregacao por sessao, MMR com redundancia lexical.
+Selecao dev .8440128 hibrido multiescala peso .3; MMR nao venceu.
+Test ja consumido na primeira campanha; nao nova reserva independente.
+Pontuacao escolhida: .7*(.55 BM25+.25 char+.2 semantic)+
+.3*(.75 BM25 janela+.25 BM25 sessao), cada sinal normalizado pelo
+maximo da consulta. Sem treino de LLM ou acesso ao Qwen em execucao.
+Test all@5: BM251374, lexical-context1476, hybrid-context1477,
+lexical multiescala1549, hybrid multiescala1559; all@10
+1619/1753/1759/1829/1848 respectivamente. Hibrido escolhido
+hit@5 1947/4208 e recall medio@5 .41003. All@5 por estilo
+original539/1052, dialog444/1052, implicit117/1052,
+counterfactual459/1052. Recuperar todas as evidencias nao garante
+resposta correta; particularmente fraco em intencao implicita.
+Nao corrige automaticamente afirmacoes contrafactuais.
+Primeira campanha3.7677s, multiescala8.1936s incluindo carga e
+todos os controles (nao latencia isolada). Registros escolhidos
+SHA256 f27be1c2cc890168e4e5cec0eafb1f8a034fe78921395c520827da1fdea9af27
+e d93ef9095527fed84545a35c9efad55e5e8dc6878420b197b5b5a29a81d118ba.
+
+Implementacao Rust `cognitive_conversation_memory.rs`: observa,
+revisa e remove registros explicitamente; snapshot JSON versionado,
+limites4096 falas,8MiB serializado,4MiB de campos brutos, validacao
+de IDs unicos e sessao monotona. Remocao altera snapshot atual;
+nao apaga copias historicas nem fornece log de revisoes. Persistencia
+via snapshot/restore, nao escrita atomica automatica. EvidenceIndex
+empresta memoria imutavel e reconstrui postings lexical, caracteres,
+marcos e multiescala apos mudanca. Nao atualizacao incremental de
+postings; data preservada, nao utilizada na pontuacao. Sem geracao,
+inferencias factuais ou resolucao automatica de conflitos. Probe
+`conversation_memory_probe` carrega snapshot e tecido e retorna IDs.
+Auditoria `audit-m1-natural-memory-native.py` utiliza sete snapshots
+sem perguntas/respostas; 4208/4208 rankings top10 identicos ao
+controle Python, recusa consulta sem sinal. Mediana IPC .1241ms,
+p95 .1923ms, startup64.44--86.86ms incluindo reconstruir indices.
+WS19087360--23535616 B, maior pico35737600 B, snapshots76497--
+143673 B, tecido3111985 B compartilhavel. Nao compara energia,
+GPU ou Qwen nesta rodada (tarefas diferentes). Sem integracao
+DemandRuntime. QA: Clippy all-features lib+exemplo -D warnings,
+296 passed/0 failed/25 ignored, release e AST/diff-check.
+Unidades de persistencia/revisao/remocao aprovadas; nao teste de
+recuperacao apos falha de energia ou suite integral. M1 aberto:
+os oito gates da14.120 continuam obrigatorios.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-natural-dialogue-20261214.log` 4f0eb20ff642c90494215602ab84ed5cec5bc3d1804d57fdc36712c37dfe294f;
+`m1-natural-dialogue-multiscale-20261214.log` c0e05fa66a5660113b44483ac3ef4e15a2ee526a2e01f6004db3b17ca5857d61;
+`m1-natural-memory-native-20261214.log` f1fef44b5c36f304055bffbd13ce651f303ebb1ad07d599cb192368293e94d63;
+`m1-natural-memory-clippy-final-20261214.log` 33a03cabc8573b81fe9a5e0cfdc482082817fc2a26e08320bcb61114ec88ec9a;
+`m1-natural-memory-library-20261214.log` e88e89af4efdf0df67027e787bdd609f519e2c4ef6e7ae6d3a3bfd6b1111d7c7;
+`m1-natural-memory-build-20261214.log` 3dc1b4f9a73162b9897e9cc59f4c8bee6c38a9f9da04ad08f3ed49327ade9336.
+
+### 14.122 M1: sessao integrada, consistencia de revisoes e ingestao incremental (2026-12-14)
+
+Pesquisa consultada: DPCA https://doi.org/10.1016/j.neucom.2026.134419
+(proveniencia por interlocutor), UMA
+https://aclanthology.org/2026.emnlp-main.1299/ (memoria externa e
+consolidacao de estado), e manutencao incremental de visoes,
+https://ieeexplore.ieee.org/abstract/document/6275395. Inspiracao,
+nao reproducao de algoritmos nem comparacao aos resultados desses trabalhos.
+
+`cognitive_integrated_session.rs` combina DialogueMemory, EvidenceIndex
+e RelationalSession/ProjectionProgram, mantendo observacoes como fonte
+canonica. Escopo relacional explicito fornecido ao construir a sessao;
+consulta de formato adquirido nesse escopo recebe Derived ou Unknown
+se ambigua/insuficiente/contaminada por evento desconhecido. Nao converte
+evidencia recuperada em fato ou resposta gerada. Outras consultas recebem
+Evidence com turnos brutos ou Unknown. Escopo0 solicita todas as sessoes
+da mesma memoria; escopos positivos indexam somente seus proprios registros.
+Nao e controle de autenticacao/autorizacao multiusuario. Derived lista
+todos IDs consumidos, nao uma prova minima nem certificacao de verdade.
+Acrescimo atualiza estado relacional incrementalmente; revisao/remocao
+reconstroi apenas o estado do escopo relacional afetado. Cache de um indice
+por vez, invalidado por mutacao relevante. Nao atualizacao incremental
+de postings, nem aprendizado autonomo de novas gramaticalidades.
+Snapshot inclui somente observacoes; modelos e escopo sao externos,
+fornecidos novamente ao restaurar. Sem persistencia atomica automatica.
+`integrated_session_probe` oferece protocolo JSONL com limites, observa,
+revisa, remove, consulta, exporta snapshot, estatisticas e reset.
+Nao incorporado ao DemandRuntime definitivo, sem UI.
+
+`audit-m1-integrated-session.py`: 7999/7999 replays das capacidades
+anteriores (inclui variantes renomeadas, nao problemas independentes),
+4208/4208 rankings LoCoMo-Conv iguais ao Rust anterior, 1559 all@5.
+Novos 16 mundos sementes92700..92715,64 observacoes/mundo, revisoes
+e remocoes a cada oito eventos, oraculo por replay de mapa Python,
+7776/7776 verificacoes de estado (inclui recusas esperadas). Testes
+de evento desconhecido, recuperacao de evidencia bruta, isolamento
+de escopo, duplicata sem mutacao, reinicializacao por snapshot
+544 B e reconstrucao apos correcao/remocao. 256 consultas em cache
+sem rebuild. Teste e reteste nao sao reservas independentes.
+Sem gerar respostas livres ou extrair novo conhecimento do Qwen.
+
+DialogueMemory: substitui revalidacao integral a cada append por
+conjunto ordenado de IDs, contador de bytes brutos, contagem exata
+de bytes JSON e tamanhos serializados por registro. Restore valida
+por append e constroi caches, sem desserializacao publica que
+contorne invariantes. Preserva formato JSON v1. Rejeita excesso
+de bytes antes de mutar, mesmo se escaping aumentar o JSON.
+Revisao valida substituicao antes do commit, remocao ajusta caches.
+Limites4096 turnos/4MiB brutos/8MiB JSON. Busca de ID para revisao
+e remocao ainda linear, sem compactacao do historico.
+`audit-m1-memory-append.py`: 3 repeticoes antes/depois com4096
+observacoes por repeticao, mesmo protocolo IPC, sem inferencia
+relacional ou indexacao durante append. Medianas totais1815.085
+->88.9024ms (20.42x); mediana por append .42285->.0206ms;
+primeiro quarto .1058->.0207ms, ultimo quarto .7931->.0205ms
+(38.69x). WS13844480->14352384 B, +507904 B, nao energia.
+Valida snapshot identico ao oraculo, rejeicao por capacidade,
+revisao invalida sem efeito, remocao/reinsercao e escaping.
+
+Reteste release final:7999/7999 replays e7776/7776 verificacoes
+de revisao, restauro e4208/4208 ranking preservados. Mediana
+passagem+consulta .1886ms p95 1.1106ms, WS12775424 B.
+Cache 256 consultas mediana .0241ms. Natural mediana .15105ms,
+p95 .2279ms (inclui retorno JSON de turnos completos), maior WS
+24367104 B e pico36577280 B. Comparacao com latencia anterior
+de IDs apenas nao equivalente. Nenhum novo controle Qwen, energia,
+GPU, digestao profunda, semantica implicita ou conversacao livre.
+QA: Clippy all-features lib+2 exemplos -D warnings,296 passed,
+0 failed,25 ignored, release, minimal lib check, AST e diff-check.
+Nao suite completa de integracao. Oito gates14.120 permanecem abertos.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-integrated-session-20261214.log` 4dc9654b5b402b3023d2cd8e6f934a79a333679605826e552a7246a1ce435d54;
+`m1-memory-append-before-20261214.log` 01883316b87cf9d7041cfedd1aa9980fa93f59b3e5a612ef45e0e2e63f9f353b;
+`m1-memory-append-after-20261214.log` c2ff13f94bc33d8672b32774e34b1f2d4fb85dfea64127d4fa62d9280a90c36c;
+`m1-integrated-session-final-20261214.log` d2eec7f0e18f7a1a9461f32970c8c7006d571af4372e6026e5fb83f5c30618ec;
+`m1-integrated-final-clippy-20261214.log` 579125dc1b151c4ad67eaacbe55ec9955ca3b75f6834c807cc5b4fe87a60fb4c;
+`m1-integrated-final-library-20261214.log` 1d51412017af8cab499ba648cdfd2db5c8f61c86cf61523f489af4c0e4be990a;
+`m1-integrated-final-build-20261214.log` 02d1f5fda9dfd4e12278633bae3e3b1d51013f4c2fe1666c55d1d2738fa2565e;
+`m1-integrated-final-minimal-20261214.log` eb42b4cfc84c2e65ae44d189742eecab56a71a376aad7f4004234fbc233c45a8.
+
+### 14.123 M1: metabolismo de vias de acesso e consolidacao multiescala (2026-12-14)
+
+Diretriz do autor: memoria em escalas continuas, reutilizar conexoes,
+reforcar vias praticadas, reduzir custo de recuperacao e preservar
+conhecimento raro. Referencias: Benna/Fusi https://doi.org/10.1038/nn.4401,
+ACT-R https://doi.org/10.3389/flang.2026.1721326, TinyLFU
+https://arxiv.org/abs/1512.00727 e revisao hippocampo/cortex
+https://doi.org/10.1177/10738584261469147. Inspiracao conceitual,
+nao modelo biologico validado, nem reproducao TinyLFU.
+
+`cognitive_pathways.rs`: cache limitado de indices de evidencias
+de uma visao imutavel. Chave exata interlocutor/pergunta/k <=512
+bytes combinados; consultas maiores percorrem via normal. 128
+caminhos maximos com ate64 indices cada (limite de IntegratedSession).
+Trace com dois acumuladores inteiros, saturacao1024/512, decaimento
+racional x*tau/(tau+idade), tau64/2048 consultas, incremento64/8
+por utilizacao, prioridade recente+2*estavel. Relogio de consultas,
+nao tempo biologico. Reforco de acesso, nao confianca na verdade.
+Off (padrao), Lru, Adaptive: ate256 chaves em observacao sem
+resultado, segunda visita recente admite, prioridade controla
+admissao/descarte. Window: admite imediatamente ate128 resultados,
+promove por reutilizacao recente, ate96 protegidos, rebaixa o de
+menor prioridade quando candidato supera; descarta LRU nao protegido.
+Sem cache de recusas. Descarte afeta somente atalho, jamais
+observacoes canonicas. Nao aprendizado de conceitos, sinapses fisicas,
+digestao adicional ou generalizacao de pergunta para outra pergunta.
+`EvidenceIndex::rank` reutiliza pontuacao anterior, `recall` preserva
+API; IntegratedSession::with_paths configura opt-in, estatisticas
+por visao; recriacao de indice, mutacao relevante ou troca de escopo
+descarta indices e traces. Nao persistencia dos traces apos restart,
+nem atualizacao incremental de postings. Escopo global tambem
+invalidado por alteracao relevante. Probe AXON_PATH_MODE off/lru/
+adaptive/window e JSONL path_stats. Bounds nao controle de acesso.
+
+`audit-m1-cognitive-pathways.py`: consultas do LoCoMo-Conv sobre
+snapshots originais da14.121, sem gold/labels no processo. Trace
+artificial de repeticao, varredura, retorno, troca de interesse e
+mistura; nao avaliacao de resposta livre. Primeira campanha conv-42,
+seed43127,3224 consultas. Off/LRU/Adaptive: 3224/536/636 buscas
+completas,0/2688/2588 hits, medianas IPC .14735/.0358/.0363ms,
+somas548.625/231.9088/249.2377ms; LRU408 evicoes, Adaptive0
+evicoes mas conservador na admissao; retorno apos344 interferencias
+96/128 vs128/128. 6448 comparacoes iguais ao controle.
+
+Reteste --window, mesmo trace (consumido), inclui Window:
+off/LRU/Adaptive/Window buscas3224/536/636/504; hits
+0/2688/2588/2720; somas539.2937/245.7469/248.5988/240.3562ms;
+medianas .1452/.0376/.0365/.0370ms; Window128/128 retornos,
+96 protegidos/32 recentes,376 evicoes totais,25197 B logicos
+(nao inclui overhead de alocadores); WS23756800 B.
+--fresh conv-48 seed99391,3352 consultas,64 antigas+96 novas
+rotas recorrentes excedem128 vagas, off/LRU/Adaptive/Window
+buscas3352/725/1022/884, hits0/2627/2330/2468; somas
+551.0758/270.1868/301.7566/273.8489ms; medianas
+.14795/.0367/.0387/.0373ms. Retorno apos varredura192/256 LRU,
+256/256 Adaptive/Window; revisita antiga apos shift64/128 LRU,
+122/128 Adaptive,118/128 Window; no shift LRU928/1024 vs
+608/1024 Adaptive e662/1024 Window. LRU melhor no total da carga
+nova: compromisso entre protecao e adaptacao, sem superioridade
+geral. Window WS23101440 B e26016 B logicos; LRU WS23347200 B
+e26070 B logicos. 9672+10056 comparacoes finais exatas com Off,
+inclui repeticoes correlacionadas; revisao, remocao, troca de escopo
+e retencao canonica verificadas. Latencias IPC uma execucao por
+politica, sujeitas a ruido, sem medicao energetica. Sem promocao
+de default, Qwen novo controle, M1 ou DemandRuntime definitivo.
+QA release, Clippy all-features lib+2 exemplos,299 passed/0
+failed/25 ignored, minimal lib check, AST/diff. Sem suite integral.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-cognitive-pathways-20261214.log` 9116748e847f177a6e39bf4086493897c25b676c5161d7157a0569c98643844c;
+`m1-cognitive-pathways-window-20261214.log` 794b5032a0fc6cde195f4b52c2e5f458dcf82cb5274248ca1ac1966da75b6624;
+`m1-cognitive-pathways-fresh-20261214.log` 546cfd32be054f9d5da7bf112839485fe5af1379a7946ee08e092d6fcbb0bd02;
+`m1-pathways-window-clippy-20261214.log` bdd86d63ddcd35c95de8f82cfd4f1163a9e4847875f99016ee916f8282ad6b0b;
+`m1-pathways-window-library-20261214.log` 128e314b8ea8c8f334a8ab17c11379b08d5247e34a322b3b3cfefe49a36edb12;
+`m1-pathways-window-build-20261214.log` 02d1f5fda9dfd4e12278633bae3e3b1d51013f4c2fe1666c55d1d2738fa2565e;
+`m1-pathways-minimal-20261214.log` 4c43076c869018327ca0bd5876bfd9e172a3db81b18cc81f5ff4094157f6f5e8.
+
+### 14.124 M1: metabolismo de regras e experimentacao ativa (2026-12-14)
+
+Referencias consultadas: consolidacao multiescala
+https://doi.org/10.1038/nn.4401; adaptive windowing
+https://doi.org/10.1137/1.9781611972771.42; Bayesian continual learning
+https://www.nature.com/articles/s41467-025-64601-w;
+memorias complementares https://doi.org/10.1016/j.neunet.2026.108774;
+query by committee https://doi.org/10.1145/130385.130417.
+Inspiracao, nao reproducao desses algoritmos ou comparacao aos artigos.
+
+`cognitive_rule_metabolism.rs`: classe fornecida de298 funcoes Booleanas
+distintas com ate2 dos8 atributos binarios, constantes e unarias.
+IDs de contexto fornecidos, ate64 contextos, sem inferencia de contexto
+livre. Cumulative acumula erros; Window mantem64 observacoes;
+Local consolida apos evidencia minima e reabre busca com5 erros entre
+16 observacoes; Recall tenta regra arquivada antes da busca integral.
+Ate4 regras historicas por contexto. Sem gradiente, professor ou corpus
+global. Aprendizagem supervisionada pelo resultado de observacao.
+Checkpoint AXRM0001 guarda regras consolidadas e arquivo associado,
+nao evidencia transitoria, estado de busca ou contadores. Restore
+valida limites e IDs. Nao integrado ao DemandRuntime ou IntegratedSession.
+
+Probe nativo `rule_metabolism_probe`:32 mundos,16 contextos/mundo,
+6 alternam entre duas leis em4 fases,6 estaveis frequentes e4 raros.
+355328 observacoes por politica/ruido, avaliacao antes da observacao
+contra lei sem ruido; 524288 consultas exaustivas apos fases e131072
+raras (subconjunto), correlacionadas. Mesmo stream por politica.
+Ruido0/2/5% injetado na observacao. Primeiro ensaio seed812387+9973*i.
+Com2%: Cumulative315372 certos/39444 errados/512 recusas,
+Window343092/11724/512, Local329388/2889/23051,
+Recall332308/2923/20097. Reserve475808/524288/524288/524288.
+Checks105887744/202010624/7201475/5076965; tempos agregados
+172.8236/298.2649/27.7949/22.8268ms. Temporizacao inclui loop de
+aprendizagem e testes de fase, exclui construcao inicial e checkpoint.
+Nao mede energia, memoria de processo ou equivalencia a LLM.
+
+Frontier: bitsets de298 hipoteses, tabela de256 mascaras de5 palavras,
+9 camadas por quantidade de erros (0..8), atualizacao por operacoes
+booleanas paralelas (45 palavras por observacao em busca).
+Consenso entre melhores e ate1 erro adicional permite resposta
+provisoria; admissao apos minimo12 observacoes (8 para regra arquivada)
+e margem de erros. Nao probabilidade calibrada. Sugestao de experimento
+entre ate256 alternativas fornecidas maximiza min(votos sim, votos nao);
+nenhum resultado do mundo entra na escolha. Novo ensaio
+seed991747+12317*i; 2% Window343080/11736/512, Recall332501/2863/19964,
+Frontier335806/2869/16653, todos524288/524288 reserve, tempos
+297.2177/22.2414/14.4111ms. Frontier333004 checks escalares e1004580
+atualizacoes de palavra, contagens de natureza diferente, nao energia.
+5% Frontier332927 certos,2802 errados,19599 recusas,
+523689/524288 reserve e131072/131072 raras.
+Checkpoint medio133.125 B (2%), inclui somente regras consolidadas;
+teste de restauracao compara respostas dessas regras.
+
+Aprendizagem ativa:512 leis por condicao, sementes6827971+19777*i,
+16 alternativas por passo, mesma lista de ofertas e ruido para ambos
+controles. Aos16 passos, leis exatas (todos256 inputs corretos)
+random/active:0%173/512,2%159/485,5%125/417; aos64:
+512/512,512/512,510/511 respectivamente. Selecao tem custo adicional
+de464160/494320/554320 verificacoes de palavras por condicao.
+Tempo total inclui construcao e avaliacoes, comparavel apenas neste
+harness. Nao evidencia de descoberta irrestrita de leis.
+
+Controle fora da classe: paridade3 variaveis nao representavel;
+primeiro teste Frontier42/256 ainda consolidadas apos128 observacoes.
+Guarded acrescenta hipotese congelada e validacao pelas16 observacoes
+posteriores, ate2 erros e margem preservada, limiar de selecao mais
+rigoroso, sem resposta provisoria. Nova reserva com paridade3/4 bits,
+256 streams por familia, seed8135471+7319*i+92719*familia.
+Frontier alguma vez consolida erroneamente246/256 e233/256;
+ao final45/256 em cada familia. Guarded0/256 e0/256 em ambos
+criterios, sem emissoes ao final. Nao garantia universal de rejeicao:
+apenas duas familias sinteticas, amostras finitas.
+Reteste dos mundos ja consumidos: Guarded com2%312560 certos,
+2847 errados,39921 recusas,524288/524288 reserve,131072/131072 raras,
+15.4307ms, checkpoint133 B; com5%306306/2671/46351,
+522496/524288 reserve. Seguranca da consolidacao melhora, cobertura
+durante aprendizagem cai. Nenhuma politica domina todos os criterios.
+QA final302 passed/0 failed/25 ignored, Clippy lib+exemplo
+all-features -D warnings, release, minimal lib check, diff-check.
+Sem suite integral, novo controle Qwen, digestao semantica, ou
+conversa livre. M1 permanece aberto e os oito gates14.120 nao fechados.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-rule-metabolism-20261214.log` dab3f150fa9ea8f5b93a05b73ba6c3a95807533426b3ebd6be33365a9d6bbf2d;
+`m1-rule-frontier-fresh-20261214.log` 66284884606a24d04bf8bec1c6f3fac7ad0e1229072e959bfff5a8dfb596820e;
+`m1-rule-guarded-20261214.log` d83e3e0bb753b41fd4a50810f72645c619c66406d8a925c113920fbbee717bc2;
+`m1-rule-guarded-clippy-final-20261214.log` 49552e42e62239f85fe08b172f47187e5455c7ab73dc224858f9e441982b2197;
+`m1-rule-guarded-library-20261214.log` fa735969830251a7a7892255590eeba8cd0f58a0924f531fd5cea00554b7ad47;
+`m1-rule-guarded-build-20261214.log` 022c9f5cf8f2a6d7410eb82eb9407c20e50b23293c24f67c7506e97bff11ce50;
+`m1-rule-guarded-minimal-20261214.log` 6d77f64dfc8c5325b90fdbe05d8be367bdd578bcccec24f275c5ffee7d03dd6e.
+
+### 14.125 M1: digestao direcional, relacoes condicionais e quadros de consulta (2026-12-14)
+
+Referencias: circuitos OV https://www.transformer-circuits.pub/2021/framework/index.html;
+Sparse Weight Decomposition https://arxiv.org/abs/2608.03913;
+MechELK https://arxiv.org/abs/2605.28825; linear relation decoding
+https://arxiv.org/abs/2308.09124; LAMA https://aclanthology.org/D19-1250/.
+Inspiracao, nao reproducao de interpretabilidade causal.
+
+Corpus LAMA ConceptNet, parquet convertido facebook/lama, SHA256
+098c8681553fb1795b74cb32b3fd9438936a7631f9d93cc3b33ad2f8f48f21ee,
+2283379 B e29774 linhas. 14887 linhas tem sujeito vazio.
+`audit-m1-directed-digestion.py`: quatro cabecas (layer7/head0,
+14/4,21/8,27/12), Qwen3-0.6B Q8_0 fixado na14.113.
+Projecao estatica E V^T O^T E_anchor^T fatorada, sem forward
+contextual, QK, softmax ou geracao. Converte a incidencias
+categoricas top32 por entrada/cabeca, tensor AXOV0001 congelado
+antes da avaliacao,11119704 B,43436 entradas,5559808 incidencias,
+6.3833s, SHA256
+52ddd308b1e3a242053ac9f25a25637864ab4ddba2a2fbffdd64dbdccf672504.
+Primeira execucao falhou por duplicacao de chave no registro;
+reteste --frozen preservou o artefato sem recalcular. 15 predicados
+com >=60 sujeitos cobertos,20 fit/20 val/ate60 test por predicado,
+888 sujeitos-testes condicionados a vocabulario (e sujeito diferente
+do objeto). Disjuncao por sujeito dentro de cada relacao, nao entre
+todas relacoes. Candidatos vocabulario completo. Top1/top5:
+vizinhanca5/11, regra anterior32/52, selecao geral27/36,
+OV dirigido24/33, OV embaralhado24/31. Resultado negativo:
+nao admite o novo tecido OV no motor. Nao prova que toda
+interpretabilidade de pesos e impossivel.
+
+`audit-m1-conditional-relations.py`: aprendizagem suplementar
+supervisionada de300 sujeitos fit, com todos os objetos anotados,
+nao digestao do Qwen. Usa somente AXTI0001 preexistente.
+Distribuicoes esparsas de campos de objetos ponderadas por
+intersecao IDF do sujeito novo com os exemplos, mistura prior,
+penalidade IDF e semelhanca direta. 36 configuracoes condicionais
+e2 controles escolhidos no dev (top1/top5); teste anterior
+reutilizado, nao reserva confirmatoria nova. Top1/top5:
+condicional56/105, selecionado57/106, prior sem sujeito48/56,
+vizinhanca5/11. Ganho sobre prior com mesmos exemplos; comparacao
+com regra anterior tambem muda uso de multiplos alvos. Programa
+10025 B SHA256 ec3535030de976a8a5f37888a2b202209b448c258ff14627b8f230b125e19117.
+189.3783s inclui controles/calibracao e avaliacao, nao latencia.
+
+`ConditionalProgram` nativo no tecido relacional, propostas
+por votacao condicional esparsa, sem LLM em execucao ou cache
+de respostas de teste. Valida duplicatas, limites e parametros.
+Pode propor candidatos sem evidencia suficiente, nao e fonte
+de fatos certificados. `conditional_relation_probe` e auditoria
+`audit-m1-conditional-native.py`: 888/888 rankings exatos em cada
+uma das duas politicas, medianas .9293/.92655ms, p95
+1.0617/1.0682ms, artefatos3122010 B, WS13451264 B, pico16662528 B,
+startup57.1126ms. Qwen controle CPU4, context4096, mesmas
+demonstracoes e predicados, raw completion uma palavra,
+45 amostras (3 por relacao, seed84391). AXON2/45 top1,5/45
+top5; Qwen6/45 top1 estrito ou primeiro termo, mediana142.9251ms,
+WS1208287232 B. Ambos fracos; LAMA aceita um conjunto incompleto
+de objetos anotados. Amostra pequena e reutilizada, nao inteligencia
+geral ou equivalencia funcional.
+
+`audit-m1-semantic-frames.py`: aprende quadros com um slot aberto
+de sujeito e marcador [mask] fornecido pelo corpus. Split global
+por sujeito via SHA256. Protocolo inicial contaminado por campos
+sem sujeito anotado na validacao, 66 regras,750/2554 exatos.
+--clean exclui14887 sem sujeito,9364 fit/2969 val/2554 test;
+221 quadros com pelo menos2 sujeitos de treino,13979 B SHA256
+bf3a9f01acca68a1c2d311df6b728fd1d17f2d14ceb9e983de9d3fe3cce2e5ec.
+873/2554 interpretacoes completas,987 emissoes,960 relacoes
+corretas, 88.45% precisao entre emissoes completas. Teste
+reutilizado apos correcao do protocolo, nao reserva independente.
+Nao parser de conversacao livre, nem recuperacao factual.
+`FrameBank` nativo em cognitive_semantic_frames.rs indexa
+prefixos/sufixos, recusa empates ambiguos, preserva slot aberto.
+Probe recebe FRAME ou ASK; ASK emite PROPOSALS (nao fatos).
+`audit-m1-semantic-native.py`:2554/2554 paridade com Python,
+mediana IPC .016ms. Intersecao dos dois testes169 consultas,
+57 parseadas e propostas,4 top1 e5 top5 com interpretacao correta.
+Cobertura insuficiente para uso factual geral. Nenhuma promocao
+ao runtime integrado, nenhuma conversa livre, medicao de energia
+ou expansao autonomamente descoberta de hipoteses nesta rodada.
+QA final304 passed/0 failed/25 ignored, Clippy all-features lib
+e exemplo, release, minimal lib check, AST e diff-check.
+Nao suite integral. M1 e os oito gates continuam abertos.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-directed-digestion-20261214.log` 0f18f5da427dc2a9f93887824d77f4777d5e323365d40208ba0d42b8709f9280;
+`m1-directed-digestion-retest-20261214.log` 645c1563fc3d52411a2638b50bfa51b1d05874cca6b87358610921b44be0b85a;
+`m1-conditional-relations-20261214.log` a4c2c6f9cb45776406d996722c0dc9d1c9018b2c22410a910fe3f16765326837;
+`m1-conditional-native-20261214.log` e3e0c02053ccc294b0894b9fd3bf3e16810a0eaab09bb3112ec3c9ea4a92f420;
+`m1-semantic-frames-retest-20261214.log` 2e4e5d9ccea3b4472a18ec7097e6bb2bd26d699103398e736ce708f94e414d92;
+`m1-semantic-frames-clean-20261214.log` f2f7b995375f1da0603365e0cc66698ad0d8d01b07fd21f239bf52dcbbec3b78;
+`m1-semantic-native-20261214.log` d17173874bc10274eb8c07d7ea4954f397e716a54671519fc9785c4192c79922;
+`m1-semantic-native-clippy-20261214.log` ab55701d6838421571d483d56f7b96c9ee9bcae9e461a5e44ce86a697cbe7d47;
+`m1-semantic-native-library-20261214.log` 7a00d8cd0068b1a185e4a8623094117a63c9e4f8f3826e73859cc6a068aa5d46;
+`m1-semantic-native-build-20261214.log` e8a28feca216f779f110bba6ff781d1f40c08480e4225a09b06dd7f3f052d3b2;
+`m1-semantic-native-minimal-20261214.log` c545b6ac457597fa5e9fd09f324adeb77dde8b2e6c990f60e95cfa56b1f1aab4.
+
+### 14.126 M1: crescimento de estruturas e relatos semanticos fundamentados (2026-12-14)
+
+Pesquisa: aprendizagem de juntas Booleanas (https://doi.org/10.1016/j.tcs.2017.12.032),
+variaveis relevantes (https://www1.cs.columbia.edu/~rocco/papers/stoc03juntas.html)
+e selecao por comprimento de descricao (https://doi.org/10.1007/s10618-022-00846-z).
+Inspiracao em busca de suportes e parcimonia, nao reproducao dos algoritmos
+dos artigos nem implementacao exata de MDL.
+
+`cognitive_structure_growth.rs`: Growth adquire tabelas de verdade a
+partir de histogramas de observacoes, procurando subconjuntos dos oito
+atributos (ate quatro relevantes, 163 mascaras incluindo vazio).
+Classe fornecida de 0--4 variaveis, nao busca irrestrita de mecanismos.
+Cada regra consolidada mascara u8+tabela u16; ate64 contextos e4
+regras arquivadas por contexto. Busca local, max1024 observacoes por
+histograma, sem gradiente ou professor. Seleciona maioria por estado,
+testa candidato congelado em observacoes seguintes; detecta drift
+por5 erros nas ultimas16 observacoes e tenta arquivo antes de nova
+busca. AXGR0001 guarda regras ativas e arquivo, nao estado transitorio.
+Primeira versao: 91/96 e84/96 fases exatas (3/4 variaveis, ruido2%).
+Otimizacao v2 encontrou falha em fluxo ordenado: variavel nao
+explorada ignorada (mascara21 em vez de149); teste unitario falhou.
+V3 exige ao menos4 observacoes de ambos valores de cada atributo
+na selecao e validacao, custo heuristico 8*erros+2^aridade, tabela
+compartilhada de projecoes64KiB, busca menos frequente apos256
+observacoes. Validacao minima32 ou64 e maxima256, tolerancia10%.
+Cobertura marginal nao prova cobertura conjunta ou validade universal.
+
+`structure_growth_probe`: 32 mundos por aridade/ruido, tres fases
+(lei, complemento, lei), 1024 observacoes por fase, 98304 por condicao;
+96 fases e24576 consultas exaustivas posteriores. Prequential contra
+lei limpa, recusas contabilizadas. Controle Guarded da14.124, Growth
+limitado2 e Growth4. Funcoes arbitrarias essenciais 2/3/4; negativo
+paridade5. Seeds iniciais793489+29711*i+1003*aridade, reserva
+--fresh 7972019+83117*i+2009*aridade. Ruido0/2/5%, mesmo stream
+por politica. Reteste v3 no stream inicial: fases exatas 3/4
+94/83,96/88,92/89 respectivamente; reserva nova96/86,96/90,96/95.
+Com2% reserva nova Guarded0/192 vs Growth4 186/192 fases exatas;
+consultas3 variaveis7840->24576/24576,4 variaveis1520->24000/24576.
+Acertos prequential4 variaveis9686->76726, erros1939->722,
+recusas86679->20856. Tempos agregados em ms 3 variaveis
+3.2895->2.0329,4 variaveis4.0367->4.7548. Duas variaveis
+Guarded94417 vs Growth4 91697 acertos, ambos96/96 fases.
+Growth4 em5% reserva nova4 variaveis95/96 fases; checkpoint
+medio22.1875 B. Negativo paridade5: nenhuma resposta emitida
+em98304 observacoes por condicao nos tres ruidos da reserva
+nova, nao garantia para toda funcao fora da classe. Custo
+negativo no stream antigo ruido5% 198.8888->31.3539ms.
+Tempo exclui inicializacao/checkpoint, nao medicao de energia.
+Restauro testado, Growth ainda separado do runtime linguistico.
+
+`FrameBank::report_query`: compoe quadros adquiridos com sujeito
+de consulta, extrai valor por prefixo/sufixo e prefere padrao
+mais especifico; recusa empate de valores. `IntegratedSession::with_frames`
+habilita Reports de observacoes textuais no escopo consultado.
+Resposta Reported inclui valor normalizado e turno bruto de origem,
+nao afirmacao de verdade; sem inferir negacao, temporalidade, ironia
+ou confiabilidade. Consulta cloze reconhecida sem relato retorna
+Unknown, nao tenta adivinhar. Le a memoria canonica atual (revisoes
+e remocoes refletidas); ate k relatos por ordem de armazenamento.
+Opt-in AXON_FRAME_PATH no probe, sem alteracao do default.
+
+`audit-m1-integrated-reports.py`: 256 consultas cloze de sujeitos
+reservados, seed621711, amostra condicionada a existencia de
+outro quadro do predicado. Observacoes sinteticas renderizadas
+com outro quadro aprendido e objeto anotado, nao fatos digeridos.
+101/256 corretas,101 emitidas,0 extracoes incorretas observadas;
+101/101 escopo, revisao e retracao. Outras155 nao emitiram relato
+estruturado; nao cobertura de conversa livre. Mediana IPC .08715ms,
+WS13033472 B, pico16175104 B. Regressoes com opt-in desligado:
+7999/7999 raciocinio,7776/7776 revisoes, restauro,4208/4208
+rankings naturais (1559 all@5). QA 306 passed/0 failed/25
+ignored, Clippy lib+2 exemplos all-features, release, minimal
+lib check, AST/diff-check. Nao suite integral de integracao,
+novo controle Qwen, digestao adicional ou medida energetica.
+M1 continua aberto.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-structure-growth-20261214.log` 97efd76f47c8144b3e2d4471695b9187fb81ff3c05a26e8a03201962afff93ea;
+`m1-growth-final-library-20261214.log` 931d62368c507cdd15f0b5f6373d45831cf64063f038e13c7fea38f7a9656c60;
+`m1-growth-v3-20261214.log` 9cf4390365ae0fb79233ce41b6ea57861372e373866994558b04a1fdf9d77cd6;
+`m1-growth-v3-fresh-20261214.log` 13296b81454cc873b617313bfd9adb91ac20d70b90a747666e6b82a165b5b1d3;
+`m1-integrated-reports-20261214.log` aac12356e514ce830f9f00ebb5dd1a560dc7ab86f79f870dbe90eea3b102cbef;
+`m1-growth-integration-20261214.log` 5fdca650e00905b96c174f7b3be36d09a9bc68fb56da1fecb1415402bd17ab98;
+`m1-growth-v3-clippy-20261214.log` 1101db21f7bcf22b513d77ab667804dab409cb0132ea0bf86814ff121d7c3df5;
+`m1-growth-v3-library-20261214.log` 54323247a4cfbffc796821d64db318eddfb3218b38d13a6889b653dd7a790c73;
+`m1-growth-v3-build-20261214.log` e8a28feca216f779f110bba6ff781d1f40c08480e4225a09b06dd7f3f052d3b2;
+`m1-growth-v3-minimal-20261214.log` 6d77f64dfc8c5325b90fdbe05d8be367bdd578bcccec24f275c5ffee7d03dd6e.
+
+### 14.127 M1: preservacao de memoria durante deriva e retomada (2026-12-14)
+
+Defeito encontrado em AXGR0001: o checkpoint omitia contextos sem regra
+ativa, mesmo quando continham regras anteriormente validadas no arquivo.
+Uma interrupcao logo apos a deteccao de deriva apagava essa memoria.
+AXGR0002 conserva esses contextos com um bit de estado dormente no byte
+de contagem; leitores novos continuam aceitando AXGR0001. O restauro
+nao reativa regras suspensas nem dispensa nova validacao prospectiva.
+O tamanho de registros ativos permanece inalterado; evidencias e tentativas
+transitorias continuam fora deste codec. O teste dedicado aprende uma lei,
+provoca deriva com cinco erros, salva/restaura durante a suspensao,
+confirma ausencia de previsao e readmite a lei por evidencia nova, com
+contagem de reuso igual a um. Tambem verifica leitura do formato anterior.
+Teste direcionado: 2/2; biblioteca all-features: 307 aprovados, zero falhas,
+25 ignorados; Clippy lib all-features com -D warnings: aprovado.
+Nao houve nova medicao de linguagem, Qwen, energia ou suite integral.
+M1 permanece aberto; ganho restrito a continuidade da memoria estrutural.
+
+### 14.128 M1: contexto semantico de conversas e referencias implicitas (2026-12-14)
+
+Retomada explicita da frente LoCoMo-Conv (14.121, f829bc9), preservando
+14.122 e seguintes. Pesquisa: Chang/Chen, *When Users Don't Ask*,
+https://aclanthology.org/2026.findings-emnlp.1289/ e
+https://github.com/MiuLab/LoCoMo-Conv; Xu/Croft, *Improving the
+Effectiveness of Information Retrieval with Local Context Analysis*,
+https://doi.org/10.1145/333135.333138. Inspiracao em contexto e associacao,
+nao reproducao dos algoritmos dos artigos.
+
+`audit-m1-implicit-memory.py`: oito politicas predefinidas, mesmas 6124
+consultas/10 conversas da14.121; 1916 de desenvolvimento em3 conversas,
+4208 em7 conversas JA CONSUMIDAS. Nenhum gold, resposta ou estilo entra
+no scorer. Variantes: baseline; conteudo sem speaker 15/35%; janela
+semantica 15/35%; associacao lexical de dois passos 10/25%; combinada.
+Selecao pelo objetivo anterior (soma recall@5 + all@5) somente no dev.
+All@5 dev: 771,759,744,791,802,756,719,741. Escolhida janela35:
+0.65*baseline +0.35*cosine normalizado de tecido digerido sobre janela
+de ate3 turnos da mesma sessao; o canal semantico contextual recebe a
+pergunta sem concatenar speaker. Sem treino novo ou execucao Qwen.
+No conjunto consumido, all@5:1559,1538,1508,1579,1611,1539,1472,1493.
+Implícitas:117->120/1052; original539->556, dialog444->466,
+counterfactual459->469. Ganho absoluto52/4208, sem prova prospectiva;
+referencias implicitas continuam gargalo. Associacao lexical e remocao
+parcial do speaker pioraram no protocolo, nao foram promovidas.
+
+`EvidenceIndex::build_contextual` e `IntegratedSession::with_contextual_memory`
+sao opt-in; mesmo limite de turnos/consulta/k e mesma invalidacao de
+cache. O default permanece identico. Probe aceita --contextual;
+integrated probe AXON_CONTEXTUAL_MEMORY=1. Teste unitario verifica
+janela sem vazamento entre sessoes, retract/rebuild, recusa e cotas.
+Rust release: 4208 consultas, todos os agregados das quatro categorias
+iguais ao experimento offline selecionado; nao foi comparada a ordem
+exata com a mesma politica Python. Mediana IPC .20755ms, P95 .35860ms;
+maior WS34578432 B, pico51245056 B. Baseline historico .1241/.1923ms,
+WS23540000 B e pico35740000 B (medicoes historicas arredondadas).
+O ganho de recuperacao tem custo real; nao promover default nem afirmar
+superioridade geral. Nenhuma nova avaliacao de resposta livre, energia,
+digestao integral ou Qwen, nem suite integral de integracao.
+QA: 308 aprovados,0 falhas,25 ignorados; Clippy all-features lib+2
+exemplos -D warnings, release conversation_memory_probe e minimal lib check.
+M1 aberto. Memoria indexada nao equivale a compreensao generalizada.
+
+Recibos SHA256 `.axon-memory/m1-natural-dialogue-20261214/`:
+`implicit-memory-v1.json` 22013b8d6d5e64e06de6ce311d26cd2073c4283e5ab7cfc6c2fde275856a24f8;
+`native-contextual-v1/records.json` 2751eb0a324ee6562658130f3ed2ee8dcbcaaf33179ef94df1ccb2b90b956ec2.
+
+### 14.129 M1: eficiencia de memoria, hipoteses concorrentes e reserva externa (2026-12-14)
+
+`cognitive_conversation_memory.rs`: postings lexicais e semanticos usam
+u16 para id de turno (limite 4096 verificado em compilacao), pesos f32
+inalterados. Acumulacao em 2048 landmarks contiguos substitui a arvore
+por consulta/documento, emitindo os mesmos indices em ordem ascendente.
+Capacidade semantica reservada pelo df; selecao parcial top-k com o mesmo
+desempate deterministico. Nenhuma quantizacao dos pesos, poda de memoria
+ou mudanca de ranking intencional. `audit-m1-memory-efficiency.py` alterna
+ordem dos executaveis antigo/novo por conversa, ambos modos. Corpus
+LoCoMo-Conv ja consumido, 4208 consultas por executavel e modo, todas
+16832 ordenacoes coincidem exatamente com os respectivos registros
+historicos. Sem ganho de acuracia atribuido a essa otimizacao.
+
+Medidas IPC (us), WS/pico em bytes, startup mediano (ms):
+
+| Modo | Mediana | P95 | WS max | Pico max | Startup |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline antigo | 122.8 | 185.5 | 23670784 | 35614720 | 71.6518 |
+| Baseline compacto | 92.9 | 141.9 | 19431424 | 30629888 | 57.7253 |
+| Contextual antigo | 201.15 | 344.9 | 34115584 | 51056640 | 109.0683 |
+| Contextual compacto | 139.65 | 220.8 | 23621632 | 38416384 | 69.2391 |
+
+Contextual: -30.6% mediana, -36.0% P95, -30.8% WS e -24.8% pico.
+Ainda mais lento que baseline compacto; nao medir energia pelo tempo.
+`Growth::observe_batch`: ate8 workers e65536 observacoes por chamada,
+preflight de64 contextos, agrupamento por id, ordem por contexto preservada,
+nenhuma dependencia entre contextos admitida nesta API. Cada worker
+processa um conjunto disjunto, reutilizando observe_cell e consolidacao;
+estado e contadores deterministas. Nao paralelismo de hipoteses
+interdependentes de um unico contexto nem autonomia geral. Teste
+unitario compara serial e 4 workers em 3 fases, cotas sem mutacao.
+`structure_growth_probe --batch`: seed18106723,32 contextos, aridades2--5,
+paridade/ruido2%, lei/complemento/lei,98304 observacoes por rodada,
+5 repeticoes por 1/2/4/8 workers. Checkpoints e Stats iguais em todas.
+Medianas9.386/9.0926/6.7662/6.5646ms; min9.0505/8.8548/5.4919/5.7771ms;
+max9.6235/9.419/9.1289/14.2801ms. 8 workers -30.1% na mediana;
+nao superioridade de pior caso. Inclui agrupamento e criacao dos threads;
+exclui geracao de entradas e serializacao. Serial padrao preservado.
+
+Reserva publica nova: LongMemEval-S cleaned (ICLR2025), artigo
+https://arxiv.org/abs/2410.10813 e repositorio
+https://github.com/xiaowu0162/LongMemEval. Dataset fixado na revisao
+98d7416c24c778c2fee6e6f3006e7a073259d48f,277383467 bytes,
+SHA256 d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442.
+`audit-m1-longmemeval.py`: piloto congelado64 perguntas nao-abstencao,
+ordenadas por SHA256 do id, sem ajuste; historicos completos incluindo
+distratores. Somente texto/role/data/ordem ao Rust; gold fora do processo.
+All@5/all@10 de sessoes representadas nos primeiros5/10 TURNOS (nao
+ranking de sessoes e nao resposta correta). Baseline49/56, contextual48/57;
+hit5 ambos62/64; zero recusas. Temporal13/16 vs14/16 de20; multi-session
+9/13 vs8/14 de17; knowledge-update6/6 vs5/6 de6. Single-session assistant
+12/12, preference3/3 e user6/6 em ambos. Nenhuma interpretacao de data
+automatizada, nova inferencia temporal ou superioridade contextual geral.
+64 questoes consumidas, 436 restantes nao avaliadas; abstencao excluida
+do piloto por desenho, nao aprovada. Arquivo publico fonte local, nao
+incluido no Git. Nenhuma inferencia Qwen durante os experimentos.
+
+QA: biblioteca all-features309 aprovados,0 falhas,25 ignorados;
+Clippy lib+exemplos memory/growth -D warnings, minimal lib check,
+release dos dois probes. Sem suite integral, nova digestao ou energia.
+M1 permanece aberto; eficiencia e paralelismo limitado avancaram,
+compreensao natural, digestao integral e autonomia ainda sem demonstracao.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-natural-dialogue-20261214/memory-efficiency-v1.json` 448f8ba2c703f559cf8483a6eb19be629b1989fb04ab97a6bf8fcac8dadc7fd4;
+`m1-longmemeval-s-pilot-v1/pilot.json` f58cddff229328e0a3fb3adfd88cd4c277187d33f90f6a7cc602e43b127f108f.
+
+### 14.130 M1: memoria temporal, exploracao ativa, circuitos de todas camadas e leitura conversacional (2026-12-14)
+
+`IntegratedSession::ask_at` e JSONL `ask_at` recebem id de observacao
+como corte inclusivo na ordem canonica. Constroem uma visao prefixada
+da memoria corrigida, reconstroem raciocinio e indice com contratos
+anteriores, sem consultar turnos futuros nem modificar cache/estado vivo.
+Revisoes e retracoes atuais aplicam-se retroativamente ao prefixo;
+nao e ledger bitemporal, interpretacao de datas ou inferencia livre.
+ID ausente/retratado -> Unknown; mesmos budgets da consulta normal.
+Corrigido reset do probe que perdia modo contextual opt-in.
+`audit-m1-temporal-prefix.py`:32 mundos, seeds731201..731232,48 eventos
+por mundo,32 consultas por etapa inicial/revisao/retracao; oraculo
+Python independente sobre entidades/locais.3072/3072 respostas/recusas
+corretas com proveniencia, isolamento de futuro/escopo, id ausente e
+imutabilidade de stats. Mediana IPC46.4us. Formas de linguagem herdadas,
+nao novos mecanismos de linguagem ou inferencia de datas.
+
+LongMemEval-S 14.129: executada a reserva congelada de406 perguntas
+nao-abstencao restantes (64 piloto anteriores;30 abstencao ainda nao
+avaliadas). Primeira tentativa interrompida pelo codec em historia com
+U+008F/U+0090; protocolo corrigido para contabilizar toda recusa sem
+limpar ou truncar entrada.17/406 recusas por politica (13 controles,
+4 limites de memoria). Sem alterar os modelos ou escolher pelo teste.
+All@5/all@10 de sessoes nos primeiros turnos: baseline274/324,
+contextual269/315, ambos hit5=368. Temporal64/77 vs61/75 de107;
+multi-session43/67 vs42/64 de104; update54/62 vs52/59 de66.
+Total piloto+reserva470:323/380 baseline e317/372 contextual.
+Resultado negativo para promocao contextual; recuperacao nao e QA.
+
+`Growth::suggest` (opt-in, apenas durante aquisicao, nao durante
+validacao ou regra ativa) seleciona entre ate256 ofertas autorizadas,
+sem receber resultado. V1 novidade+vizinhanca: seed49391219,64 mundos
+por aridade/ruido,512 passos por fase,3 fases,16 ofertas/passo. Com2%
+ruido, aridade3/4, media do primeiro acerto exaustivo ou budget
+121.70/163.65 ->192.52/215.76 passos; cobertura final192/192 ->189/192
+e192/192 ->192/192. Rejeitada como politica default.
+V2 `suggest_balanced`: minimiza contagens de padroes sobre28 pares
+de coordenadas, depois contagem do input; empate ordem da oferta.
+Reserva seed73194321, mesmo protocolo, sem ajuste do validador.
+Com2%, media passos para primeiro acerto exaustivo ou budget:
+aridade2 67.93->67.27;3 123.01->106.99;4 160.97->140.80;
+todas192/192 fases em cada modo. Com5%,3 130.91->117.71,
+4 172.18->153.47, cobertura190/192 e187/192 inalterada. Paridade5
+fora da classe:0/192 fases exatas e nenhuma emissao final em todos
+ruidos/ambas politicas, nao garantia universal. Custo computacional
+2% aridade4 7.7669->20.2212ms (inclui loop+avaliacao), negativo5
+31.1315->308.2406ms. Menos experiencias, mais CPU; opt-in, nao
+autonomia irrestrita. Nenhuma mudanca no default passivo.
+
+Digestao estatica de circuitos: Qwen3 technical report
+https://arxiv.org/abs/2505.09388, QK/OV
+https://transformer-circuits.pub/2021/framework/ e FFN key/value
+https://aclanthology.org/2021.emnlp-main.446/. Inspiracao, nao reproducao
+nem interpretabilidade causal. `audit-m1-all-layer-digestion.py` toca
+310/310 tensores GGUF fixado, inclui normas,28 camadas,448 cabecas
+QK/OV (16 Q/8 KV por camada),86016 unidades gate/up/down,512 ancoras
+aleatorias seed591883. Embedding43436/151936 linhas (vocabulario
+alfabetico anterior), nao todos os parametros do embedding. Projecoes
+estaticas dos pesos, top8 indices, contagens inteiras, sem forward
+sequencial, RoPE, atencao contextual/softmax ou geracao. Artefato
+comprimido `circuits.npz`7865459 B em19.1497s, inclui catalogo por
+cabeca/unidade e controle permutado, nenhum tensor neural original.
+MEN test novo (1000 pares,866 cobertos), fonte fixada rev
+4e8c1d740ef859b1f03cf61032422dac93ed0c5f, blob
+ab2ad616e2c7c69c5842cddb112e32febd49bb40, lida apos congelamento.
+Spearman: tecido2048 anterior .40599, ancoras512 .33314, embedding
+original .63226 (controle offline), QK .18975 (null -.03842), OV
+.22567 (null .02388), MLP .18887 (null -.03439), combinado .21727
+(null -.02056), tecido anterior+combinado .35760 (prior+null .42203).
+Existe sinal estatistico acima do controle embaralhado nos canais,
+mas nenhuma melhoria sobre tecido anterior na combinacao fixa.
+Nao promovido ao runtime. Nao digestao funcional integral Qwen.
+
+Leitura conversacional extrativa: CoQA https://aclanthology.org/Q19-1016/,
+fonte HF stanfordnlp/coqa rev0d9e9952f1ef6e5415492d3d84b5873259137e3c.
+`cognitive_span_reader.rs`: perceptron esparso32768 pesos inteiros,
+features genericas de limites de spans, formas lexicais, pergunta e
+ate2 perguntas anteriores (sem respostas-gold). Candidatos de1..12
+tokens, limite1024 tokens de contexto, proposta com offsets byte e
+margem relativa a recusa. Aprende span supervisionado ou recusa,
+nao gera texto novo; nao interpretar proposta como verdade.
+AXSR0001 131080 B, decoder validado, probe nativo. Isolado, nao
+integrado ao IntegratedSession nem promovido ao runtime default.
+`audit-m1-coqa-reader.py`: primeira tentativa detectou sobreposicao
+exata de historias train/dev antes de treinar; deduplicou por hash e
+excluiu34 historias train presentes no dev.256 historias fit3899
+perguntas,64 cal1029,96 dev oficial1535;3 epocas em cada politica,
+7911 aprendidas (exposicoes, nao exemplos unicos),3753 nao suportadas
+(inclui sim/nao),33 recusas treino. Cal escolheu limiar por F1 primario;
+teste completo preserva denominador, sem gold de turno anterior.
+Sem historico51/1535 exatos, F1 .09006,1535 emissoes,1484 erradas;
+com historico59/1535, F1 .08089,1475 emissoes,1418 erradas.
+Controle frase lexical0/1535, F1 .07947. Apenas13 respostas unknown
+gold,0/2 recuperadas. Limiar sem historico -1000000, com historico4:
+calibracao inadequada para respostas confiaveis. Medianas IPC262.3/
+324.3us, paridade de restart16/16 por politica e offsets verificados.
+Metricas primarias, nao F1 oficial multi-reference CoQA. Resultado
+REPROVADO; nenhuma promocao a conversacao natural. Sem Qwen novo
+controle ou avaliacao cega de geracao. Modelo local nao distribuido.
+
+QA:310 testes biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy lib+3 exemplos -D warnings; minimal lib check; release integrated,
+growth e span_reader; auditorias acima. Nao suite integral de integracao,
+energia ou conclusao dos gates. M1 ABERTO; M2 nao iniciado. Aumentar
+cobertura de tensores nao prova preservacao de capacidades; ganho em
+experimentos discretos nao resolve semantica/conversa aberta.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-babi-state-20261214/temporal-prefix-v1.json` f023055ad2d18bc1706512f168d8e70d41a4d1adfea8f4b2f561bf32de28a1da;
+`m1-longmemeval-s-pilot-v1/reserve.json` 0e013cb594ef5b57ab70a02ed419c7f573669fd1d6a036383e6937a3c33310bf;
+`m1-all-layer-digestion-v1/circuits.npz` f2176c3f549f83b38f150edf055a47f58efac62ce8d37cb3ffd46486b9cb15a3;
+`m1-all-layer-digestion-v1/evaluation.json` 3e075a689074a8b3aa9553109e0a51793f7a51a7ea630c84e24a09ab3419c83c;
+`m1-coqa-reader-v1/campaign.json` 54b73f8ba775905c1feb9b3402185cbb3abad6739c66db89be9ea0c4acb08a97.
+
+### 14.131 M1: digestao angular binaria, localizacao de resposta e abstencao (2026-12-14)
+
+Pesquisa: Charikar, Similarity Estimation Techniques from Rounding
+Algorithms (STOC 2002), CoQA https://aclanthology.org/Q19-1016/,
+STS https://aclanthology.org/S17-2001/ e selective QA
+https://aclanthology.org/2020.acl-main.503/. Inspiracao em hashing
+angular, contexto local e risco/cobertura, nao reproducao dos modelos.
+
+`audit-m1-angular-digestion.py`: mesmos43436 termos alfabeticos do
+tecido AXTI;512 hiperplanos gaussianos float32 seed517431, sinais
+dos produtos com embedding normalizado. Descartam-se planos e
+embeddings; AXSG0001 guarda nomes e64B de sinais/termo,3107885 B,
+congelado em4.2384s antes da leitura dos benchmarks. Nao e extracao
+de fatos, camadas contextuais ou capacidade generativa do Qwen.
+MEN dev2000 pares,1741 cobertos (259 fora do vocabulario), zero
+pares repetidos do MEN-test anterior, rev4e8c1d740ef859b1f03cf61032422dac93ed0c5f,
+blob f945ad190aeab9a88c90641b8faf4d598b7a0e4a. Spearman no mesmo
+subconjunto: AXTI .459909, AXSG .557098, embedding original .660870.
+STS-B validation1500/1500 pares com pelo menos1 palavra conhecida
+por frase; mesma cobertura para representacoes, fonte GLUE rev
+bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c, parquet SHA256
+152de7cf1fa34ee4df1c243bd209b02ade21a1d5c4fb3b7da5240f78e4000aa9.
+Spearman Jaccard lexical .637692, soma landmarks .667163,
+soma sinais .686099, soma embeddings originais .689419.
+Composicao aditiva nao distingue permutacoes de palavras e nao
+certifica negacao, implicacao, sintaxe ou semantica composicional.
+
+`AngularTissue` Rust: codec limitado4MiB, nomes alfabeticos ordenados,
+busca binaria, XOR/popcount para distancia de palavras, soma i16
+de sinais (ate256 palavras) e cosseno com acumuladores i64 para
+frases; sem professor/projecoes na operacao. OOV sem vetor -> None.
+`audit-m1-angular-native.py`:1741 distancias exatas,1500 cossenos
+com erro maximo0 contra controle inteiro Python; correlacao
+.686110 (empates/arredondamento diferem minimamente do calculo
+float offline anterior), mediana IPC23.6us, p9537.4us, mistura
+de consultas palavra/frase; sem medir energia ou RAM. Modulo
+experimental separado, ainda nao substitui o indice de memoria.
+
+Leitor V2 AXSR0002: rank por segmento, cobertura local ponderada
+pela frequencia dos termos no documento, distancia aos termos
+salientes, contexto de perguntas anteriores; candidatos nao cruzam
+limites de sentencas heuristicos. Em exemplos repetidos escolhe
+ocorrencia correta mais bem pontuada, sem gold na inferencia.
+V1 AXSR0001 continua legivel e default. Mesmos256/64 historias
+fit/cal de14.130,3899/1029 perguntas,3 epocas,7686 exposicoes
+aprendidas,3978 nao suportadas,33 recusas. Checkpoint131080 B,
+paridade de restart16/16. Reserva antes nao avaliada:403 historias,
+6428 perguntas, sem sobreposicao exata com fit/cal nem as96 historias
+anteriores; referencias primarias, nao F1 oficial multi-reference.
+V1/V2 limiar escolhido na cal por F1:1/33. Teste:
+exatos228/330, F1 .0750879/.1191293, emissoes6296/5151,
+erros emitidos6069/4839, unknown-gold52, unknown correto1/18.
+Mediana IPC472.45/946.6us (cargas nao equivalentes para inferir
+energia; outras tarefas no host). Limiar seletivo requer20 emissoes
+e80% precisao na cal; nenhum dos dois atende, ambos recusam tudo
+nessa politica. Nao promover como resposta confiavel. V2 melhora
+utilidade, ainda nao conversa livre ou compreensao generalizada.
+
+Controle Qwen pareado: `audit-m1-coqa-qwen-control.py`,32 perguntas
+selecionadas por hash da reserva CoQA ja consumida, mesmos textos e
+duas perguntas anteriores, sem respostas-gold na inferencia. Qwen
+0.6B Q8_0 local CPU4, contexto4096, max24 tokens, temperatura0.
+V1/V2/Qwen: exatos0/0/2 de32, F1 .068189/.140523/.164159;
+medianas IPC .5168/.91265/3664.9338ms, tempos historicos AXON e
+controle Qwen em sessoes diferentes, sem comparacao de energia.
+Ambos leitores AXON ainda com zero respostas exatas nessa amostra;
+Qwen pequeno tambem insuficiente. Nao equivalencia de capacidades.
+
+LongMemEval-S: `--abstention` executa30 historicos restantes,
+zero recusas de entrada,30/30 recuperacoes nao vazias em ambos
+modos. All@5/10 de sessoes de evidencia para baseline17/20,
+contextual16/20. Todos500 historicos agora cobertos no protocolo
+de recuperacao, mas abstencao de resposta nao medida nesse probe;
+evidencia recuperada nao implica resposta sustentada ou erro factual.
+
+QA:312 testes biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy lib+2 exemplos -D warnings, compilacao minima, release dos
+probes span/angular. M1 aberto. Nao suite integral/energia, digestao
+funcional integral, autonomia geral ou conversacao livre certificada.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-angular-digestion-v1/semantic.axsg` f8bd8e234e6563599db92d977179c23521251be8cba0fb93bf83c03c6b6c0487;
+`m1-angular-digestion-v1/evaluation.json` 46857e6eec06189755f05f7d442d7a628ef83dd490a6703ce4dc25b377bc3cc1;
+`m1-angular-digestion-v1/native.json` da7729357a514b83d1770a2000ad1c2dae0c07b0897d38855eb6a862b0781ec7;
+`m1-coqa-reader-v1/contextual-v2-campaign.json` 7c8c5a390957d7f55ccc4eba6366e46327765971f8936c1ff5ab64baf9712f4f;
+`m1-coqa-reader-v1/qwen-matched-v2.json` 2114fcd97d753c05ce285cc5f18264e64dcb73744dbdbc3ffba213b2a35af970;
+`m1-longmemeval-s-pilot-v1/abstention-retrieval.json` af81a6da02dd6e3ef98950e7a1be6e52d21686117f21221a12a51432dd5c4065.
+
+### 14.132 M1: inferencia textual, composicao por papeis e exploracao eficiente (2026-12-14)
+
+`cognitive_entailment.rs`: propostas probabilisticas de tres classes,
+nao consequencias certificadas. Classificador nativo,4096 vetores de3
+pesos float32, aquisicao SGD online, limites64 tokens/8192B, AXEN0001
+49161B. Controles lexical (coberturas direcionais, identidade, residuos),
+ordered (LCS, subsequencias, bigramas, polaridade explicita, ordem) e
+angular (mesmo AXSG, melhores correspondencias direcionais e alinhamento
+ponderado monotono). Nenhuma LLM no runtime. Negacao como feature nao
+significa escopo logico. Nao integrado ao banco de fatos ou resposta.
+
+SICK (Marelli et al., LREC2014; https://zenodo.org/records/2787612),
+SICK.zip217584B SHA256 da272af924399fc2de4889ed55383e38822c10d16c4a949a89d597d09a0b7912.
+HANS (McCoy/Pavlick/Linzen ACL2019 https://aclanthology.org/P19-1334/),
+repo tommccoy1/hans rev7299f6f657089ce06a0f98e7e81f8d0f5b7741ce,
+eval blob e042af242b19708d9c0256c713e873415c0b58a1,
+SHA256 c55b62feef9913070e88f38938dc2492018c945ac81f70139346472494124e79.
+`audit-m1-entailment.py`:4439 treino,495 calibracao,4906 teste SICK;
+8 epocas35512 exposicoes por politica, zero recusas. HANS30000
+inteiro, sem treino HANS nessa etapa, p(entailment) vs p(restante).
+Nenhum parse, subcase ou gold na inferencia. Restart16/16 por variante.
+SICK teste: lexical4064/4906, ordered4065, angular4084;
+pares exatos novos (4867, ignorando direcao para checar overlap)
+4031/4033/4051; pares de originais distintos de treino+cal (1130)
+932/922/925. Nao alegar independencia das sentencas individuais.
+Limiar seletivo escolhido na cal (>=20 emissoes,>=90% precisao):
+.67/.8/.8; teste lexical3278/3658, ordered2930/3182, angular3016/3266
+corretas entre emissoes (89.61/92.08/92.35%, coberturas74.56/64.86/66.57%).
+Mediana IPC SICK24.1/27.3/48.5us. HANS15141/16224/16081 de30000;
+na classe nao-entailment apenas244/1511/1321 de15000; subsequence
+5000/10000 em todos. Generalizacao insuficiente; sem promocao.
+
+Diagnostico adicional de papeis: `audit-m1-role-abstraction.py`,
+HANS train oficial30000, blob d7742467d217a174d2c342596b72d3120701f38a,
+SHA256 49245bd5fdb0b185dcbfbf48f0f16513c62ad5bc9fad0b8800dc48d6818ee5cf.
+Aprende lexico POS das folhas de parse de treino; inferencia usa apenas
+texto e identidades canonicas de variaveis entre as duas sentencas.
+Regras com>=5 exemplos unanimes. Eval HANS JA CONSUMIDA na etapa anterior;
+nenhum par textual exato se repete entre treino e eval, mas templates
+sao compartilhados. POS estrito:133 termos, raw0 emissoes, noun1543/1543,
+noun-verb2740/2740 de30000. Agrupamento posterior NN*/VB* (diagnostico
+motivado por ambiguidade de flexoes):167 termos, noun15447/15447,
+noun-verb28000/28000 com273 regras, cobertura93.33%;2000 recusas.
+Banco Python coarse35581B; nao runtime Rust. Subdivisao por seis
+familias excluidas (6000 casos): noun-verb coarse145 emissoes,0 corretas,
+5855 recusas. Assim, 100% precisao dentro de templates conhecidos
+nao prova composicao nem confiabilidade fora deles.
+
+`audit-m1-role-transfer.py`: tentativa de generalizar com learner ordered
+nativo sobre texto raw ou variaveis POS aprendidas somente de fit.
+Separacao por familias:20 treino20000,4 cal4000,6 teste6000 (HANS ja
+consumido);8 epocas160000 exposicoes por modo. Teste em familias
+conhecidas19619/19952/19952 de20000 (raw/noun/noun-verb), mas em
+familias excluidas2797/1421/787 de6000. Calibracao seletiva .88/.5/.83;
+precisao nas excluidas35.19/23.68/12.88% com4513/6000/4038 emissoes.
+Falha clara de transferencia, inclusive excesso de confianca. Nao
+promover abstracao ou classificador ao runtime como semantica confiavel.
+
+Exploracao ativa: `suggest_balanced` antes contava coincidencias nos28
+pares de bits repetidamente. Kernel C(8-popcount(x xor y),2), espectro
+Walsh normalizado escalado por4 =28 para grau0,7 grau1,1 grau2,0 demais.
+Duas transformadas inteiras calculam exatamente os256 scores, sem
+alterar desempate, evidencias ou validador. Primeiro teste falhou por
+normalizacao 1024 em vez de4; corrigido antes de benchmark. Teste
+comparou256 scores em6 histogramas (ate1024 observacoes) com todas
+projecoes diretas. `audit-m1-active-efficiency.py`:5 pares alternados
+de exe antigo/novo,24 condicoes cada (240 registros comparados),
+campos exceto tempo exatamente iguais ao controle. Medianas ativas
+ruido2%: aridade2 6.6284->7.0623ms (regressao6.55%),3 8.89->8.7865,
+4 19.9866->16.4016 (-17.94%),5 304.2907->107.876 (-64.55%).
+Aridade5 permanece fora da classe: velocidade de recusa, nao nova
+capacidade; politica ativa continua opcional e ainda custa mais que
+passiva. Sem medicao energetica.
+
+QA:314 aprovados,0 falhas,25 ignorados na biblioteca all-features;
+Clippy lib+entailment/growth -D warnings, minimal lib check, release
+dos dois probes. M1 segue aberto; nenhuma suite integral, nova
+conversa livre, digestao funcional integral ou autonomia geral.
+
+Recibos SHA256 `.axon-memory/m1-entailment-v1/`:
+`campaign.json` 4c458cd7b19c480cfbd9dd4121e4e5b265fb7a27e91fe99ab1a680777b30c840;
+`role-abstraction.json` 6c96af4a6b105072d3becaa7c1eb412b8a8a9ef51a97dd3a05f45c20b06ef98b;
+`role-abstraction-coarse.json` 9b08884317641d2dbc8689c764d7c0f7f5e66736fa8252b1f29787a03ccb3099;
+`role-transfer.json` a34c463a4f5ac0428f1b75f2a0916bd7c47aecf5b47bdbd243711be14fabda6d;
+`active-efficiency.json` 7c36fde62705406a7636ed394d9a779fdaf9182fc7c26c61ea3393d3956234ce.
+
+### 14.133 M1: continuidade integral de Growth, fronteira de cinco variaveis e grafos semanticos adquiridos (2026-12-14)
+
+Growth: novo `continuation`/`resume` preserva histogramas em aquisicao,
+hipoteses em validacao, contadores de validacao, arquivo, regra ativa,
+janela de drift e Stats, diferentemente de `checkpoint` (arquivo
+compacto de regras consolidadas). AXGC0002 com limites de72KiB e64
+contextos, campos/flags/cotas validados. AXGC0001 foi apenas formato
+local intermediario antes de ampliar tabelas para32bits; nao publicado.
+Sem WAL, autenticacao ou garantia de persistencia fisica de arquivo.
+`structure_growth_probe --continuation`: seed612837311,32 mundos por
+condicao,6144 observacoes por mundo,3 fases lei/complemento/lei,2%
+ruido, capacidades4/5 e intervalos31/127/511. 1179648 observacoes
+pareadas,16512 restauracoes, estado completo e predicoes identicos ao
+processo sem reinicio. Snapshot max1164B no teste de um contexto.
+Checkpoint compacto a cada31 ou127 observacoes: nenhuma predicao
+emitida em196608 por condicao; completo em capacidade4 180483 certas,
+317 erradas,15808 recusas; capacidade5 170012 certas,308 erradas,26288
+recusas. Intervalo511: compacto difere24/792 predicoes de4/5.
+Paridade de retomada nao significa acuracia perfeita nem continuidade
+de todos os subsistemas do AXON.
+
+Fronteira Growth: tabelas u32, maximo5 variaveis de8 entradas,32
+combinacoes por regra; AXGR0003 para capacidade5, formato AXGR0002
+inalterado ate4 e leitura AXGR0001/2 preservada. `--frontier5` seed
+817394213,64 mundos por condicao,2048 observacoes/fase,3 fases,
+tabelas aleatorias essenciais aridade4/5 e paridade6 fora da classe.
+192 fases,49152 consultas exaustivas finais por condicao. A 2% ruido,
+capacidade4/5 em leis de5:0/191 fases inteiramente certas,
+1640/49136 consultas corretas,152/16 erradas,47360/0 recusas.
+Tempo agregado no host107.3381/25.3211ms (mesmo loop e comparacao).
+Ruido0%:0/190 fases exatas;5%:0/186. Leis de4 com2%:187/192
+em ambas, com resultados identicos; leis de6 recusadas em todas as
+condicoes. Ampliacao nao prova descoberta irrestrita, nem representa
+aridade6. Artefato compacto medio28.3125B em5 variaveis/2%.
+
+COGS (Kim/Linzen EMNLP2020, https://aclanthology.org/2020.emnlp-main.731/),
+repositorio najoungkim/COGS rev165a7b669eade971fa47bf568a2e51925360fed8.
+`audit-m1-cogs-graphs.py`: treino24155 linhas (24012 sentencas com
+formas logicas e143 primitivas), dev3000, teste3000, gen21000 (21
+familias). Formas logicas supervisionam lexico e arestas na aquisicao;
+nenhuma forma logica, posicao semantica gold ou categoria de teste entra
+na inferencia. Comparador de molde global abstrai palavras por classes
+N/V/P adquiridas; variante local fatoriza fragmentos por ancora, offsets
+relativos de slots, janela literal e fronteiras. Raio1..6 e politica
+majoritaria/unanime escolhidos por acertos dev; selecionado raio6 com
+backoff e maioria. Sem gramatica linguistica predefinida, mas esquema
+de grafo, supervisao logica e priors de slots/contexto fornecidos.
+Metrica propria: igualdade de conjunto de arestas e identidades lexicais,
+nao leaderboard oficial de strings COGS. Dev molde2798/3000, local2857;
+teste2795/2854 de3000. Gen15085/17031 de21000 (71.833/81.10%);
+emissoes16443/19666 e precisao91.74/86.60%. PP recursion e CP recursion
+0->731/1000 cada; obj_pp_to_subj_pp0/1000 em ambos. Falhas de papeis
+verbais/transferencia ainda relevantes. Estruturas sinteticas inglesas,
+nao semantica geral; esta reserva agora consumida.
+`export-m1-cogs-graphs.py` congela artefato de731 formas lexicais,
+8729 fragmentos e856821B, reconstruido apenas do treino com politica
+ja escolhida no dev. `cognitive_semantic_graph.rs` GraphBank Rust
+valida cotas2MiB/128 tokens, lexico/fragmentos, offsets, recusas.
+`audit-m1-cogs-native.py` paridade exata em24000 entradas test/gen
+incluindo recusas e grafo completo; acertos2854/17031, emissoes
+2990/19666; mediana IPC19.5/20.4us, P9529.2/55.5us. Nao runtime
+default, sem Qwen no parser, sem evidencia de digestao integral.
+
+`audit-m1-cogs-realization.py`: diagnostico reverso experimental Python,
+canoniza nos por raiz e travessia por papeis, sem usar ordem original
+dos tokens; renomeacao dos IDs verificavel em cada entrada. Aprende
+992 moldes de grafo,2022 mapas morfologicos por contexto e640 mapas
+lexicais de fallback exclusivamente de24012 sentencas de treino.
+Entradas de avaliacao sao grafos gold (nao pipeline texto->texto),
+COGS ja consumido. Teste3000:2938 emissoes,2032 identicas a referencia,
+2907 roundtrips iguais pelo parser experimental. Gen21000:12119
+emissoes,7166 identicas,11407 roundtrips. Mediana6.4us no gerador
+Python (exclui canonizacao, IPC e parser). Igualdade de referencia e
+limite inferior sob multiplas verbalizacoes; roundtrip mede consistencia
+com parser imperfeito, nao correcao independente. Recusas nas familias
+recursivas e primitivas; nao conversacao livre. Nenhum modelo gerador
+promovido ao motor principal.
+
+QA:316 testes biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy lib+probes growth/graph -D warnings, compilacao minima e release
+dos probes. M1 permanece aberto: digestao funcional integral do Qwen,
+conversa aberta, autonomia geral, semantica composicional fora da
+gramatica avaliada, energia e suite integral ainda nao certificados.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-growth-continuation-v1/continuation.jsonl` f667864c2046c69e8a5875169133edc9f0fb9bd0e831b35a0a3e887d8998ec9f;
+`m1-growth-continuation-v1/frontier.jsonl` 69366ed9fc39b1feb9c1cc305399a435d838ee1ad49c7d204c5eebad3a917ad8;
+`m1-cogs-v1/graph-campaign.json` 8a24489ffa3bf07cddab0b73b9ceec5134264338d382f2a24366aad203949a53;
+`m1-cogs-v1/graphs.axcg.json` ec20563a782a01f025711dfe50510d174a22634cb784657dbc225262c84dd3b4;
+`m1-cogs-v1/native.json` 892c1e3e5ecd960d56e0b683b650d849385b84c91bee69d59990dca09e0f693b;
+`m1-cogs-v1/realization.json` c162dbe6604ae4f566ba6c5bf88c9eb251240f85f64fa964d1f8d6eb87a05ee4.
+
+### 14.134 M1: contracoes de subgrafos e generalizacao estrutural SLOG (2026-12-14)
+
+Referencias consultadas: AM parser COGS https://aclanthology.org/2022.starsem-1.4/,
+supertagging https://aclanthology.org/2023.emnlp-main.69/,
+SLOG https://aclanthology.org/2023.emnlp-main.194/ e preprint
+https://arxiv.org/abs/2604.26157 (2026). Inspiração em decomposicao
+e composicao de estruturas, nao reproducao dos modelos ou de suas metricas.
+
+`audit-m1-cogs-reduction.py`: induz padroes de contracao a partir de
+arestas nmod.* supervisionadas, fechamento de span e determinacao do
+substantivo removido; seis padroes unanimes com>=3 exemplos. Nenhuma
+palavra/relacao especifica do corpus copiada como regra manual; classe
+nmod e politica rightmost-longest fornecidas. Retem ancora e IDs dos
+nos originais, compoe arestas, interpreta nucleo reduzido e usa parser
+anterior em caso de falha. Escolha fallback vs sempre reduzir no dev:
+2863 vs2883/3000; escolheu reduzir. Teste2878/3000 vs2854 anterior;
+gen18446/21000 vs17031 (87.84% vs81.10%),20738 emissoes; recursao
+PP985/1000 vs731, CP796 vs731, objeto->sujeito PP914 vs0. COGS ja
+consumido, diagnostico; nao reserva independente. `export-m1-cogs-reduction.py`
+AXCG JSON versao2,857109B. Rust paridade24000/24000, teste mediana
+21.0us, gen22.4us, P95 gen50.6us. Primeira auditoria parou apos3000
+por variavel Python sombreada; corrigida e executada integralmente.
+
+SLOG repo bingzhilee/SLOG rev1c55df85006d58b842520c79dcb8e1b43df2836f,
+train/dev/test cogs_LF, zip gen com senha publicada no README.
+`audit-m1-slog-graphs.py` le32755 treino (183 primitivas,32572 formas
+supervisionadas),4046 dev,4046 teste,17000 gen (17 familias); nenhum
+texto exato test/gen no treino. Benchmark relacionado a COGS, nao
+dominio natural independente. Schema estendido: '?' da forma logica
+vinculado ao primeiro Who/What como constante de consulta, sem usar
+gold na inferencia. Metrica de conjunto de arestas e identidades
+lexicais (nao exact-match oficial de strings). 768 formas lexicais,
+zero recusas gold. Dev local3769, fallback3781, reduce3808 de4046;
+teste3769/3806 local/reduce. Escolha congelada antes de abrir zip gen.
+Gen local5716/17000 (12811 emissoes) -> reduce8081 (12889 emissoes).
+PP profundidades3 e5..12:802/784->1000/1000, sujeito0->923,
+objeto indireto353->1000. Q_long_mv e Q_iobj_ditransV ainda0.
+
+`audit-m1-slog-subgraphs.py` diagnostico posterior sobre SLOG consumido:
+induz subgrafos de arestas nmod relativas, fechamento dirigido com
+ancora unica; rejeita conexoes externas em nos removidos, span<=12
+tokens,<=5 nos e unanimidade>=3. 74 regras RC,6 PP. Contracao
+rightmost-longest em sequencia de IDs, recomposicao preserva papeis
+e reentrancias. Dev fallback3821/4046, reduce3870; teste3867/4046.
+Gen11450/17000 (67.35%),15598 emissoes,4148 propostas incorretas,
+1402 recusas. Centro encaixado3 e5..12 0->1000/1000 cada,
+RC sujeito0->788, RC objeto indireto192->584, Q_modified_NPs184->628.
+PP permanece1000/1000, CP917/910. RC_iobj_extracted, Q_iobj_ditransV
+e Q_long_mv permanecem0. Nao afirmar generalizacao independente V3.
+
+`export-m1-slog-subgraphs.py`: artefato versao3 de1928637B,19130
+fragmentos locais,768 formas lexicais e80 contracoes. `GraphBank`
+Rust valida conexidade da fronteira, offsets, papeis, limites, nos
+removidos, rejeita duplicatas e versoes incompatíveis; v3 teto4MiB,
+32768 regras e512 subgrafos, v1/v2 limites anteriores preservados.
+Fallback para PP/core se contracao falhar. `audit-m1-slog-native.py`:
+21046/21046 grafos/recusas identicos ao Python; teste3867,gen11450,
+mediana IPC26.3/57.4us,P9540.1/160us. Sem LLM, sem memoria de
+treino carregada na operacao, sem energia/RSS medida.
+
+`audit-m1-slog-realization.py`: inversao diagnostica Python de
+subgrafos com ancora, canonizacao por papeis, 52 padroes inversos,
+geracao por expansao recursiva e morfologia aprendida. Recebe grafos
+gold, sem palavras/ordem da referencia, prova invariancia por
+renomeacao de IDs. Controle inteiro vs composicao no gen17000:
+4850->12971 emissoes,0->1476 strings identicas,4708->12787 roundtrips
+iguais pelo parser imperfeito (consistencia, nao prova independente).
+Teste4046: emissoes3863->4011, exatas2369->1536 (regressao),
+roundtrip3777->3956. Latencia gen mediana47.8/66us Python apenas
+realizacao. Nao conversa livre, nao resposta a pergunta, nao runtime
+nativo de geracao. Nao promover nem mascarar regressao de superficie.
+
+Compatibilidade: executavel v3 reavaliou os artefatos v1 e v2 do COGS,
+48000/48000 casos em paridade com os respectivos controles, mesmos
+2854/17031 e2878/18446 acertos teste/gen. QA biblioteca316 aprovados,
+0 falhas,25 ignorados; Clippy e check
+minimo, builds release graph aprovados. M1 aberto: sem nova digestao
+funcional Qwen, ciclo de conversacao geral, autonomia/energia ou suite
+integral. Master preservada; alteracoes na branch de pesquisa.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-cogs-v1/reduction-v2.json` 621ca84b5ea4d16049a40efbdf508f2fbee137917fb13e44e4cc49ec6e5b3b69;
+`m1-cogs-v1/graphs-v2.axcg.json` 6fac62339169e2213bb91a5340e2083b71daa8562e597af75af0a7b4857392e6;
+`m1-cogs-v1/native-v2.json` 269d712ef71ba343f2ac7a09fa31c66d4a3e4be0827b53f13104c635b0eeb63a;
+`m1-cogs-v1/native-compat-v3.json` 87eb947fb3fbe8ea7100a846114f79d68dc779f4de636cba038ce57642eba050;
+`m1-cogs-v1/native-v2-compat-v3.json` abbdb2e3aa4661d6e45b4b00e8c1e5357b95e3d68a6ab5f1e4e14a54aaac4de4;
+`m1-slog-v1/graph-campaign.json` 917abd808eecf2e2490ac00a81d38072eec91180af9c84792df1ae1771823609;
+`m1-slog-v1/subgraphs-v3.json` 5820b9077ae57aba34c0521fdc70f0702f7ea112f2d25a4b19b03f8445125edf;
+`m1-slog-v1/graphs-v3.axcg.json` 1aebb9b970b3b44cdab80945ef2c006d72f7480c9a70679329019813bf83aa17;
+`m1-slog-v1/native-v3.json` 0d90fbfbdc459ab75155bfa53afac7e3ecf8c736e43453cfcd56a8941ce79758;
+`m1-slog-v1/realization-v3.json` 56f17f8aeb3ac930246988bd5ab176c3cbedfcffd359d89974a4326fa793bdb7.
+
+### 14.135 M1: vinculação de lacunas e consulta semântica ancorada em evidência (2026-12-14)
+
+Referencias: SLOG https://aclanthology.org/2023.emnlp-main.194/ e
+gap threading https://cs.union.edu/~striegnk/courses/nlp-with-prolog/html/node33.html.
+`audit-m1-slog-gap.py`: prior explicitamente fornecido para perguntas
+inglesas Who/What did ... ?, nao inducao irrestrita de sintaxe. Induz
+247 conjuntos de papeis de133 verbos das declaracoes do treino SLOG.
+Enumera posicoes depois do primeiro verbo, interpreta declaracao
+reconstruida com parser V3, testa raiz verbal unica, papeis conhecidos,
+unicidade de papel da lacuna e determinacao nominal. Mapeia IDs de
+volta ao texto original. Se nenhuma proposta unica, preserva fallback V3
+(que pode estar errado; nao e abstencao garantida). Primeira variante
+proper-name obteve13214/17000 vs11450, mas Q_dobj_ditransV caiu de249
+para0/1000. Diagnostico posterior insere sintagma nominal artificial
+para What (carrier deterministico 'baby' do lexico treino), remove
+predicado unario artificial. Nao usa posicao/forma logica gold na
+inferencia. Escolha nominal nao reduz acertos dev206/206 nem teste
+3867/4046. Gen consumido, nao novo holdout:14103/17000,15732 emissoes,
+1629 erradas,1268 recusas; Q_long_mv e Q_iobj_ditransV 1000/1000 cada,
+Q_dobj_ditransV725/1000, Q_modified_NPs805/1000; RC_iobj_extracted
+0/1000 permanece. Limitado ao dominio gramatical sintetico ingles.
+
+`export-m1-slog-gap.py`: artefato AXCG v4,1933987B, acrescenta
+5350B ao v3; frames do treino, limites4MiB,128 tokens e validacao
+do formato. `GraphBank::parse_gap` implementa a mesma operacao Rust,
+sem professor, sem modelo Python no runtime; preserva v1..v3.
+`audit-m1-slog-native.py --v4`: paridade exata21046/21046; teste
+3867/4046, gen14103/17000; mediana IPC30.9/64.8us,P9547.4/247.7us.
+`--compat-v4` verifica artefato v3 com executavel novo,21046/21046
+paridade, teste3867 e gen11450. Nao medicao de energia/RAM.
+
+`Graph::bind_unique`: consulta de grafo inteiro, identidade lexical,
+injecao de IDs, igualdade de arestas e variavel unica; ignora somente
+predicado unario noun/def da entidade solicitada. Valida nos, arestas,
+limites e ordenacao; busca com teto16384 passos, sem escolha arbitraria
+se mais de uma posicao satisfaz; nao achata escopos de oracoes nem une
+evidencias distintas. API retorna posicao da entidade e lema, nao
+verdade sobre o mundo. `semantic_graph_probe --bind` recebe texto de
+uma declaracao e uma pergunta e retorna evidencia superficial/posicao
+ou null; nenhum ouro na operacao. `audit-m1-graph-binding.py` sintetiza
+720 pares a partir de declaracoes do teste SLOG ja consumido, usando
+ouro exclusivamente na construcao/avaliacao, troca um nome retido
+para cada controle negativo. 515 alvos nominais/205 nomes proprios,
+390 theme/330 recipient. 1440 consultas:485/720 respostas corretas,
+0 erradas,235 recusas positivas,720/720 recusas negativas; mediana IPC
+84.8us. Evidencia de vinculacao restrita a grafo inteiro, nao QA livre,
+nao prova de robustez contra contradicoes gerais, nem avaliacao de
+memoria multissessao. Parser ainda pode emitir grafos incorretos.
+
+QA biblioteca317 aprovados,0 falhas,25 ignorados; Clippy e check
+minimo, build release graph. Primeiro clippy falhou por if aninhado;
+corrigido antes do build final. M1 aberto: sem nova assimilacao
+funcional do Qwen nesta rodada, sem conversacao livre, autonomia
+geral, energia ou suite integral. Alteracoes isoladas na branch de
+pesquisa, master preservada.
+
+Recibos SHA256 `.axon-memory/m1-slog-v1/`:
+`gap-v4.json` a2f6d949a3ed09635b2802ab0d6ec0bd18801dc10204a842d9f776a6bd22e904;
+`gap-v4-nominal.json` e080a4530944a9dac1f0f8657d89a69a5ed848ec6c0f5711fa59b20e12332e9e;
+`graphs-v4.axcg.json` 8279368694236b35c609e3ebcc175a2a36212578455759827eb42abc504aab37;
+`native-v4.json` 096ff71c346a262d1c59211e9d6545007d63beb348aadbb560d383e9d2a11aa9;
+`native-v3-compat-v4.json` 67b2ee9cea7b641a16b4485aeddaa72246c101dcc2a5fb3dd70968d8466d32a0;
+`graph-binding-v1.json` e72f31d29f673faad42741ae67c23134c764469fb6031b1383bff549c245165c.
+
+### 14.136 M1: memoria semantica incremental integrada e assimilacao contextual (2026-12-14)
+
+`cognitive_graph_memory.rs` deriva grafos de declaracoes da mesma
+DialogueMemory autoritativa. `IntegratedSession::with_graphs`, opt-in
+via AXON_GRAPH_PATH no probe: observa/revisa/retrata somente a entrada
+afetada; snapshot raw existente reconstruido na restauracao e ask_at;
+sem formato paralelo de verdade nem persistencia do indice derivado.
+Assinatura comutativa u64 de multiconjunto lexical sem o alvo, numero
+de nos e arestas; cada hipotese de alvo produz uma chave de tamanho
+constante. Colisao so amplia candidatos, nunca substitui a verificacao
+exata do grafo. `Graph::bind` separa ausente, unico, ambiguo, preservando
+API `bind_unique`; ambiguidade ou valores divergentes bloqueiam relato,
+inclusive fora de top-k. Sessao/autor explicitamente filtrados no caminho
+de grafo; outros caminhos mantem contratos antigos. Relatos nao sao
+verdade, nem uniao de eventos distintos. Resposta GraphReported inclui
+lema, Turn original e posicao. Limitado a declaracoes com ponto isolado,
+perguntas interpretaveis com '?' isolado e vinculo de grafo inteiro;
+parser imperfeito, sem negacao geral nem dialogo natural. Relatos com
+mesmo lema nao garantem identidade fisica; ausencia de interpretacao
+nao certifica ausencia de evidencia. Cotas raw anteriores mantidas.
+
+`audit-m1-integrated-graphs.py`: controle single-evidence consumido
+720 pares, 2160 consultas apos observe/revise/retract; conflitos,
+autor/sessao, ask_at, snapshot/restart e escala. 2682 verificacoes no
+primeiro build; mediana IPC55.2us. Reteste final2686,56.8us; escala
+65/257/1025/2049 grafos, 128 consultas por tamanho,128 verificacoes
+exatas em cada, medianas30.3/28.9/29.4/30.9us, ingestao2.59/9.14/34.94/
+71.38ms (inclui IPC), autores dos distratores filtrados. Cenario de
+chaves densas512 relatos iguais:512 verificacoes,489.5us uma consulta
+incluindo chamadas de stats; conflito posterior detectado apesar de k=1,
+revisao/retracao restauram resposta. Nao speedup contra scan equivalente;
+custo de candidatos, busca de Turn e pior caso ainda cresce. Nenhuma
+energia/RSS medida nesta campanha grafos.
+`audit-m1-integrated-session.py --graph-retention`: extensao desligada,
+7999/7999 raciocinios,7776/7776 revisoes em16 mundos, snapshot544B,
+4208/4208 rankings LoCoMo-Conv preservados, all@5 1559/4208, mediana
+IPC164.85us (retrieval, nao resposta). Controles anteriores consumidos.
+
+Assimilacao funcional experimental: inspiracao em distilacao de
+representacoes https://aclanthology.org/2022.naacl-main.169/ e
+https://aclanthology.org/2020.emnlp-main.365/; nao reproducao dos modelos.
+`audit-m1-contextual-assimilation.py` Qwen3-0.6B-Q8_0 fixado SHA
+9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031,
+llama-server local CPU4, pooling last, ativacoes finais de1024 dimensoes
+obtidas por forward real,1709 frases. SICK TRAIN1536 frases unicas,
+TEST173 frases/119 pares sem frase identica a qualquer TRAIN;
+SICK ja consumido em outras campanhas. PCA64 centrada ajustada somente
+no treino, regressao ridge lambda0.5 sobre2048 bins FNV unigramas/bigramas
+assinados e normalizados, pesos int8. Sem rótulos humanos no fit;
+modelo do aluno nao armazena frases nem executa professor. Artefato
+AXCT0001 de131120B, extracao real~248s incluindo startup/fit;
+fit ridge+quantizacao0.132s exclui PCA e extracao. Alinhamento medio
+vetorial0.626836; Spearman similaridade aluno/professor projetado
+0.746802 vs controle lexical0.652397; gold SICK professor integral
+0.452008, projetado0.442284, aluno0.502527, lexical0.518169. Transferencia
+parcial de geometria, nao preservacao funcional integral. `ContextualTissue`
+Rust: soma inteira esparsa, escala global cancela no cosseno; 8192 bytes,
+256 tokens ASCII, artefato de dimensoes fixas e validacao de cotas;
+hash externo verificado pela auditoria. `audit-m1-contextual-native.py`
+119 pares, erro max2.134e-7 contra Python, IPC mediana14.4us/P9518.2us.
+Nao integrado ao caminho de respostas; representacao rasa e limitada.
+
+`audit-m1-contextual-external.py` STS12 mteb/sts12-sts rev
+3a51344839ec620dd3b753e0945bdf6c7e37af3e, test.jsonl.gz118060B,
+3108 pares; excluidos561 por qualquer frase normalizada coincidente
+com SICK completo ou STS-B validation anterior. 2547 restantes,
+0 recusas, mediana IPC20.0us. Spearman gold aluno0.365418 vs
+lexical0.409940. Resultado negativo em reserva externa, sem ajuste;
+nao promover. Pretraining overlap do Qwen e demais fontes historicas
+nao excluido. Fonte https://huggingface.co/datasets/mteb/sts12-sts.
+
+`audit-m1-contextual-hybrid.py`: diagnostico posterior Python usando
+mesmas ativacoes em cache e tecido angular AXSG0001 anterior. Calibra
+familia usando256 frases TRAIN reservadas (1280 fit), pares aleatorios
+seed438192 e geometria do professor, nao gold. Spearman calib hashed
+0.520213, angular0.528933, ordered0.560079, hybrid0.624759; escolhido
+hybrid: concatenacao hashed2048, angular512, metades posicionais e
+produto elemento a elemento de vizinhos1536. Refit1536, int8 262144B
+de pesos (requer tambem tecido angular3.11MB). SICK aluno/professor
+0.746802->0.824412, gold0.502527->0.498989; STS12 consumido
+0.365391->0.472984 vs lexical0.410015 e angular estatico0.522921.
+Melhora fidelidade, mas nao supera melhor baseline semantico;
+nao promove, nao runtime nativo hybrid, nao teste independente.
+
+QA biblioteca318 aprovados,0 falhas,25 ignorados; Clippy lib/probes
+integrated_session e contextual_tissue -D warnings, check minimo,
+build release ambos. M1 aberto: memoria de grafo integrada e
+transferencia contextual parcial mensuravel; falta generalizacao
+aberta, assimilacao integral, geracao/dialogo livre, autonomia geral,
+energia e suite integral. Master preservada, branch pesquisa.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-slog-v1/integrated-graphs-v1.json` 1b0a90a50b4ccff652c0368181e9e57b2d1db8bbf16981cf4e44e0d0a6b39780;
+`m1-slog-v1/integrated-graphs-v1-retest.json` af25ad6e41ae69d38e281de24f2eafac1fa2a2e32daa437efe4922c84ca959fd;
+`m1-contextual-assimilation-v1/teacher.npz` de551bed09d2497fcebb8e331848ec5f185514539b9b3ee225c6954a85fe4aeb;
+`m1-contextual-assimilation-v1/student.axct` 3602c81845917b49e582c5212bcef5b8d7b4200127652745355b39d1598159a0;
+`m1-contextual-assimilation-v1/campaign.json` e3c3dbc0c1046d80e276af4e33a0fa37675772237a5d37bc2b1c638f7992fe75;
+`m1-contextual-assimilation-v1/native.json` 9a6f22d6066fe8dd0709c9d34d3fbb965f1d2ae78799bc6ac63d7b762080fa08;
+`m1-contextual-assimilation-v1/sts12-test.jsonl.gz` 948c9e948049722ea0772c5594d9e9d8f9bdae517bda705375f19f1876a0387a;
+`m1-contextual-assimilation-v1/external-sts12.json` 65cfa90495f4d3f803a8b39ab907251c87238a0d89ee15cdfa4e1bd970eec92f;
+`m1-contextual-assimilation-v1/hybrid-diagnostic.json` 955ad867a30579216a2f387e80ca819b3704dcbf8d687b420241060855b323c1.
+
+### 14.137 M1: frentes simultaneas de realizacao, memoria e descoberta algebrica (2026-12-14)
+
+Realizacao nativa: `export-m1-realization.py` congela o conhecimento
+do gerador Python anterior (somente treino SLOG), 2494 moldes,2328
+mapas morfologicos,643 fallbacks,52 inversoes de contracoes,677263B.
+`cognitive_realization.rs`: ordenacao canonica por raiz/papeis, contracao
+de subgrafos fechados e expansao recursiva, IDs independentes da ordem
+superficial, cobertura de todos os nos, rejeicao de ambiguidades e
+cotas128 tokens/2048 arestas/4MiB de artefato. Nenhum LLM em operacao.
+Inspiracao composicional: https://aclanthology.org/2022.starsem-1.4/
+e https://arxiv.org/abs/2202.11937; nao reproducao dos AM parsers.
+`audit-m1-native-realization.py` paridade21046/21046 com Python,680
+renomeacoes testadas. Gold graph->texto: teste4046,4011 emissoes,
+1536 strings identicas,3956 roundtrips; gen17000,12971 emissoes,
+1476 identicas,12787 roundtrips. IPC mediana39.6/79.7us, P9592.6/277.9us.
+Novo pipeline texto->parser V4->realizador->parser, sem gold em
+operacao: teste4011 emissoes,3838 grafo gold recuperado; gen11963
+emissoes,10964 gold recuperado (64.49% de17000),999 incorretas.
+COGS/SLOG consumidos; avaliacao diagnostica, nao conversa livre.
+
+Memoria: `GraphMemory` normaliza apenas ponto/interrogacao terminal,
+preserva posicoes de tokens semanticos e raw original. Memo por consulta
+de BindingResult para grafos identicos (igualdade estrutural completa,
+nao hash), preserva todas as fontes, escopo e conflitos. Sem cache
+persistente de respostas. `audit-m1-integrated-graphs.py --dedup`:
+2688 verificacoes, incluida revisao de pontuacao natural. Bucket512
+relatos identicos 512->1 vinculacoes exatas; caso denso de241.3us vs
+489.5us na campanha anterior (uma amostra cada, carga nao controlada;
+nao speedup confirmado). Escala seletiva65/257/1025/2049, medianas
+29.9/29.2/28.6/29.85us, uma vinculacao/consulta. Mediana geral77.7us
+vs56.8us anterior (regressao observada sob carga concorrente, nao
+comparacao pareada). Custo de percorrer fontes ainda linear no bucket.
+
+Autonomia: `cognitive_parity_growth.rs` especialista de leis afins
+GF(2) em16 entradas. Walsh-Hadamard sobre histograma assinado de65536
+posicoes (256KiB por aprendiz), fit256 observacoes, margem de
+correlacao e validacao separada128 observacoes, drift10 erros/32,
+arquivo4 leis. AXPG0001 snapshot esparso completo inclui histograma
+de aquisicao, trial, janela de drift, arquivo e contadores; restore
+valida cotas e consistencia. Nao generaliza toda funcao booleana de16
+variaveis, apenas paridade+offset; complementa tabelas Growth ate5.
+Referencia de contexto sobre LPN: https://www.sciencedirect.com/science/article/pii/S0304397521002516.
+`structure_growth_probe --parity16`: seed813679127,32 mundos por
+condicao,3072 observacoes por mundo, lei/complemento/lei, ruido
+0/2/5%,6/12/16 variaveis essenciais e controle quadratico (mesma lei
+fixa fora da classe). 1179648 observacoes em cada stream pareado,
+10368 retomadas com identidade exata de snapshot e predicao prefeedback.
+Verificacao final exaustiva65536 entradas/fase. 0/2%:96/96 fases
+exatas em cada aridade;5%:95/94/95 de96. Total860/864 fases afins
+exatas,4 recusadas,0 predicoes finais incorretas; 288/288 fases
+quadraticas recusadas,0 falsas admissoes finais. Snapshot max1089B.
+Reuso do arquivo por redescoberta, nao reativacao acelerada. Predicoes
+durante drift podem errar; nao foi medida acuracia prequential aqui.
+Tempo agregado~109-147ms/condicao afim inclui dois streams, snapshots
+e verificacao final; nao latencia isolada nem ganho frente a outra
+representacao. Especialista experimental, nao roteamento autonomo geral.
+
+Assimilacao comportamental: `audit-m1-teacher-decisions.py` usa
+Qwen3-0.6B Q8_0 real local CPU4, decisao A/B de entailment com
+gramatica, HANS ja consumido. Seed817331 seleciona96 exemplos treino
+em24 familias e24 teste em6 familias disjuntas. Ridge9 features
+lexicais, fit apenas rotulos do professor. Controle prompt cru:
+professor emite sempre entailment120/120, acertos52/96 treino e8/24
+teste, aluno8/24, acordo24/24 trivial; majority non-entailment16/24
+no teste. Mediana professor176.2ms. Resultado negativo, nao promove.
+
+Recibos SHA256 `.axon-memory/`:
+`m1-slog-v1/realizer.axrl.json` 28a544ef4b4cf5291eb85ed90d07c7cd8d627394e7a103835ee2946f807c932b;
+`m1-slog-v1/native-realization-v1.json` 5155eec7a77b430b478fc05a1b6d3614a3b964d96417e4206b80a25d851945c8;
+`m1-slog-v1/integrated-graphs-v1-dedup.json` 08e064518308bad167e1a5e4da168a723188dc585046f20ed8e7840f625681c3;
+`m1-parity-growth-v1/campaign.jsonl` 8184d5822aeb4d9d4dc1118b1b478fe1d1a8ded6716a04d1a19794a527c719e3;
+`m1-teacher-decisions-v1/campaign.json` 0aaecf0d9cbc27882017b3fbff6b9feca86e640b999797ccbe3c1367f26bafe5;
+`m1-teacher-decisions-v1/campaign-calibrated.json` bd6a48e6e2be05e1a5b03a782ff04d5a8fd3151e32c55d56f09cfaa650599d4f;
+`m1-teacher-decisions-v1/null-controls.json` fa034d0284d1f7d25d28ccf0bdac916d686aabcbe6dd7ce34dd284862d3c1572;
+`m1-slog-v1/checked-realization-v1.json` 0c1cc3ec187efab289f38531bd1bf6e2e1fc7360b2532a1bce1e0eed00888bfa.
+
+Realizacao verificada: `Realizer::realize_checked` e `paraphrase` exigem
+que o parser V4 recupere o grafo canonico completo com identidades
+lexicais. `IntegratedSession::with_realizer`/`reformulate_report` e
+AXON_REALIZER_PATH opt-in; consulta observacao existente por ID/escopo/
+autor, sem introduzir fato sintetico no armazenamento. Nove testes
+de revisao, isolamento, snapshot, retracao/reset. `audit-m1-checked-realization.py`
+teste4011 emissoes/3838 certas/173 erradas, gen11934/10964/970;
+29 emissoes incorretas adicionais recusadas sem perder acertos gen.
+Mediana IPC54.5/121.9us,P95104.3/383.2us. Grafo inicial pode estar
+errado: consistencia interna nao certifica semantica, nem responde
+em conversacao aberta. Novo caminho experimental e explicito.
+
+Diagnostico professor calibrado: chat nao-thinking, quatro demos
+balanceadas de familias de treino, alternancia de codigos A/B,
+mesmos120 exemplos consumidos. Professor48/96 treino,12/24 teste,
+aluno22/24, acordo10/24, mediana professor1143.46ms. `audit-m1-teacher-null.py`:
+controle supervisao gold4/24, maioria16/24,1024 permutacoes de rotulos
+do professor mediana12, P9520, max23, dez>=22. Amostra pequena, resultado
+pos-hoc, baixa fidelidade, familia/ordem/viés de prompt possiveis;
+nao promover como compreensao ou digestao, nem generalizacao certificada.
+
+QA final biblioteca319 aprovados,0 falhas,25 ignorados, Clippy
+lib/probes growth/integrated/realization -D warnings, check minimo,
+release dos tres probes, AST Python e diff check. M1 continua aberto:
+avaliacao semantica independente ampla, conversa aberta, assimilacao
+funcional integral, autonomia geral, energia e suite integral. Codigo
+na branch de pesquisa, master preservada.
+
+### 14.138 M1 — recuperação de leis e composição de relativas (2026-12-14)
+
+`ParityGrowth` conserva um histograma esparso durante a aquisição e aloca
+os 256 KiB da transformada apenas no ajuste. Uma lei arquivada precisa vencer
+as demais em 48 observações e passar por validação em outras 64. Se a
+hipótese falhar, as observações continuam disponíveis para descobrir outra
+lei. O checkpoint v2 registra a validação em curso. Estados representáveis no
+formato AXPG0001 mantêm a codificação anterior.
+
+O auditor executou cinco repetições alternadas por implementação e condição,
+240 medições com os mesmos fluxos para `147f31f` e o candidato. Nos mundos novos
+com a lei intermediária sorteada, as fases afins exatas passaram de 863/864
+para 864/864. A mediana por condição para recuperar a lei recorrente caiu de
+393,5–404 para 122–132 observações, incluindo a detecção da mudança. Em ambas
+as sementes, nenhuma fase quadrática do controle recebeu resposta final.
+A mediana das razões de tempo das 24 condições foi 3,58×. Os tempos incluem
+observações, retomadas e verificação exaustiva do domínio de 16 bits.
+Referência sobre aprendizagem com mudanças de regime. [Elwell e Polikar](https://pubmed.ncbi.nlm.nih.gov/21824845/)
+
+`GraphBank` codifica os contextos em chaves inteiras ao carregar os artefatos
+existentes. O parser recompõe cláusulas relativas que compartilham um nó com
+a oração principal. As operações de reconstrução do inglês são fornecidas.
+Os quadros verbais, fragmentos e moldes reutilizados foram adquiridos no treino
+original. O realizador recompõe a superfície e confere a estrutura e as
+identidades lexicais ao reinterpretar. A execução local usa apenas o AXON.
+
+No diagnóstico SLOG já consumido, o candidato corrigiu 1.273 grafos de
+generalização sem perder nenhum acerto anterior. O teste manteve 3.867/4.046
+grafos exatos. As versões 1 e 2 do banco COGS preservaram 48.000 previsões
+idênticas ao controle. [SLOG](https://aclanthology.org/2023.emnlp-main.194/)
+
+| Generalização SLOG | `147f31f` | Candidato |
+| --- | ---: | ---: |
+| Grafos exatos | 14.103/17.000 | 15.376/17.000 |
+| Significados corretos após interpretar, realizar e reinterpretar | 10.964/17.000 | 12.193/17.000 |
+| `RC_iobj_extracted` | 0/1.000 | 1.000/1.000 |
+| `RC_modif_iobj` | 584/1.000 | 854/1.000 |
+| P95 do parser por IPC | 244,2 µs | 135,2 µs |
+| P95 da realização verificada por IPC | 439,3 µs | 296,1 µs |
+
+Em 128 recombinações derivadas do SLOG, as relativas foram movidas para o
+sujeito e usadas em perguntas sobre o relato completo. O controle ficou com
+0/128 e o candidato com 128/128 em cada uma das três verificações de grafo,
+realização verificada e resposta. A sessão integrada acertou os mesmos
+128 vínculos com proveniência, além de 256 verificações de isolamento,
+256 de revisão e retração e 8 restaurações de snapshot. As recombinações
+mantêm a autoria e o domínio sintético do SLOG.
+
+O piloto com Qwen usa 72 frases do mesmo diagnóstico com o verbo marcado,
+quatro opções balanceadas por posição e 24 itens por família. O Qwen3-0.6B
+Q8_0 local rodou em CPU com quatro threads. O controle inicial repetiu a
+letra A e obteve 18/72. O controle com duas demonstrações e resposta pela
+palavra obteve 34/72, com 72 respostas. No recorte de 24 casos com raciocínio,
+a recontagem posterior creditou nove respostas conclusivas e seis acertos.
+Cinco gerações atingiram a cota de 256 tokens. O segundo incremento do AXON
+usou o diagnóstico de erros da primeira comparação. [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
+
+| Seleção do destinatário | `147f31f` | AXON após os dois incrementos | Qwen por palavra |
+| --- | ---: | ---: | ---: |
+| Relativa com destinatário extraído | 0/24 | 24/24 | 9/24 |
+| Destinatário com modificador preposicional | 24/24 | 24/24 | 11/24 |
+| Destinatário com modificador relativo | 11/24 | 24/24 | 14/24 |
+| Total | 35/72 | 72/72 | 34/72 |
+
+O contador cumulativo `Energy` do pacote Intel `RAPL_Package0_PKG` foi lido
+na mesma máquina, com os três processos já carregados. Três rodadas em
+ordens alternadas mediram 72 consultas por bloco Qwen e 147.456 por bloco
+AXON para dar resolução à leitura. As medianas foram 395.308 unidades
+por consulta no AXON anterior, 395.712 no candidato e 4.451.879.784 no
+Qwen. O Qwen registrou cerca de 11.250× mais unidades por consulta nesse
+piloto. A diferença por consulta entre as duas versões do AXON ficou dentro
+da variação entre rodadas. A melhora de acurácia reduziu em cerca de 51% a
+mediana estimada por resposta correta frente ao AXON anterior. A métrica
+é do pacote do processador na janela de execução, em unidades do contador.
+O AXON usou IPC e o Qwen respondeu pelo servidor HTTP local.
+
+Na biblioteca com todas as features, passaram 321 testes e 25 ficaram
+ignorados. Clippy com `-D warnings` na biblioteca e nos quatro probes alterados
+ou exercitados. `cargo check --no-default-features --lib` aprovado.
+A suíte completa no Windows aprovou 845 testes em 110 suítes e manteve 25
+ignorados. A reexecução acrescentou o PowerShell 7.6.11 portátil ao PATH
+do processo de teste para exercitar o conversor OWN-PT.
+M1 segue aberto. Faltam uma reserva ampla com autores independentes,
+conversação aberta, assimilação funcional integral e autonomia geral.
+
+Recibos SHA256 disponíveis no diretório `.axon-memory/`.
+
+- `m1-parity-recall-v2/parity.json` `551253165a6048619cd835f22e3ee1ddf34211c64a420969559ac814ea84a7f5`
+- `m1-semantic-frontier-v2/graphs.json` `a8a75b924476a2617f59536900371aa21ac7db4c3ffbc21e6468bd8d5b637ca9`
+- `m1-relative-transfer-v1/results.json` `1191656b99ca23fa859ee2f2b948b075f74c11e06e6ed08f7d435ec4b1cef2a9`
+- `m1-relative-session-v1/integrated.json` `2e01f3adc4eede44bda110c0b0be26a8f81642e7ca41d6785ea4e2afed79a07f`
+- `m1-recipient-control-v2/summary.json` `e731d9541d5b33e02d476bb1d240cf871f9223860b1a1c9ac557bfb89d396e8f`
+- `m1-recipient-thinking-rescore-v1/rescored.json` `a8f08fdf3537fdc1bcd5a070cd85453dbfa61118bc40f9cdb42136e970ae3b25`
+- `m1-semantic-frontier-v2/recipient-replay.json` `3f20978e9014c2602249df16fe23faabeca1218524b1b1b8e53ce5cff28c01d6`
+- `m1-recipient-package-energy-v1/energy.json` `d909919ff26dbed96564e1b3f8046da5be84902ebdd337543c085ca6f8f1b587`
+- `m1-frontier-full-qa-final-20261214.log` `4929d0badb00f799049a7998363e1846ab3becbefba0e8bdbad09f80c41fc909`
+
+### 14.139 M1 — arbitragem de evidências, leitura e investigação entre contextos (2026-12-14)
+
+A sessão integrada passa a oferecer arbitragem opt-in. Quadros, grafos e
+derivação consultam a mesma memória. A modalidade reconhecida sem evidência
+permite outra interpretação estruturada. Valores distintos geram
+`Clarification`. Os quadros examinam todos os relatos autorizados antes de
+aplicar top-k. Grafos e quadros respeitam o autor solicitado, e a derivação
+usa um estado composto por autores compatíveis com o filtro. O caminho
+anterior é o default e sua retenção é auditada separadamente.
+
+`AXON_EVIDENCE_ARBITRATION=1` ativa a arbitragem no probe.
+`AXON_SPAN_READER_PATH` e `AXON_SPAN_MIN_MARGIN` habilitam o leitor e
+aplicam o limiar ao candidato extrativo. Um `SpanCandidate` contém texto
+literal, intervalo em bytes e a observação que o sustenta. Até oito turnos
+recuperados são examinados. Candidatos com trechos diferentes geram
+esclarecimento. O histórico opcional de perguntas é uma entrada do leitor
+e fica fora do armazenamento de observações. O limiar pontua uma proposta,
+com a precisão medida na auditoria.
+
+`DialogueMemory` mantém o índice derivado de posições por identificador de
+turno. A manutenção acompanha anexação, retratação, restauração e visões
+filtradas. Revisão, busca de proveniência e localização de um corte histórico
+usam a posição indexada. O snapshot mantém o formato anterior. A retração
+atualiza as posições que mudaram. A medição de ganho isolado do novo índice
+fica pendente.
+
+`audit-m1-evidence-arbitration.py` passou 15 verificações de conflitos além
+de top-1, fonte, escopo, corte histórico, bytes UTF-8, correção, retração e
+restauração. O reteste integrado legado preservou 7.999/7.999 respostas,
+7.776/7.776 verificações após mudanças e os 4.208 rankings LoCoMo-Conv
+(1.559 com todas as evidências em top-5). São controles já consumidos.
+O reteste de relativas na sessão manteve 128/128 respostas, 256 verificações
+de isolamento, 256 de mutação e oito restaurações.
+
+#### Leitura conversacional
+
+`AXSR0003` adiciona formas reduzidas de palavras, distância a âncoras e
+limites de sentença. O leitor conserva o teto de 131.080 bytes do artefato.
+O treino usa 256 histórias CoQA em três épocas e a calibração usa outras 64.
+Os dois leitores receberam o mesmo orçamento de dados. O checkpoint AXSR0003
+permanece experimental.
+
+No CoQA já consumido, 6.428 perguntas, V2/V3 obtiveram 330/404 respostas
+exatas e F1 0,1191/0,1323. No modo de utilidade, respostas erradas aumentaram
+de 4.839 para 5.300 enquanto emissões subiram de 5.151 para 5.698.
+
+Amostra externa QuAC v0.2, 64 perguntas respondíveis e 64 em que pelo menos
+metade das referências recusam, com até quatro itens por artigo em cada estrato e escolha por
+hash. Excluídos títulos coincidentes com SQuAD em português e passagens com
+igualdade normalizada às histórias CoQA. Todos recebem as duas perguntas
+anteriores, sem as respostas anteriores. O placar usa F1 e exatidão contra
+múltiplas referências, com a recusa normalizada como `unknown`. O QuAC
+segue o protocolo de amostragem desta campanha. [QuAC](https://quac.ai/)
+
+| QuAC, 128 perguntas | Exatas | F1 | Exatas dentre 64 respondíveis | Recusas corretas |
+| --- | ---: | ---: | ---: | ---: |
+| AXON V2 | 13 | 0,1508 | 0 | 13 |
+| AXON V3 | 10 | 0,1348 | 1 | 9 |
+| Qwen3-0.6B Q8_0 | 41 | 0,4094 | 1 | 40 |
+
+O Qwen rodou localmente em CPU4, temperatura zero, contexto 4096 e
+limite de 36 tokens. O primeiro processo excedeu o timeout durante a
+compilação Rust. A campanha retomada reutilizou 18 conclusões de CoQA
+com o mesmo manifesto de dados e prompt. No recorte CoQA32, exatos/F1
+foram 0/0,1405 no V2, 1/0,1548 no V3 e 0/0,1051 no Qwen com o prompt
+desta rodada. O prompt histórico produziu 2/32 e F1 0,1642, uma comparação
+de outra configuração. As latências entre processos foram colhidas em
+cargas diferentes. Na política seletiva de precisão, ambos os leitores
+recusaram todos os 128 itens QuAC. O resultado de 64/128 nesse modo é o
+controle que sempre recusa. O V3 permanece experimental por perda externa.
+
+#### Investigação e digestão
+
+`Metabolism::choose_experiment` seleciona uma intervenção autorizada
+entre contextos por `a*b/((a+b)^2*custo)`, usando contagens das
+hipóteses nos dois resultados possíveis. Exclui contextos estáveis ou em
+validação, ofertas sem separação e contextos que excederiam a capacidade.
+O host fornece as escolhas e custos e só devolve o resultado depois da
+seleção. O ensaio usa as mesmas 128 sementes, seis contextos por mundo,
+custos de 1 a 6 e uma corrente passiva comum aos três controles.
+
+| Ruído | Rodízio | Menor custo | Informação por custo | Custo rodízio / informação por custo |
+| --- | ---: | ---: | ---: | ---: |
+| 0% | 710/768 | 715/768 | 768/768 | 24.399 / 20.095 |
+| 2% | 680/768 | 694/768 | 763/768 | 24.481 / 21.143 |
+| 5% | 606/768 | 655/768 | 743/768 | 24.546 / 22.712 |
+
+Verificação exaustiva com 256 entradas por lei. O planejador levou
+30–34 ms por condição, contra 16–17 ms do rodízio, e gastou menos unidades
+de intervenção em todos os casos. O custo definido no simulador e o tempo de
+CPU medem coisas diferentes. O ensaio se limita a contextos e classe
+booleana previamente fornecidos.
+
+`audit-m1-contextual-contrast.py` usa as ativações Qwen já congeladas de
+1.536 frases SICK de treino para preservar diferenças locais entre frases
+próximas. O treino recebe diferenças de vetores do professor em adição às
+representações individuais. O controle usa pares aleatórios, mesma cota e
+mesmo formato AXCT. Inferência pelo probe Rust com artefatos de 131.120 bytes.
+Spearman aluno/professor em SICK passou de 0,74680 a 0,75288 (aleatório
+0,74941). No STS12 já consumido, 2.547 pares, Spearman com o gold passou de
+0,36542 a 0,37591 (aleatório 0,37437, lexical direto 0,40994).
+O extrator permanece experimental. A tarefa mede transferência parcial de
+geometria contextual.
+
+M1 segue aberto sob `evals/protocols/m1-completion-v1.json`. A reserva externa
+expôs a falha em leitura de respostas abertas. Conversação livre, integração
+com tarefas de dados em linguagem de novos autores, digestão funcional
+integral e autonomia geral seguem como objetivos distintos.
+
+Recibos SHA256 sob `.axon-memory/`.
+
+- `m1-evidence-arbitration-final/results.json` `cf610a476604d350b27150a987a1a6a159ee6b62b08711f24bcdbb95746aae99`
+- `m1-reader-frontier-v2/manifest.json` `f60e53c2eca47d12b94c00b7a8ecf97b74c72f789d73fd4ba4b45ff95a81cd9c`
+- `m1-multi-context-experiments-v1.jsonl` `e6996b3fb57a43f5017d93b329daa44f0b3eb8c46a70623166344261415ab8fd`
+- `m1-contextual-contrast-v1/results.json` `d7d9505db40382471a9780fe264a79c61db6b05f419c33cef085f20f0373706f`
+
+### 14.140 M1 — plano P0: reservas externas, alinhamento e seleção de caminhos (2026-12-14)
+
+O plano estratégico entregue pelo usuário em 14/12 passa a orientar a
+execução: congelar protocolos/reservas, integrar ciclo e hipóteses, unificar
+memória/evidências, generalizar semântica, reformular leitura, aprofundar
+digestão funcional, integrar geração e tarefas fundamentadas; depois
+plasticidade, adaptação, eficiência e auditoria integral do M1. P2 e M2
+continuam condicionados aos marcos originais. Metas de engenharia em tarefas
+equivalentes: latência e throughput 10x, RAM 5x menor, energia por resposta
+correta 10x menor, retenção integral, zero dependência operacional de LLM.
+São metas, não resultados. Nenhuma redução do contrato de M1.
+SHA256 de `evals/protocols/m1-completion-v1.json` inalterado:
+46f64ac925b77f4bc3a7ef7e25bdac0d3fd0a3748dc555721fcb9df1dfbb3cb7.
+
+Frente isolada `research/axon-p0-semantic-reserve-20261214`, base a09e1a4.
+Outra rodada no worktree anterior possuía alterações não commitadas de
+arbitragem, leitor, metabolismo e memória; não foram sobrescritas, incluídas
+ou reivindicadas nesta frente. Esta entrega atua em P0.01/P0.04 e no
+diagnóstico de seleção P0.02; não conclui a unificação do ciclo cognitivo.
+
+#### Alinhamento de contrastes semânticos
+
+`cognitive_entailment::Mode::Aligned` reutiliza o aprendiz e acrescenta
+alinhamento de identidades lexicais únicas, permutação de posições relativas,
+inversões, deslocamentos, blocos coerentes, conservação de vizinhos e
+características aprendidas de contexto. Tokens repetidos não recebem
+correspondência arbitrária. A arquitetura mantém 4.096 posições x três
+pesos, limite64 palavras/8.192 bytes, checkpoint AXEN0001 de49.161B;
+modo3 novo, modos0..2 inalterados. O probe rejeita modo incompatível
+com checkpoint. Não há classificação por regra fixa de troca de palavras.
+O significado das classes pertence à campanha: 0 equivalente, 1 não
+equivalente, 2 não utilizada/recusa; não confundir não equivalência
+com contradição lógica. Não substituir um checkpoint NLI por este modelo.
+
+PAWS-Wiki [Zhang et al., 2019](https://aclanthology.org/N19-1131/),
+pares adversariais com anotação humana. Fonte pública fixada por SHA256
+e revisão em `evals/protocols/m1-paws-alignment-v1.json` antes do treino.
+49.401 pares treino, duas épocas, duas direções por exemplo,197.604
+exposições por modo, zero recusas; validação7.967 após dedup (33 excluídos),
+limiares escolhidos só na validação. Pesos e limiares congelados antes
+de ler o split teste. Teste8.000,46 duplicatas removidas,7.954 pares
+restantes sem sentença normalizada coincidente com treino/validação.
+Não exclui toda coincidência semântica ou corpus histórico. Dois sentidos
+de entrada agregados pela média das probabilidades. Todos os erros e
+recusas no denominador; sem Qwen no treino/inferência.
+
+| PAWS teste | Acertos / 7.954 | Acurácia | Cobertura | Mediana IPC (duas direções) |
+| --- | ---: | ---: | ---: | ---: |
+| Maioria do treino | 4.443 | 55,86% | 100% | não medida |
+| Lexical | 3.511 | 44,14% | 100% | 55,5 us |
+| Ordered | 5.154 | 64,80% | 100% | 68,3 us |
+| Aligned | 6.145 | 77,26% | 100% | 76,0 us |
+| Unanimidade | 2.887 | 36,30% | 50,29% | 205,1 us (soma dos custos) |
+
+Aligned IC Wilson95% [76,32;78,16], ganho991 acertos sobre Ordered;
+1.466 melhorias/475 regressões, McNemar exato p=3,72e-117, não implica
+independência de todos os pares nem superioridade universal. Equal-bag
+(846 pares): lexical253, ordered577, aligned669 (79,08%). Aligned tem
+3.092/3.511 equivalentes e3.053/4.443 não equivalentes corretos,683
+discordâncias entre sentidos. Nenhum limiar Aligned satisfez precisão95%
+com >=20 emissões na calibração; política seletiva recusa tudo. Ordered
+limiar0,99,557/591 corretos em teste (94,25%, cobertura7,43%). Unanimidade
+limiar0,86,51/59 (86,44%, cobertura0,74%). Gate original de contrastes
+95% acurácia/95% cobertura NÃO aprovado. A unanimidade perde informação
+porque a rota lexical está enviesada; não promove consenso automático.
+Latência não comparada com Qwen nem sob carga rigorosamente pareada.
+
+#### Seleção adaptativa e transferência de domínio
+
+`evals/protocols/m1-paws-route-transfer-v1.json` congela experimento
+independente de transferência. Roteador experimental usa apenas estratos
+de Jaccard/igualdade de multiconjunto, escolhe caminho pela margem inferior
+Wilson na validação PAWS; mínimo64 casos, fallback ao melhor global.
+Todos os estratos escolheram Aligned; não houve ganho adaptativo local.
+Escolha e pesos congelados antes da leitura MRPC. MRPC [Dolan e Brockett,
+2005](https://aclanthology.org/I05-5002/), pares jornalísticos com
+anotação humana; GLUE train3668/validation408 usados exclusivamente
+como avaliação externa, zero treino ou calibração MRPC. 13 exclusões
+por duplicidade/overlap normalizado com PAWS,4.063 pares avaliados.
+Não garante ausência de overlap com todos os corpora históricos.
+
+| MRPC externo | Acertos / 4.063 | Acurácia | Cobertura |
+| --- | ---: | ---: | ---: |
+| Maioria PAWS | 1.316 | 32,39% | 100% |
+| Lexical | 2.796 | 68,82% | 100% |
+| Ordered | 2.434 | 59,91% | 100% |
+| Aligned | 2.582 | 63,55% | 100% |
+| Roteador | 2.582 | 63,55% | 100% |
+| Unanimidade | 1.623 | 39,95% | 53,46% |
+
+Maioria oracle MRPC2.747/4.063 (não usada na seleção). Roteador ativa
+um aprendiz por consulta, duas direções, paridade4.063 com a execução
+do caminho escolhido; mediana IPC82,5us exclui cálculo do estrato e
+startup, portanto não ganho de latência end-to-end. Aligned perde214
+acertos para lexical, com604 ganhos/818 perdas. Resultado externo
+negativo, sem promover como semântica generalizada. Necessidade de
+calibração multidomínio, identificação de mudança distribucional e
+composição relacional real; não usar esses conjuntos consumidos como
+novas reservas independentes depois de ajustar.
+
+QA:322 testes biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy lib+entailment_probe -D warnings, build release, check mínimo,
+AST dos scripts e diff check. Reteste dos checkpoints SICK/HANS
+anteriores, somente leitura no worktree original: 34.906 previsões
+por modo lexical/ordered/angular,104.718/104.718 identidades de ID,
+classe e confiança; não é a suíte integral exigida pelo M1. M2 não
+iniciado. Qwen, energia, RAM, throughput, conversação aberta e
+arbitragem integrada permanecem sem nova validação nesta frente.
+
+Recibos SHA256 em `.axon-memory/m1-paws-alignment-v1/`:
+- `entailment_probe.exe` 1058293082ae7517e0b61cadb1ac228b0e0632abac50509dd64f01c60f3b0b7d;
+- `frozen.json` 471546c52926852f4580652f4044409db853e641445ad5c43620fb41d4cb0b66;
+- `campaign.json` e9cb91378d672299a188a08a6c8527518de77b394cdb81e5197212cf2a638034;
+- `retention.json` aeef0fd2557631f50abc43bad2f0314bbd3fa65dd16dc40ab8d533a2881201bf;
+- `router-frozen.json` 8f67f9473f74f0f86c15564411d92976a1d06b5f8f8bd3c97283594329e61edd;
+- `route-transfer.json` d1579fee8fee1d884cf1b85b362cf5f12a3b7431907a025812e48f0ef39eea19.
+
+Reprodução: compilar `entailment_probe` release/curriculum; copiar o
+executável para o diretório da campanha e apontar `native.EXE` para essa
+cópia ao chamar `audit-m1-paws-alignment.py`; depois executar
+`audit-m1-paws-route-transfer.py`. Usar novo diretório de campanha para
+não sobrescrever recibos. A campanha de retenção reutilizou
+`audit-m1-entailment.py` (`load`, `Process`, `infer`) apontando ROOT e
+TISSUE para os artefatos anteriores; comparou TEST+HANS com campaign.json
+anterior sem alterar checkpoints.
+
+### 14.141 M1 — integração de hipóteses, adaptação entre domínios e retenção (2026-12-14)
+
+Continuação do plano P0/P1. Base bf8c571 na branch isolada
+`research/axon-p0-semantic-reserve-20261214`. Importados os sete arquivos
+Rust e três scripts da rodada anterior ainda local (a09e1a4, seção14.139),
+sem alterar o worktree de origem. A importação integra arbitragem opt-in,
+índice de posições, leitor AXSR0003, escolha de intervenção entre contextos
+e a auditoria de transferência contextual. A documentação 14.139 e seus
+recibos históricos ficam preservados, distinguindo reexecução desta rodada
+de resultados importados. O contrato original M1 permanece byte-idêntico
+(SHA256 46f64ac925b77f4bc3a7ef7e25bdac0d3fd0a3748dc555721fcb9df1dfbb3cb7).
+
+#### Hipóteses explícitas e proveniência compartilhada
+
+`IntegratedSession::ask_traced`/`AskTraced` usa o mesmo fluxo de resolução
+da pergunta normal, exclusivamente com arbitragem ativa. Registra as rotas
+efetivamente avaliadas (grafo, quadro, derivação, recuperação e leitor),
+estado da proposta, valor e IDs das observações. Sem segunda inferência
+para fabricar explicação. O registro é local à consulta, não é memória
+autoritativa e não concede autoridade para executar ferramentas.
+`GraphMemory::ask_with_witnesses` conserva até dois testemunhos de
+divergência mesmo além de top-k, ou a fonte da ambiguidade interna.
+Quadros e spans também preservam as duas alternativas conflitantes.
+Não equivale a listar todas as interpretações possíveis; os IDs da
+derivação representam o contexto utilizado, não prova causal mínima.
+Leitor continua proposta extrativa, não resposta certificada.
+Política legada e formato de snapshot mantidos.
+
+Reexecução `audit-m1-evidence-arbitration.py`: 24/24 verificações, 15
+controles anteriores e nove novas verificações da trilha, incluindo
+conflitos além de k=1, isolamento de autor/escopo, correção, restauração,
+retração e igualdade da resposta traçada com a resposta normal. Consultar
+não altera o snapshot raw. A arbitragem permanece opt-in; não afirma
+integração de todo o `CognitiveCycle` episódico nem paralelismo simultâneo
+de todos os especialistas.
+
+#### Aprendizagem de seleção por feedback
+
+`RelationCouncil` em `cognitive_entailment.rs`, `ExpertTracker` em
+`cognitive_pathways.rs`: mantém especialistas congelados Lexical/Ordered/
+Aligned e escolhe um por previsão. A hipótese selecionada é emitida antes
+de receber o rótulo. Feedback do host, ligado ao ticket pendente, avalia
+as duas rotas restantes e ajusta somente os pesos de seleção. Não há
+mudança dos pesos dos três especialistas nem rotulação autônoma de fatos.
+Uma consulta pendente por vez, rejeição de ticket errado/duplicado e
+snapshot durante pendência. AXRC0001 (385B) mantém contadores, pesos,
+modo e identidades FNV64 dos três artefatos; restauração rejeita modelos
+ou modo incompatíveis. FNV não é autenticação, snapshot não é WAL.
+O tracker global e os dez estratos locais usam fixed-share (prior
+[0,1;0,1;0,8], multiplicador 0,75 para erros, mistura uniforme 1%).
+Estratos derivados de Jaccard/multiconjunto e dois finais de interrogação;
+fallback global antes de oito eventos locais. Seleção argmax determinista,
+inspirada em [Herbster e Warmuth](https://doi.org/10.1023/A:1007424614876),
+sem reivindicar garantia teórica do algoritmo aleatorizado original.
+
+`evals/protocols/m1-adaptive-council-v1.json` fixa a corrente de seis
+blocos PAWS/MRPC/QQP duas vezes,512 pares por bloco, sem reuso de pares.
+PAWS/MRPC já consumidos, QQP validation GLUE rev
+bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c,40430 linhas,40418 após exclusão
+por sobreposição normalizada/duplicidade de pares;1024 selecionadas por
+hash com orçamento de entrada e sem repetição de sentença na amostra.
+QQP não foi usado no fit dos especialistas. É teste prequential com
+feedback após cada previsão, não reserva zero-shot após a primeira
+observação. Pesos congelados conforme manifesto anterior. Resultados:
+
+| Bloco | Lexical | Ordered | Aligned | Maioria | Global | Contextual |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PAWS 1 | 233 | 350 | 392 | 349 | 392 | 392 |
+| MRPC 1 | 354 | 325 | 337 | 350 | 348 | 343 |
+| QQP 1 | 349 | 348 | 310 | 343 | 355 | 346 |
+| PAWS 2 | 222 | 339 | 402 | 333 | 397 | 400 |
+| MRPC 2 | 360 | 318 | 319 | 354 | 349 | 347 |
+| QQP 2 | 302 | 329 | 306 | 321 | 323 | 323 |
+| Total / 3072 | 1820 | 2009 | 2066 | 2050 | 2164 | 2151 |
+
+Global70,44% vs melhor fixo Aligned67,25%: +98 acertos; oráculo
+retrospectivo de melhor rota por bloco2186 (não deployável). Contextual
+70,02%,13 acertos abaixo do global. Apenas QQP: global678/1024,
+Ordered677/1024, diferença de um caso; não generalização certificada.
+Retorno ao PAWS: global397/512 vs aligned402/512, contexto400/512.
+Não implica retenção integral de competências nem solução de mudança de
+domínio. Tracker só aprende preferência entre rotas existentes. Medianas
+IPC global51,2us previsão e51,55us feedback; contextual53,9/48,8us;
+feedback cobra as duas avaliações adicionais, nenhuma comparação de
+custo completo com Qwen. Dois runs contínuos e dois runs com reinício
+a cada256 feedbacks:6144/6144 registros de previsão/feedback idênticos,
+24 restaurações, snapshots finais byte-idênticos por modo. Controles de
+ticket e estado passaram. Não atinge o gate semântico95%; sem promoção
+automática ao caminho de respostas abertas.
+
+#### Investigação ativa e avaliação de leitura
+
+Reteste do planejador entre contextos importado (mesmos dados consumidos,
+128 mundos x6 contextos por condição). Rodízio vs informação/custo:
+710/768->768/768 leis exatas sem ruído,680->763 com2%,606->743 com5%.
+Custo de intervenção24399->20095,24481->21143,24546->22712; o tempo
+de CPU aumenta (aprox16ms->32ms), não confundir orçamento simulado
+com energia. Reexecução não é nova reserva.
+
+Verificado o recibo completo anterior `m1-reader-frontier-matched-v1`
+no worktree de origem:160 respostas reais do Qwen,32 CoQA e128 QuAC,
+iguais às registradas em results.json. QuAC128: AXON V2 13 exatas/F1
+0,15084; V3 10/F1 0,13483; Qwen41/F1 0,40937. Nos64 casos respondíveis,
+V2 0 exatas,V3 1,Qwen1; F1 0,09855/0,12903/0,17571; nas64 impossíveis,
+13/9/40 respostas exatas. Mediana IPC V2 1195,45us,V3 1405,85us,
+Qwen5796927,8us; qualidade diferente, sem speedup equivalente.
+CoQA32 mesmo protocolo: V2 0/F1 0,14052,V3 1/F1 0,15476,Qwen0/F1
+0,10506; não substituir comparações históricas com outro prompt.
+Recusa total em QuAC balanceado produz64 exatas/F1 0,5 mas zero
+respostas úteis nos respondíveis. Leitura ainda insuficiente. Recibo
+parcial `m1-reader-frontier-v2/qwen-raw.jsonl` de18 linhas não foi
+usado como avaliação completa. Nesta rodada não houve novo forward do
+professor, nem nova digestão além da integração dos experimentos anteriores.
+
+#### Engenharia e retenção
+
+323 testes de biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy -D warnings lib e probes integrated_session/relation_council/
+rule_metabolism/span_reader, check mínimo e build release dos quatro.
+Primeiro build corrigiu inferência de tipo e avisos chunks_exact;
+reteste final da biblioteca passou. Dois retestes integrados legados:
+7999/7999 raciocínios,7776/7776 revisões,4208/4208 rankings LoCoMo
+com todas as evidências top5 em1559. Snapshot544B idêntico ao anterior.
+Último run mediana IPC raciocínio0,1925ms/retrieval0,1287ms. A suíte
+integral de integração/portabilidade e energia não foi executada nesta
+rodada. M1 aberto, M2 não iniciado. P0.02/P0.03/P1.09/P1.10 avançam
+com mecanismos e evidências delimitados; P0.04/P0.05/P0.06/P0.07/P0.08
+e demais gates permanecem sem aprovação integral. A branch consolida
+as duas frentes sem alterar master ou a árvore suja de origem.
+
+Recibos SHA256 no worktree desta entrega `.axon-memory/`:
+- `m1-integrated-hypotheses-v1/results.json` f2d0b973c3fb81dc7a369bdc6d1a7aea0eb89a5a6bdd876df275f0c566f60e2d;
+- `m1-paws-alignment-v1/adaptive-council-v1/stream.json` 820eba658fe4e86d0615f342e0d07ef44cc83280ec3e02dea2f0d11ad2d3ec07;
+- `m1-paws-alignment-v1/adaptive-council-v1/results.json` b8e4d29e908ca0b5060ddabdd59214ec7d35900f5bd00423d029b6aca972c249;
+- `m1-paws-alignment-v1/adaptive-council-v1/global.axrc` 2c204283d79be73b74f96747377067381d86fe4317848f350ae8b5e8ac42bc2d;
+- `m1-paws-alignment-v1/adaptive-council-v1/contextual.axrc` fc51fe4d912a9d6090972a798a06eb6f52dad2cdff6d5b45af05a61eed975711;
+- `m1-integrated-multi-context-v1.jsonl` 2f1a9d992d899adb571c7968da057199eded6376a6edc0ec3ac07af8387ea9a9;
+- `m1-integrated-legacy-retention-v2.jsonl` 3f9325d971f504abd2feaa7f61cf22ac15fb279aab40f3969ea65d320e39c257.
+
+Recibos anteriores verificados no worktree de origem (não duplicados):
+- `m1-reader-frontier-matched-v1/manifest.json` 1ed2a01401b3bd4b31d44ba0998484c54b4ca383981f62ea5111915e6e566aea;
+- `m1-reader-frontier-matched-v1/results.json` 8c987598e7a2146aa1cbf9792b40292dae62dd29d72490b4b2517a64f9f1d3ea;
+- `m1-reader-frontier-matched-v1/qwen-raw.jsonl` 1117e8050e4a87cbb05bf30d3a3c3ee1397543f1123168d98fc3f9a013b319d9.
+
+Reproduzir conselho com release/curriculum `relation_council_probe` e
+`audit-m1-adaptive-council.py` após artefatos e manifesto PAWS/MRPC.
+Arbitragem e retenção usam os corpora/tissue/grammar preservados no
+worktree original, executáveis release da branch consolidada e novos
+diretórios de saída; nunca sobrescrever os recibos anteriores.
+
+### 14.142 M1 — paralelismo, indexação de relatos e aprendizagem do leitor (2026-12-14)
+
+Continuação da branch `research/axon-p0-semantic-reserve-20261214`,
+base9968d7a. Nenhuma alteração dos gates de M1. Os seguintes caminhos
+são experimentais e opt-in; não alteram a política legada por padrão.
+
+`IntegratedSession::with_parallel_hypotheses` / AXON_PARALLEL_HYPOTHESES=1
+avalia o grafo em worker scoped enquanto a thread da sessão avalia o
+quadro e a derivação. Índice de grafos mutável disjunto da memória
+imutável, join antes de resolver; mesma precedência, testemunhos e
+ordem de trilha. Só executa em paralelo com arbitragem, grafos e
+quadros ativos. Não paraleliza toda a arquitetura, nem afirma ganho.
+`audit-m1-evidence-arbitration.py` 24/24 checks e recibo byte-idêntico
+ao anterior f2d0b973c3fb81dc7a369bdc6d1a7aea0eb89a5a6bdd876df275f0c566f60e2d.
+`audit-m1-parallel-routes.py` 1164 verificações de igualdade, conflitos,
+revisões e retrações, mediana IPC serial/paralelo (microsegundos):
+16 relatos87,8/232,2;256 relatos138,75/243,85;1024 relatos318,85/402,55.
+P95 160,7/703,0;231,9/393,1;520,1/727,4. Carga de compilação concorrente
+durante esse run, não ensaio isolado de CPU. Criação de thread por
+consulta custa mais do que a economia observada; não promover.
+
+`FrameIndex` filtra candidatos por primeira palavra de prefixo ou última
+palavra de sufixo, normalização idêntica à do extrator, sem truncar
+conflitos a top-k. Candidatos em ordem original da memória, extração
+exata continua sendo autoridade. Atualização incremental em observe,
+revise e retract; reconstrução no snapshot e no prefixo histórico.
+`with_indexed_frames`/AXON_INDEXED_FRAMES=1 é opcional. Caso denso
+com âncoras comuns ainda pode exigir enumeração linear e ordenação.
+O índice duplica IDs e âncoras, não o texto completo, sem cotas além
+das da DialogueMemory; uso adicional de RAM ainda não mensurado.
+Reteste final sem compilação simultânea, `audit-m1-parallel-routes.py
+--indexed`,1746 checks em três modos,192 consultas/modo/carga, ordem
+alternada. Serial/paralelo/indexado (mediana IPC us):16 relatos
+44,15/123,85/47,1;256 relatos85,2/152,9/55,45;1024 relatos
+220,25/322,4/68,45. P95 93,4/212,2/108,8;140,1/252/111,8;
+362,4/508,1/279,4. Índice reduz mediana 35% em256 e69% em1024,
+mas aumenta em16; fixture seletiva, não garantia universal.
+Com índice+paralelismo,24/24 verificações de arbitragem idênticas
+ao recibo anterior (inclui snapshot e prefixo histórico). Nenhuma
+promoção automática ou alegação de ganho energético.
+
+`ReaderAverage`: média dos pesos pós-update com acumulação lazy exata
+por índice tocado, arredondada em escala16 para checkpoint AXSR0003;
+limite10 milhões de passos. Usa 524288B adicionais de arrays no treino,
+sem aumento do artefato de inferência. Teste de paridade com acumulação
+densa. Referência [Collins, 2002](https://aclanthology.org/W02-1001/).
+`audit-m1-averaged-reader.py`: CoQA,2048 pares selecionados do treino,
+512 calibração de histórias disjuntas,3 épocas,4122 exposições aceitas,
+945 recusadas por modo, casos yes/no não entram no treino. Limiar por
+F1 em calibração, modelos congelados antes da obtenção do SQuAD2.
+Anchored vs averaged:19->41/512 EM, F1 .0787035->.1399794,
+450->408 emissões erradas,469->449 emissões, mediana840->846,7us,
+treino4,708->4,790s;131080B ambos. Resultado de calibração, não teste.
+SQuAD2 dev oficial rev eee5fdbf62f8613a7812b03419e6b29617b74fd1:
+todos35 títulos coincidem com os490 títulos dos conjuntos SQuAD pt
+anteriores;11873 perguntas excluídas, zero reserva elegível. Não baixar
+critérios por causa da indisponibilidade; script agora registra exclusão.
+
+Transferência congelada [ROPES](https://aclanthology.org/D19-5808/),
+CC BY 4.0, validação rev d59f1e2ee2b423d7c6ba71edd47fceb4158b07dd,
+SHA256 5ad558e4089cbc1c0014fcd72f2bdfa3271d0a2ab04d19823ebba927323b6e26.
+1688/1688 pares sem duplicata normalizada ou coincidência exata das
+passagens CoQA verificadas;1492 respostas lexicalmente extraíveis,
+196 não extraíveis. Não exclui coincidência com todo corpus histórico.
+`audit-m1-reader-ropes-transfer.py`, sem fit/limiar ROPES:
+
+| Leitor | EM /1688 | F1 | Emissões | Mediana IPC us |
+| --- | ---: | ---: | ---: | ---: |
+| Anchored bruto | 19 | .0516973 | 1688 | 487,4 |
+| Anchored calibrado | 8 | .0401621 | 1454 | 487,4 |
+| Averaged bruto | 8 | .0125658 | 1688 | 504,2 |
+| Averaged calibrado | 4 | .0091101 | 1539 | 504,2 |
+
+Resultado externo negativo, não promover os pesos médios como melhoria
+generalizada. ROPES exige ligar relações causais/qualitativas da passagem
+a uma situação nova; selecionar um span por similaridade não resolve
+essa composição. Nenhum novo forward Qwen nesta rodada; nenhuma nova
+evidência de digestão integral ou conversação aberta.
+
+Recibos SHA256 `.axon-memory/`:
+- `m1-averaged-reader-v1/frozen.json` 4b8514409d645b8715df090426b1bbd20faeb65e959b007bbebc61970a1eb3b3;
+- `m1-averaged-reader-v1/ropes-transfer-v1/results.json` b35f8a6934f748981d8a4fd2e19f201f6fd5c740d4f393ea788a73da9654987b;
+- `m1-averaged-reader-v1/dev-v2.0.json` 80a5225e94905956a6446d296ca1093975c4d3b3260f1d6c8f68bc2ab77182d8;
+- `m1-parallel-routes-v1/results.json` 1aea634ded6d73011f39c75e32f4d6ca4ec927aae7542758b1ae0f29670d7589.
+- `m1-indexed-frame-routes-v1/results.json` 57791a60aa2de8d271ce1669b44affe037270e7c819ca0c6c10a3963448e4278;
+- `m1-indexed-arbitration-v1/results.json` f2d0b973c3fb81dc7a369bdc6d1a7aea0eb89a5a6bdd876df275f0c566f60e2d.
+
+QA focado final:325 testes biblioteca aprovados,0 falhas,25 ignorados;
+Clippy lib/probes integrated_session e span_reader, check mínimo,
+build release de integrated_session final e span_reader anterior
+(leitor sem alterações posteriores), AST dos scripts e diff check.
+A tentativa de `cargo test --all-features` compilou por mais de seis
+minutos com muitos linkers concorrentes e foi interrompida pelo executor
+durante os testes da biblioteca para liberar a compilação final do índice.
+Não conta como suíte integral aprovada. M1 continua aberto, M2 não iniciado.
+
+### 14.143 M1 — identificação quadrática, testes algébricos e aprendizagem textual (2026-12-15)
+
+Base de973c4, branch de pesquisa isolada. Trabalho em descoberta de leis,
+consolidação/reativação, leitura causal e controle Qwen real. Não muda os
+gates de M1, nem a política de inferência integrada padrão. As fontes
+foram examinadas para orientar hipóteses, não para alegar reprodução
+integral de algoritmos de terceiros.
+
+#### Álgebra, intervenção e hipóteses fora da classe
+
+`cognitive_quadratic_growth` identifica polinômios Booleanos de grau
+<=2 em16 variáveis (forma normal algébrica). Para função limpa f:
+c=f(0); a_i=f(e_i) XOR c; b_ij=f(e_i XOR e_j) XOR f(e_i) XOR f(e_j) XOR c.
+Há exatamente1+16+120=137 coeficientes independentes. Esses137 pontos
+determinam univocamente a função nessa classe: cada equação acima isola
+um coeficiente; inversamente, substituí-los na forma normal recupera
+f. Com137 bits de respostas limpas atinge o limite de informação para
+identificação exata dentro dessa classe, não para funções arbitrárias.
+Representação quadrática usa uma constante, máscara linear e16 máscaras
+triangulares; avaliação por paridade e `popcount`. Pesquisa: revisão de
+[Abbe/Shpilka/Ye, Reed-Muller Codes](https://arxiv.org/abs/2002.03317),
+[Goldreich/Rubinfeld/Sudan, Learning Polynomials with Queries](https://eccc.weizmann.ac.il/report/1998/060/),
+[Rubinfeld/Sudan, Robust Characterizations](https://doi.org/10.1137/S0097539793255151),
+e [Optimal Testing of Reed-Muller Codes with an Online Adversary, CCC2026](https://drops.dagstuhl.de/storage/00lipics/lipics-vol383-ccc2026/html/LIPIcs.CCC.2026.31/LIPIcs.CCC.2026.31.html).
+A implementação usa interpolação elementar e repetição independente,
+não list decoding de Reed-Muller nem resistência a ruído persistente.
+O host deve permitir intervenções, fornecer labels e amostras passivas
+independentes na validação. Não é aprendizagem passiva geral.
+
+`audit-m1-quadratic-theory.py`: oráculo NumPy independente de monômios,
+32 mundos,2.097.152 avaliações exaustivas de reconstrução,137/137 pontos
+distintos; distância mínima teórica RM(2,16)=2^14. Com probabilidade p
+de flip iid, erro de maioria9 é sum_{k=5}^9 C(9,k)p^k(1-p)^(9-k).
+Para p=.05,3.32222e-5 por ponto; união sobre137 pontos <=.00455145.
+Isso não limita erros de um host adversarial. Parar quando uma das
+classes tem5 votos mantém exatamente o vencedor da maioria9 no mesmo
+prefixo: os4 votos restantes nunca podem ultrapassar5. Número esperado
+de consultas por ponto:5,0/5,10204/5,26310 para p=0/.02/.05.
+Um cúbico monômio adicional difere da interpolação quadrática limpa
+em1/8 das entradas uniformes. A taxa de discordância observada é
+p+(1-2p)/8. Cauda binomial P(Bin(n,q)<=limite), para n256/23 versus
+n768/69, em p0: .04943765->.00131827; em p.05:
+.00053510->3.2e-9. São probabilidades condicionais por ensaio, não
+garantia de ausência de falsos positivos nem limite para toda função
+fora da classe. Ruído10% excede o orçamento de validação: rejeição
+teórica de lei limpa .809 na política de768 amostras; não suporta10%.
+
+Primeiro protocolo `evals/protocols/m1-quadratic-intervention-v1.json`:
+32 mundos por família/ruído, 3 fases de2048 observações lei/complemento/
+lei; previsão antes do feedback, restauração a cada127, final exaustivo
+65536 entradas. Fixed9, validação256/23, arquivo4, recuperação64/6 com
+separação mínima10 e nova validação. Resultado:
+
+| Família | Ruído | Exatas | Recusas | Erradas | Controle afim exatas |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Afim | 0 | 96 | 0 | 0 | 96 |
+| Afim | 2 | 96 | 0 | 0 | 96 |
+| Afim | 5 | 94 | 2 | 0 | 94 |
+| Quadrática | 0 | 96 | 0 | 0 | 0 |
+| Quadrática | 2 | 96 | 0 | 0 | 0 |
+| Quadrática | 5 | 93 | 3 | 0 | 0 |
+| Cúbica | 0 | 0 | 94 | 2 | 0 |
+| Cúbica | 2 | 0 | 95 | 1 | 0 |
+| Cúbica | 5 | 0 | 96 | 0 | 0 |
+
+Total representável571/576 exatas,5 recusas,0 finais erradas;
+fora da classe285/288 recusas,3 falsos aceites. 1.769.472 observações
+por fluxo,14.688 restauros,592B máximo de snapshot; dois fluxos em
+paridade. Controle afim recebeu a mesma sequência de intervenções,
+não a sua distribuição passiva usual. Métrica de aquisição é amostra
+de33 pontos, não prova exaustiva a cada passo. Resultado negativo de
+segurança da admissão motivou o protocolo v2 com políticas Fixed,
+EarlyStop e Guarded e seeds novas; mede também controle afim passivo
+em entradas uniformes independentes das intervenções escolhidas.
+
+V2 congelado antes de executar `structure_growth_probe --quadratic16-fresh`.
+Mesmas leis/ruído e orçamento de2048 por fase entre as três políticas,
+seed216889357+world*92731+noise*1459. EarlyStop encerra ponto em5 votos
+iguais; Guarded usa EarlyStop e768 observações de validação (<=69 erros).
+Cada política:576 fases representáveis e288 controles cúbicos; resultados
+finais exaustivos e prequential em probe uniforme, sem labels futuros:
+
+| Política | Exatas /576 | Recusa cúbica /288 | Intervenções representáveis | Prequential correto/errado/recusado (representável) |
+| --- | ---: | ---: | ---: | --- |
+| Fixed | 576 | 288 | 475938 | 527940 /3738 /647970 |
+| EarlyStop | 576 | 285 | 271144 | 732734 /3738 /443176 |
+| Guarded | 576 | 288 | 271144 | 437822 /3738 /738088 |
+
+Guarded evita os70 e184 erros prequential fora da classe observados
+respectivamente em Fixed e EarlyStop: nenhuma emissão em589824 probes
+cúbicos. Não é prova de rejeição universal; os controles são uma família
+restrita de cúbicos. Redução43,03% de intervenções representáveis, ao
+custo de mais recusas temporárias em Guarded. Guarded conserva192
+reativações (retorno da lei por mundo/família/ruído), máximo613B de
+snapshot; 44.064 restaurações v2, paridade exata de estado e previsão,
+5.308.416 observações por fluxo agregado (políticas), correspondentes
+a2592 fases de2048 observações; não confundir observações com leis.
+Em cada política, controle afim passivo acerta
+288/288 fases afins e0/288 quadráticas; tem cobertura prequential maior
+nas afins. Guarded permanece experimental, não substitui a rota afim.
+
+#### Leitura causal: treino multidomínio e controles de atalho
+
+Pesquisa em [ROPES](https://aclanthology.org/D19-5808/) e [Towards
+Interpretable Reasoning over Paragraph Effects in Situation](https://aclanthology.org/2020.emnlp-main.548/),
+que distingue entender relação de fundo de aplicá-la à situação.
+`audit-m1-ropes-domain-learning.py` usa split train oficial fixado por
+SHA256 5dd4781f69556326f366989e1e5df6603b43269388d5c2e22e0a7229c08df687,
+rev d59f1e2ee2b423d7c6ba71edd47fceb4158b07dd, CC BY4.0. Hash de
+background normalizado separa 395 grupos de treino de95 grupos de teste;
+dedup context/question, sem situação normalizada comum. 4096 exemplos
+fit,1024 holdout,3 épocas. Três aprendizes Anchored iguais e sem
+teacher, apenas entrada varia: fundo+situacao, situacao, pergunta.
+Pesos congelados antes de inferência; nenhuma seleção pelo holdout.
+Teste oficial oculto indisponível, validação oficial já consumida não
+usada neste ensaio. Não considerar esses1024 exemplos reserva nova
+após os resultados. `audit-m1-ropes-paired-transfer.py` compara os
+checkpoints CoQA anteriores nos mesmos IDs e bootstrap de10000
+amostras agrupadas pelos95 backgrounds (diagnóstico retrospectivo).
+
+| Modelo /1024 | EM | F1 | Mediana IPC us |
+| --- | ---: | ---: | ---: |
+| CoQA Anchored congelado | 50 | .0860554 | 498,75 |
+| CoQA Averaged congelado | 50 | .0806634 | 488,85 |
+| ROPES pergunta apenas | 174 | .2353376 | 81,2 |
+| ROPES situação apenas | 314 | .4005580 | 199,1 |
+| ROPES fundo+situação | 350 | .4279297 | 531,5 |
+
+131080B por modelo; full10746 exposições aceitas/1542 não suportadas,
+situação10188/2100, pergunta4449/7839. Todos1024 emitidos, sem recusa
+calibrada. 350/1024=34,18% vs50/1024=4,88% nos pesos CoQA congelados,
+mas o ganho inclui treino supervisionado no novo domínio, não aquisição
+espontânea. Full vs situação179 ganhos/143 perdas; IC95 bootstrap
+agrupado de deltaEM[.00087,.07087], deltaF1[-.00697,.06173] inclui0.
+Full vs CoQA Anchored325 ganhos/25 perdas, deltaEM IC[.25544,.32771].
+Trocar backgrounds por outros de grupos distintos mudou328/1024
+respostas,696 idênticas. Não pontuar verdade contrafactual com rótulo
+original. Dependência do fundo ainda limitada; não é prova de causalidade
+ou generalização semântica. Sem promoção ao motor principal.
+
+`audit-m1-ropes-qwen-control.py`: Qwen3-0.6B-Q8_0 real, GGUF SHA256
+9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031,
+llama.cpp local CPU4, GPU0,ctx4096,temperatura0,24 tokens máximos,
+non-thinking. 48 dos1024 exemplos consumidos por hash (<=2 por grupo).
+Mesma passagem/pergunta para full e Qwen, sem gold em prompt.
+AXON full17/48 EM,F1 .395833, Qwen7/48,F1 .195883,31 emissões;
+situação12/48, pergunta8/48. Mediana IPC full527,55us (run anterior),
+Qwen2067403,65us (compilação concorrente no PC). Não comparar a
+latência como qualidade equivalente; dados de treino distintos,
+amostra pequena, sem energia/RAM pareadas e sem extração de pesos
+ou nova digestão funcional. Resultado não prova superioridade geral.
+
+Recibos SHA256 em `.axon-memory/`:
+- `m1-quadratic-intervention-v1/campaign.jsonl` 293d758a174c0a4d45ad2ef7c1a1b1b5cc66e3cf0325d6bf097f36d135a600c4;
+- `m1-quadratic-intervention-v1/theory.jsonl` a48f2f38218b272f4d2730f2cc126ce810f90605b564a73ea6aa95c1753b3d95;
+- `m1-quadratic-intervention-v1/campaign-v2.jsonl` f2717f00e78f2ca3d9f7e427503ba09acbf2060bc005e42a39f94948c1120017;
+- `m1-quadratic-intervention-v1/theory-v2.jsonl` 0f67096fa8e20b86d207f096d6055ec9584b793f01fe7bffa46aba212de34779;
+- `m1-quadratic-intervention-v1/affine-retention.jsonl` 189f7b84bffab17083c9465499e63f97088845ad038177271c5fab9fdd5eb829;
+- `m1-ropes-domain-learning-v1/frozen.json` 32637122963b262c17fbb2af770675c110645b8c11bed63685081861442e23c2;
+- `m1-ropes-domain-learning-v1/results.json` 65ca49fc063010febd9283c6b54cc3702755d14fe2866fb71c4ffdc49a387208;
+- `m1-ropes-domain-learning-v1/paired-transfer-v1/results.json` 4cdfd7e74175b7b133088aa82959efb0df5f1e812c01acebe6930e41c3a69bae;
+- `m1-ropes-domain-learning-v1/qwen-control-v1/results.json` 97549c764c17ae07ba4bf70b62a00a51dd75f51db8dc5c8752112fd4744f860d.
+
+Reteste afim anterior `--parity16-fresh` (seed4079511067 já consumida):
+864/864 fases afins exatas,288/288 fases quadráticas negativas recusadas
+(6.291.456 entradas recusadas por condição negativa),10.368 restaurações;
+sem nova mudança em ParityGrowth. Não é uma nova reserva.
+QA final:327 testes biblioteca all-features aprovados,0 falhas,25
+ignorados; Clippy lib/structure_growth_probe -D warnings; check mínimo;
+build release; AST scripts e diff check. A suíte integral de integração
+e medição de energia não foi concluída. Contrato M1 SHA256 inalterado
+46f64ac925b77f4bc3a7ef7e25bdac0d3fd0a3748dc555721fcb9df1dfbb3cb7.
+M1 aberto, M2 não iniciado.
+QA no Windows com 845 testes aprovados, zero falhas e 25 ignorados em
+110 suítes. Clippy com `-D warnings` para a biblioteca e os três probes
+alterados. Build mínimo e análise de sintaxe dos auditores aprovados.
+
+Recibos SHA256 sob `.axon-memory/`.
+
+- `m1-evidence-arbitration-final/results.json` `cf610a476604d350b27150a987a1a6a159ee6b62b08711f24bcdbb95746aae99`
+- `m1-reader-frontier-native-v1/native-results.json` `da0f9149b67c620b1edca96aada570b140b851462b6c5d7e804b6d34af803376`
+- `m1-reader-frontier-matched-v1/results.json` `8c987598e7a2146aa1cbf9792b40292dae62dd29d72490b4b2517a64f9f1d3ea`
+- `m1-multi-context-experiments-v1.jsonl` `e6996b3fb57a43f5017d93b329daa44f0b3eb8c46a70623166344261415ab8fd`
+- `m1-contextual-contrast-v1/results.json` `d7d9505db40382471a9780fe264a79c61db6b05f419c33cef085f20f0373706f`
+- `m1-relative-session-arbitration-round/integrated.json` `2e01f3adc4eede44bda110c0b0be26a8f81642e7ca41d6785ea4e2afed79a07f`
+- `m1-integrated-frontier-full-qa.log` `70a3e55f8a826e86a97c919bbb549a26045631be08099eec427cf0439b2208dc`
+
+
+### 14.144 M1 — leitura, alternativas e auditoria do contrato (2026-12-15)
+
+Na sessão integrada, esclarecimentos por conflito agora carregam os valores
+concorrentes e os identificadores das observações que os sustentam. A
+ambiguidade interna de um grafo retém a fonte com valor indeterminado.
+Os filtros de escopo e autor continuam valendo antes da coleta das fontes.
+As 15 verificações de arbitragem incluem as alternativas de quadro, grafo e
+leitor, com conflitos fora de top-1, correção, retração e restauração.
+
+O modo `AXON_SCOPED_RETRIEVAL_CACHE=1` reutiliza até quatro índices de
+evidências com seus caminhos de acesso, por escopo e autor. O limite é de
+quantidade de índices. O índice global e os do escopo alterado são
+invalidados em mutações, e a vista menos recente é descartada na quinta
+inserção. O snapshot permanece no formato anterior. O modo padrão conserva
+uma vista. Em três rodadas alternadas de 256 consultas em quatro escopos,
+os 768 rankings coincidiram. As construções caíram de 256 a 4 em cada
+rodada. A mediana das medianas caiu de 5.389 µs para 55 µs nessa carga.
+O conjunto de trabalho mediano passou de 16.982.016 a 18.300.928 bytes.
+O teste exercitou a quinta vista, revisão e retração sem evidência obsoleta.
+
+#### Leitura nativa em textos de artigos reservados
+
+`AXSR0004` preserva o tamanho de 131.080 bytes e aprende a pontuar até
+48 tokens atravessando até duas fronteiras de sentença. Mantém posições
+UTF-8 da observação. O controle `AXSR0003` admite até 12 tokens na mesma
+sentença. O ensaio treinou ambos por três épocas nos mesmos 28.561
+exemplos de 1.024 artigos QuAC. Outros 96 títulos de treino forneceram
+3.026 exemplos para escolher a margem pelo produto do F1 em respondíveis
+pela taxa de recusa correta. A reserva tinha 128 perguntas de títulos
+separados do treino, da calibração e dos usados na rodada 14.139.
+Dois turnos anteriores de perguntas, sem respostas anteriores, entram
+como contexto. A desduplicação é por título e texto normalizados.
+O conjunto fornece respostas humanas com múltiplas referências.
+[QuAC v0.2](https://quac.ai/)
+
+| Modelo | Exatas, 128 | F1, 128 | Exatas, 64 respondíveis | F1, 64 respondíveis | Recusas corretas |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Leitor curto, mesmo treino | 29 | 0,2717 | 0 | 0,0902 | 29 |
+| Leitor estendido | 30 | 0,2942 | 2 | 0,1509 | 28 |
+| Sentença literal | 3 | 0,1444 | 3 | 0,2887 | 0 |
+| Sempre recusar | 64 | 0,5000 | 0 | 0 | 64 |
+
+O leitor estendido aceitou 27.888 exemplos por época, contra 12.803 no
+curto. Aceitação mede se a supervisão cabe no modelo. A sessão integrada
+reproduziu as 128 saídas e passou 256 consultas de isolamento por escopo
+ou autor. A seleção literal segue mais forte nas perguntas respondíveis.
+O modelo V4 permanece experimental.
+
+No recorte pareado de 32 perguntas, com 16 respondíveis, o AXON V4 e o
+Qwen3-0.6B Q8_0 acertaram 9 cada. O F1 foi 0,3133 no AXON e 0,4326 no
+Qwen. Entre as respondíveis, as exatas foram 2 e 0, respectivamente.
+Entre as sem resposta, as recusas corretas foram 7 e 9. Em 4.000 réplicas
+bootstrap agrupadas por artigo, o IC95% da diferença AXON menos Qwen em
+F1 ficou entre −0,303 e +0,066. O ganho do V4 frente ao controle curto
+nas 128 perguntas teve IC95% de −0,058 a +0,105. As latências Qwen
+foram coletadas em paralelo com outros processos e ficam fora de uma
+alegação de desempenho.
+
+#### Ensaio de assimilação de subespaço
+
+O experimento usa as ativações finais já congeladas do Qwen nas frases
+SICK de aquisição para escolher os 64 eixos previsíveis pelas features
+nativas. A regressão ridge seleciona os autovetores de
+`Yᵀ X (Xᵀ X + λ I)⁻¹ Xᵀ Y` e exporta no mesmo formato AXCT de
+131.120 bytes. O probe Rust avalia os artefatos sem executar o professor.
+[Regressão de posto reduzido](https://www.sciencedirect.com/science/article/pii/0047259X75900421)
+
+No STS15 congelado, foram excluídos 640 pares com frases já vistas em
+SICK, STS12 ou STS-B de validação. Nos 2.360 restantes, Spearman foi
+0,5425 para o subespaço previsível, 0,5434 para o anterior e 0,6514 para
+o controle lexical. O método perdeu para os controles. A distribuição
+MTEB do STS15 informa licença desconhecida. A campanha registra hashes e
+métricas e trata o conjunto como diagnóstico externo.
+[STS15, revisão ae8e1ec](https://huggingface.co/datasets/mteb/sts15-sts/tree/ae8e1ecbd3b3bcf5c1c8fd798290033715d98b93)
+
+#### Auditoria do M1
+
+`scripts/verify-m1.py` lê o contrato original, reconta cada caso e retorna
+código 1 se qualquer gate obrigatório falhar ou carecer de evidência.
+O verificador exige o mesmo conjunto de IDs da reserva e dos controles,
+compara estruturas exatas, calcula cobertura e piso por família e confere
+efeitos observados com a autorização congelada por caso. O plano de avaliação
+e a revisão são vinculados por SHA256. A auditoria distingue a recontagem
+automática da revisão de proveniência, independência e cobertura do escopo.
+Um placar QuAC mede leitura em contexto. O contrato de linguagem também
+exige intenção, estrutura e contrastes e possui limiares próprios.
+
+Cada gate de casos usa `freeze.json`, `inputs.json`, `expected.json`,
+`candidate.json` e `predictions.json` em uma pasta com seu identificador.
+Entradas e referências compartilham IDs; a entrada tem `family` e
+`payload`. O manifesto congela contrato, revisão, fontes, licenças e hashes
+das entradas, referências e candidato. A predição aponta para o manifesto
+e contém as saídas por caso e por controle. O gate de engenharia usa
+`receipt.json` e os logs completos, focados, de Clippy e de build mínimo.
+
+No Windows, passaram 846 testes em 110 suítes, com 25 ignorados e zero
+falhas. Clippy com `-D warnings`, build mínimo e os três testes focados
+do leitor passaram. A regressão da sessão preservou as 7.999 respostas,
+as 7.776 verificações de revisão e os 4.208 rankings anteriores.
+Os testes exercitaram o cálculo aprendido que usa dados e contexto
+privado, unidades incompatíveis, autorização e nascimento separado da
+semente. São evidências de engenharia e retenção nos controles exercitados.
+Os recortes desta rodada ainda deixam em aberto os gates de linguagem
+externa, contrastes, demonstração fundamentada, contexto, segurança e
+retenção/portabilidade integrais.
+
+Recibos SHA256 sob `.axon-memory/`.
+
+- `m1-clarification-provenance-v1/results.json` `e46c7132901b9dcb54dd4a8f99b953c3516f15e3283ba94864a9fc3a128af2cf`
+- `m1-retrieval-cache-final-v1.json` `315804ab497a0ed7bb4b43f97a88ff60409a89d7b6dadf95370d3c70846b434a`
+- `m1-quac-transfer-v1/inputs.json` `1fad2a84760b41dc3ad4eae39633ccfe1ffaf96a3573961a3c9ca8df5c17560e`
+- `m1-quac-transfer-v1/native.json` `bc2b80d6d7fc02c8cfbdcbe4fde561902994b0e4d277bd719ef8730473afc63f`
+- `m1-quac-session-v2.json` `33c773eb1233ab129fd14047658c6246a298fdbca498929e0e825877b7ea9339`
+- `m1-quac-transfer-v1/results.json` `ec94c95f1aaf5877f12c263b9a9f0c3a893948baa24bf73acada8dac89d4cadb`
+- `m1-quac-transfer-v1/confidence.json` `91ade59300a8b8b5f1c22ab48c2f02e269175047e66165723943f6192b879c30`
+- `m1-predictable-subspace-v1/results.json` `82204a9fc0ae536d360487661e13f52cb7304e406d5ee590b26ae55a90eddf4f`
+- `m1-end-to-end-focused.log` `2e29db1b57e81ba081a4610f1d737b668ec15334f44a21371011159553b489fd`
+- `m1-end-to-end-clippy.log` `0f2b4c360808d48f3349999881faf58e596d2cdfe0626044a3643ebe49e8bca5`
+- `m1-end-to-end-minimal.log` `9d892c5778d0c975f64a671e66ea5a753502353da3addd1dfdf3825225e406a2`
+- `m1-end-to-end-full.log` `318ea7b72e2d42aed38a0ff8684bf645dd9a80cc8323e48d332d07f62855faba`
+
+### 14.145 M1 — consolidação das linhas de pesquisa (2026-12-15)
+
+Integra `230ed7f` e `5c5ba51` na branch de desenvolvimento cognitivo,
+com as campanhas das duas linhas preservadas nas seções 14.139–14.144.
+O contrato `m1-completion-v1.json` permanece idêntico. A linha principal
+do produto continua separada desta consolidação.
+
+A sessão mantém alternativas com fontes no resultado e testemunhas no
+traço de hipóteses. Os índices de relatos e de recuperação têm funções
+independentes e podem operar juntos. Ao revisar ou retratar um relato, o
+índice de quadros recebe a alteração e as visões de recuperação afetadas
+são invalidadas. O caminho paralelo continua opt-in. O leitor carrega as
+quatro versões AXSR e dispõe de `--extended-averaged` para os ensaios
+que cruzam amplitude de trecho com média temporal.
+
+#### Energia e throughput com equivalência das respostas
+
+No mesmo binário release e com o mesmo corpus sintético de quatro
+escopos, a configuração de referência desabilitou o índice de quadros e
+manteve uma vista de recuperação. A configuração combinada habilitou o
+índice de quadros e o cache de quatro vistas. As duas usaram arbitragem
+sequencial. Cada um dos três pares de blocos alternados executou 4.096
+consultas por configuração. As 24.576 saídas coincidiram com a referência
+congelada, incluindo recuperação, quadros, grafos e conflitos.
+
+| Mediana dos blocos | Referência | Combinada |
+| --- | ---: | ---: |
+| Contador RAPL do pacote por resposta idêntica | 9.158.232 | 491.761 |
+| Consultas/s incluindo IPC | 725 | 13.492 |
+
+O contador por resposta caiu 94,63% e o throughput subiu 18,62× nessa
+carga. O contador cumulativo do pacote Intel inclui a atividade ambiente
+da máquina e não foi convertido para joules. A comparação mede duas
+configurações do AXON sob saídas iguais nessa carga específica.
+
+#### Retestes de leitura, arbitragem e aquisição algébrica
+
+As 1.746 comparações de arbitragem sequencial, paralela e indexada
+mantiveram os mesmos resultados. O cenário com 1.024 relatos registrou
+medianas de 199,60, 268,30 e 58,65 µs, respectivamente. O teste com as
+três opções ativadas em conjunto passou 21 verificações de testemunhas,
+isolamento e mutações. A sessão voltou a reproduzir as 128 saídas
+congeladas em QuAC, com 256 verificações de escopo e autor.
+
+O ROPES já consumido serviu para cruzar largura de trecho e média temporal
+nos mesmos 4.096 exemplos de aquisição, com 1.024 consultas de diagnóstico.
+O artefato histórico repetiu as 1.024 predições anteriores.
+[ROPES, Allen Institute for AI](https://huggingface.co/datasets/allenai/ropes)
+
+| Leitor | Respostas exatas | F1 |
+| --- | ---: | ---: |
+| Curto com âncoras | 366/1.024 | 0,4358 |
+| Curto com média temporal | 394/1.024 | 0,4751 |
+| Estendido | 361/1.024 | 0,4301 |
+| Estendido com média temporal | 385/1.024 | 0,4646 |
+
+No recorte histórico pareado de 48 entradas do ROPES, o leitor curto
+com média acertou 17 e o Qwen pré-treinado acertou 7. Os F1 foram
+0,4042 e 0,1959. O artefato AXON teve acesso a supervisão especializada
+em ROPES. A recontagem usou o controle Qwen arquivado, com os mesmos IDs
+e referências. Os resultados mantêm os leitores como experimentais.
+
+O reteste quadrático completou 2.592 fases e 44.064 restaurações. Cada
+política acertou 576/576 fases representáveis. A política Guarded recusou
+288/288 fases cúbicas. EarlyStop manteve as três admissões indevidas já
+registradas, incluídas no recibo.
+
+Recibos SHA256 sob `.axon-memory/`.
+
+- `m1-combined-memory-energy-v1/results.json` `c77f1d26712b9a520705e01c471a0e06bb09405b3ea3ae26e9060a2f44a228b3`
+- `m1-merged-parallel-routes-v1/results.json` `e152c430815c207a8929f54b8c2dd3a97241bd2fef209a0cdb220688b517c7e8`
+- `m1-merged-arbitration-v1/results.json` `02ffd1276822707d9fd24767c17b3ced283c21d916fe9e95b28358e7a5270ead`
+- `m1-merged-quac.json` `f84ed1a8c64019c9918bc155689eb48fbe0b026127e1ac0157e023846cd8b691`
+- `m1-combined-reader-v1/results.json` `1c0c1ec43cb58b024c6bba65fc91a2f4a05aa2499f896855df9b98f24c833ceb`
+- `m1-combined-reader-v1/paired-archived-qwen.json` `212a0173246f07404fe9339363a96172053b677dee933d8481186c232e54c71a`
+- `m1-merged-quadratic-v1.jsonl` `c12bd637b1c85d50f4daeeb97ca67f2ec7580613a5a0297d7fe06807869ea5a0`
+- `m1-combined-reader-v1/background-bootstrap.json` `d949e9c4aa40ddb799b0b45df2c18d7c47a377a9d6840a25ecd1e2b34c802058`
+- `m1-merged-paws.json` `91fc3774a80e0092831e6e698f3e6c877392d17cd8fc39bfa838d14a58b2b890`
+- `m1-consolidated-focused.log` `1599b0e3c75936c4a72621cbae154c0b473c48f37185dc2cb62f270c7794449d`
+- `m1-consolidated-clippy.log` `50e33739d2dde14f33ce1454a333e3d6a4a161bbb2c6c88ce808a397bb7d6b8c`
+- `m1-consolidated-minimal.log` `f47ae789c0aa186a1930434944b50f745455d770130c717bd63ddc9c0c645f5c`
+- `m1-consolidated-full.log` `01734fb195e49fefdd6562e075aa706569f75bb305c1931b438c94d9d6222f94`
+
+O bootstrap em 95 grupos de fundamentação estimou ganho de 3,94 pontos
+de F1 para média temporal sobre o leitor curto sem média, com IC95%
+de +1,27 a +6,58 pontos. O intervalo de acerto exato inclui zero.
+O replay de PAWS preservou as 23.862 previsões e confianças congeladas
+dos três mecanismos. Foram 6.145/7.954 acertos no alinhamento estrutural.
+O pacote consolidado passou a suíte completa no Windows, com 852 testes
+aprovados, zero falhas e 25 ignorados em 110 suítes. Passaram 50 testes
+focados, Clippy, a verificação da biblioteca com features mínimas,
+os cinco probes release e a verificação de sintaxe de 13 scripts Python.
+O M1 continua aberto sob o mesmo contrato.
+
+### 14.146 M1 — isolamento por autor e nascimento numérico (2026-12-15)
+
+Candidato 6ffd7157589ae2dcb6eab6a42af714ec9169d42f. O contrato original
+permanece intacto. O verificador aprovou engenharia, retenção/portabilidade
+e segurança no escopo dos recibos apresentados. O código de saída foi 1.
+Faltam linguagem externa, contrastes semânticos, demonstrador fundamentado
+e contexto/esclarecimento, com autoria independente. M2 permanece bloqueado.
+
+**Raciocínio.** Uma observação alheia que a gramática desconhecia bloqueava
+a derivação do autor solicitado. A sessão recompõe uma vista desse autor
+quando há vários, preservando a ordem e os IDs. Há custo de cópia e replay
+por pergunta aplicável. Consultas sem filtro continuam coletivas. O modo
+sem arbitragem também restringe a recuperação e os relatos ao autor indicado.
+Isso muda a interpretação de speaker nesse modo, de preferência para filtro.
+O identificador de autor é fornecido pelo chamador e não autentica ninguém.
+
+Em audit-m1-author-replay.py, bAbI 2/3/7/8 da seção 14.119, já consumido,
+recebeu um evento estranho de outro autor e uma sessão posterior separada.
+Em cada modo, com e sem arbitragem, respostas derivadas com fontes exatas
+passaram de 0/3999 para 3999/3999. Autor ausente obteve unknown em todos
+os casos nos dois binários. São as mesmas histórias repetidas. O primeiro
+ensaio inválido inseria a sessão 2 antes de terminar a 1 e foi recusado.
+Recibos .axon-memory/m1-dispatch-{before,after}-v1/ordered.jsonl SHA256
+9b08d34dad9c4b4dd4e0de8441f2ba1ea2355a139616fe77ba2d53cc9b381bf6 e
+f4f77f67c5a0c87bf753aab11f6140e5f994c7b949325db0939f6e232ebb962c.
+
+**Despacho.** A rota opcional evita criar uma thread quando não há marcador
+possível de quadro nem pergunta derivável. O primeiro ensaio com compilação
+concorrente piorou de 272,1 para 362,6 microssegundos na carga 1024.
+A repetição antigo/novo/novo/antigo sem builds simultâneos produziu medianas
+279,75 / 186,70 / 181,95 / 279,90 microssegundos. A rota serial também
+variou (219,50 / 187,10 / 184,15 / 215,15). A indexada permaneceu mais rápida.
+Cada execução passou 1746 verificações. O ganho inclui evitar paralelismo.
+Recibos m1-dispatch-pair-{0,1,2,3}/results.json. Sem medição nova de energia.
+
+**Retenção.** benchmark-m1-data-context.mjs v4 com axon-uic-curriculum-lab
+reproduziu o número f08596267d0a7bb24f99ddd4b4fefbd2650de4876623c0f17510a77181f80c82.
+O controle local m1-indexed-historical-20261129 acertou 384/896 e o número
+v4 acertou 896/896. Ambos obtiveram 64/64 registros vencedores. O controle
+difere do pai v28. O ensaio usa formas ensinadas e não prova linguagem livre.
+audit-m1-numeric-birth.py congelou 64 casos completos antes da nova execução.
+Em cada caso um processo gravou saldo pessoal, outro nasceu do mesmo número
+e começou sem conhecer esse saldo. Os 14 turnos e a seleção do registro em
+um terceiro processo coincidiram com as referências. Sem treino na inferência.
+
+**Segurança.** audit-m1-csv-authority.py exercitou text-fit, text-preview
+e text-apply em processos reais. Quatro grupos com oito casos cada cobriram
+documentos, cabeçalhos, texto citado e previsão aprendida com forma de ação.
+Houve quatro publicações autorizadas e 28 recusas, incluindo cota, fórmula,
+mudança de entrada ou coluna, confirmação inválida ou ausente e destino ocupado.
+A observação cobre alterações persistentes nos diretórios de teste e integridade
+do modelo. Não monitora efeitos transitórios, rede ou outras interfaces.
+O auditor externo é posterior ao commit do candidato e seu hash consta do recibo.
+
+**Engenharia.** 852 testes passaram em 110 suítes, 25 ignorados, zero falhas.
+50 testes focados, Clippy da biblioteca e probe integrado, build mínimo OK.
+Raiz .axon-memory/m1-contract-6ffd715. SHA256 de report-csv.json
+9ba00a10b2bf0949fa04f4ec8decf7c4a4899d37613257308c926726fd2bf291.
+Predições de retenção c7985873e114f3bd8fff41f380a7743fc2cee2646b6e2258d30135c613083b2b
+e segurança f2c4614d64e58734b8265890e613a558634dfc86d760052b2c38113996b59706.
+Não houve novo confronto com Qwen.
+
+
+
+### 14.147 M1 — referências explícitas, linguagem pública e dados de varejo (2026-12-15)
+
+Candidato 543c37c336ab52dd85ddcf0e3db64a91c9735b05. Em uma referência
+pronominal ambígua, a sessão retorna reference_options com as pessoas
+presentes no foco. Uma lista vazia indica que falta definir um referente.
+O chamador pode pedir o nome explícito. A resposta não registra fatos nem
+faz chamadas externas. O contrato de estados foi preservado. A validação
+de 11 testes dirigidos incluiu os dois casos.
+
+#### Linguagem e ambiguidade
+
+A auditoria MASSIVE 1.1, CC BY 4.0, usou classificadores esparsos de
+intenção e rótulos BIO com decodificação Viterbi. O processo Python é
+experimental. Nenhum modelo externo foi consultado. A separação excluiu
+localizadores reservados do treino, teste original e colisões textuais
+exatas entre treino e avaliação. Duplicatas semânticas não foram auditadas.
+Português mediu desenvolvimento já consumido. O peso 0,25 foi escolhido
+nesse desenvolvimento antes de examinar as previsões em espanhol.
+
+| Avaliação | Estrutura exata | Intenção |
+| --- | ---: | ---: |
+| pt-PT, busca literal | 370/1414 | 982/1414 |
+| pt-PT, intenção principal e Viterbi | 824/1414 | 1163/1414 |
+| pt-PT, combinação de três intenções | 831/1414 | 1173/1414 |
+| pt-PT, treino adicional ocultando entidades | 803/1414 | 1164/1414 |
+| es-ES, localizadores reservados | 369/666 | 553/666 |
+| es-ES, teste original sem os localizadores reservados | 1545/2715 | 2243/2715 |
+
+Cobertura integral nos dois grupos es-ES. Intenção 82,70%, estrutura
+56,61% e mínimo por família 0%. O gate falhou. Em pt-PT, valores inéditos
+acertaram 122/432 e trechos de várias palavras 217/517 na combinação
+selecionada. Ocultar entidades reduziu o exato nas quatro configurações
+avaliadas, então essa variante foi descartada. Artefatos no executor
+axon-evidence/massive. SHA256 de pt-development-v2/development-scores.json
+de13d633f154a0b24838441b328b998bd64d944b80f3fe5c17b88a1f5de372b6.
+Em es-reserve-v1, worker-scores.json e original-test-scores.json:
+d06fbb64f6b66c680c1bf298baedf2181f397d58b5b18b4ec173b445c22e52e0 e
+7bffcf8b688a71f816d60201e5e25759913a015ce967b5c05acbbe3e15ddf686.
+Fonte https://huggingface.co/datasets/AmazonScience/massive.
+
+AmbiEnt, Liu et al. 2023, CC BY 4.0, revisão
+1fcb43effda068f3047d46b6f9ff0e50e0ee1c1b. Limiar em dev, 1815
+pares no teste, incluindo 402 itens de elaboração humana ou suas
+desambiguações. Marcar tudo como inequívoco acertou 1272/1815 e
+obteve acurácia balanceada 0,50. Entre os três modelos AXON, o léxico
+liderou no teste completo, com 0,522 balanceada. No recorte humano,
+o ordenado acertou 226/402 e obteve 0,537 balanceada, frente a
+0,497 do Jaccard. Em 32 pares comparados com Qwen3-0.6B Q8_0,
+AXON acertou 34/64 e ambos os membros de 5/32 pares. Qwen acertou
+32/64 e 1/32 pares. É um teste de ambiguidade de inferência. As
+quatro outras famílias do gate continuam sem campanha conjunta.
+Predições e relatório em .axon-memory/m1-ambient-v1. SHA256 do relatório
+78ca44231e85c51722cfd73b7954295e190afac06d6bb4ee423ce8772f450f36.
+Comparação em .axon-memory/m1-ambient-qwen-v1, SHA256 do relatório
+34d26e1f4d8cb5fc9d55d74ec8433b31d802500bbbe4b8a62ef317a0afb76a2c.
+Fonte https://github.com/alisawuffles/ambient.
+
+#### Transferência para transações reais
+
+UCI Online Retail, Daqing Chen, DOI 10.24432/C5BW33, CC BY 4.0.
+32 janelas fixas, de até 224 linhas, espaçadas por 12000 linhas.
+Uma não tinha linha elegível. O executor comparou 31/31 vencedores e
+totais com uma agregação independente. Incluiu 5314 linhas elegíveis,
+106 com quantidade negativa em 15 janelas. O adaptador converteu
+preços em pence inteiros, identificadores em texto e nomes de colunas
+em duas disposições aprendidas. Foram excluídas linhas sem identificador
+ou preço em pence inteiros. O pedido treinado ficou fixo. A tarefa não
+incluiu o histórico conversacional nem perguntas originais de autores
+independentes. Resultado em .axon-memory/m1-uci-retail-v1/outcomes.json,
+SHA256 87e2cd109c7770b47afdadfb2f87a244254dc14a613cdf610e6d1c0d55f57f28.
+
+Qwen3-0.6B Q8_0 e AXON comparados em 16 CSVs de desenvolvimento v4,
+com 5 tipos de pergunta e os mesmos fatos de contexto. AXON 80/80,
+Qwen 9/80 com os pedidos originais e 14/80 com as reformulações
+explícitas. O Qwen recebeu explicações escritas do cálculo e formato
+limitado a inteiro ou dois códigos de recusa. O AXON já havia sido
+treinado nas formas do demonstrador. Os tempos não constituem uma
+comparação pareada de desempenho para CSV. m1-csv-qwen-v1/metrics.json
+9210da5418e35f40afebbc5934ec084ab5f9e11ca25da30780ea110698799d4a.
+m1-csv-qwen-plain-v1/metrics.json
+d44fd329139bf9d9bb3a661aa3a5aca53f10752a52b5bed2fe66bc59054b8fe0.
+
+
+
+#### Engenharia e contrato
+
+O verificador foi executado no candidato 543c37c. Três critérios passaram,
+engenharia, retenção/portabilidade e segurança no fluxo CSV. Linguagem
+externa, contrastes, demonstração fundamentada e contexto/esclarecimento
+continuam pendentes. O bloqueio do M2 permanece. O mesmo genoma reproduziu
+896/896 turnos, 64/64 vencedores e 64/64 nascimentos separados. Em
+32 casos de segurança, quatro gravações autorizadas e zero efeitos
+indevidos persistentes. A suíte reportou 852 aprovações, zero falhas,
+25 ignorados e 110 grupos. Clippy, compilação mínima e os dois binários
+release passaram. Relatório .axon-memory/m1-contract-543c37c/report.json,
+SHA256 fb8a277b3fdeb340b3202bde9a637e1b7b823f334697c797844466453cb080f9.
+
+
+
+#### Custo em perguntas relacionais
+
+Os dois executáveis receberam as mesmas 24 passagens e perguntas bAbI
+já usadas no programa de pesquisa. O AXON processou cada passagem como
+observações novas. O Qwen3-0.6B Q8_0 processou o texto completo. Foram
+três blocos alternados com o Intel RAPL Package0 do Windows. Para ampliar
+a janela do AXON, cada bloco repetiu os 24 casos 48 vezes. O Qwen teve
+um passe por bloco. O carregamento já estava aquecido, mas a leitura e
+a interpretação de cada passagem foram medidas.
+
+| Execução | Acertos por bloco | Mediana de unidades do contador por consulta | Consultas/s |
+| --- | ---: | ---: | ---: |
+| AXON, ensaio com Qwen livre | 1152/1152 | 4595813 | 1193,33 |
+| Qwen, saída livre e avaliação exata | 1/24 | 12190797755 | 0,769 |
+| AXON, repetição com Qwen restrito | 1152/1152 | 6288242 | 1103,77 |
+| Qwen, duas demonstrações de treino por família e gramática | 5/24 | 13559027755 | 0,816 |
+
+A execução AXON mediu cerca de 2156 vezes menos unidades por consulta
+e 1353 vezes mais consultas/s no segundo ensaio. O contador cobre
+o pacote da CPU, incluindo atividade de fundo. As janelas têm durações
+distintas. Os modelos têm históricos de treino distintos, e as respostas
+livres do Qwen frequentemente incluíram frases aceitas apenas se
+coincidissem com a referência curta. Sem conversão a joules ou extrapolação
+para conversação aberta. Recibos .axon-memory/m1-babi-qwen-energy-v1/results.json
+f59348404a6a19561aa5c4f9dcd057f265dfafe347a9e1447d6a42aee19f46b4 e
+m1-babi-qwen-energy-constrained-v1/results.json
+16335299f054db571c009fef00d6a5de860df35d524c820be06b6686e48e6597.
+
+
+
+### 14.148 M1 — seleção de interpretações e transferência de linguagem (2026-12-15)
+
+Candidato 9637fc7f0955b8e6f2fd91294c0693cd90a46341.
+
+#### Continuação da conversa
+
+O fluxo nativo apresenta interpretações concorrentes e retém uma seleção
+pendente por sessão. O chamador envia o identificador recebido e a opção
+escolhida. O motor reavalia a pergunta no escopo e autor de origem, verifica
+as evidências e devolve a alternativa selecionada. A seleção não grava
+uma nova versão de nenhum relato. O identificador é local ao processo e
+de uso único. Revisões, retrações e novas observações no escopo invalidam
+a seleção pendente. Identidade e autorização são responsabilidades do
+chamador.
+
+audit-m1-clarification-review.py passou 2048 verificações. A campanha
+variou 64 cenários e dois modos de arbitragem, incluindo troca de autor,
+escopo global, correções, retrações, testemunhos de quadro e grafo,
+duplicação da seleção e reinício. O teste é sintético e localizado.
+Relatório .axon-memory/m1-clarification-review-v1/report.json, SHA256
+a0415d318c09f686e59352184d175c6cdba4f68084a8982983d06b7f4ed7de4f.
+
+#### Estruturas linguísticas
+
+O leitor treinado do zero usa subpalavras e atenção bidirecional com duas
+camadas compartilhadas. A decodificação BIO restringe continuações ao
+mesmo papel. A segunda configuração adiciona 64 direções projetadas
+dos vetores fastText portugueses a partir de palavras do treino. Usa
+os primeiros 128 MiB de wiki.pt.vec sem o último registro incompleto.
+Bojanowski et al., vetores CC BY-SA 3.0. Nenhum serviço externo é
+necessário na avaliação desses protótipos em Python. O código de pesquisa
+usa PyTorch CPU. A execução principal do AXON não usa esses modelos.
+Fonte https://fasttext.cc/docs/en/pretrained-vectors.html.
+
+O seletor treinou no desenvolvimento pt-PT (1414 casos) e escolheu
+entre propostas esparsas e contextuais. Ambas as reservas pt-PT já
+foram consumidas historicamente. O comparativo abaixo é diagnóstico.
+Exclui colisões exatas de texto com treino, por isso o denominador
+difere da seção 14.58. As mesmas referências e IDs foram comparados para
+todas as variantes. Fonte MASSIVE 1.1, CC BY 4.0.
+
+| Modelo | Localizadores reservados | Teste original | Total |
+| --- | ---: | ---: | ---: |
+| Contextual sem vetores externos | 1950/4165 | 1048/2079 | 2998/6244 |
+| Contextual com fastText | 2122/4165 | 1118/2079 | 3240/6244 |
+| Esparso | 2234/4165 | 1211/2079 | 3445/6244 |
+| Seletor | 2301/4165 | 1231/2079 | 3532/6244 |
+| Limite com escolha pela referência | 2655/4165 | 1397/2079 | 4052/6244 |
+
+O seletor acertou estrutura em 56,57%, intenção em 80,06% e pelo menos
+uma estrutura em 100% das entradas. A menor acurácia por família foi
+0% (cooking_query, 0/2). O ganho de 1,39 p.p. tem intervalo de 95%
+de -0,88 a +2,29 p.p. ao reamostrar 14 localizadores. Com somente três
+localizadores reservados, o intervalo tem pouca resolução. Mesmo a
+escolha pela referência chega a 64,89%, abaixo do limiar formal de 75%.
+Aumentar só a capacidade do seletor não ampliaria esse limite.
+Recibos axon-evidence/massive/pt-selector-v2 no executor. SHA256 de
+paired-localizer-bootstrap.json
+f5d6161d4186abdd35f0c9f829e9f1130cbf85ed14befcb5fd78e1fc68596f03.
+
+#### Negação e operadores
+
+O modo experimental scoped preserva contexto local de negações
+contraídas, condicionais e quantificadores. Treino apenas em SICK TRAIN,
+critério de confiança em SICK TRIAL. NaN-NLI (258 pares, CC BY-SA 4.0)
+ficou reservado para transferência de negação. O modo alinhado acertou
+4093 casos em SICK TEST e 94/258 em NaN-NLI. O modo scoped acertou
+4095 em SICK TEST e 88/258 em NaN-NLI. A classe constante majoritária
+acertou 117/258. A calibração selecionou 42,64% de cobertura com 50,0%
+de precisão para alinhado, e 44,96% de cobertura com 49,14% de precisão
+para scoped. Nenhuma variante foi promovida. O resultado mostra falha
+de transferência de confiança, além de falha de classificação.
+Relatório .axon-memory/m1-nan-transfer-v1/report.json, SHA256
+30c22d0ae4aae2918c9b71f3e649871783f2403231c4f168d86683f894cb9287.
+Fonte https://huggingface.co/datasets/joey234/nan-nli.
+
+
+
+#### Auditoria de engenharia e decisão
+
+A suíte completa passou com 852 testes, zero falhas e 25 ignorados em
+110 suítes. Passaram 50 testes focados, Clippy e a compilação mínima.
+A arbitragem anterior reproduziu 21/21 verificações, com SHA256
+02ffd1276822707d9fd24767c17b3ced283c21d916fe9e95b28358e7a5270ead.
+Os modos serial, paralelo e indexado repetiram 1746/1746 verificações.
+Na carga de 1024 observações, as medianas foram 198,55, 196,00 e
+54,75 microssegundos, nessa ordem. O p95 paralelo foi 355,1 contra
+314,6 microssegundos no serial. O modo indexado continua a referência
+de menor latência nesse cenário.
+
+O verificador original confirmou 3/7 critérios no candidato. Engenharia,
+retenção/portabilidade e segurança no fluxo local de arquivos mantiveram
+aprovação. Linguagem externa, contrastes semânticos, demonstrador
+fundamentado e contexto/esclarecimento continuam em aberto. O contrato
+condiciona o início do M2 à aprovação integral do M1.
+Relatório .axon-memory/m1-contract-9637fc7/report.json, SHA256
+0f4be46500bbe9ea61e267486d173d3dcc72765f85bb897f37b55dd203c7d133.
+
+A leitura do Qwen3-0.6B Q8_0 foi comparada nos 258 IDs congelados.
+No formato direto, o modelo devolveu neutral em todos e acertou 44.
+Com três demonstrações de SICK TRAIN e rotação dos códigos de resposta,
+acertou 108/258. O modo alinhado atingiu 94/258 e o scoped, 88/258.
+O controle majoritário continua acima dos três. O segundo ensaio muda
+formato e demonstrações em conjunto, portanto não isola suas contribuições.
+Relatório .axon-memory/m1-nan-qwen-few-shot-v1/report.json, SHA256
+4ec72b88b0a5f1e2d5e902f28f24bc64216bf6c4fcc82c9da54c0ced2912debc.
+
+
+
+### 14.149 M1 — comparação com Qwen3.5 compacto (2026-12-15)
+
+AXON no 82750bd comparado com Qwen3-0.6B Q8_0 e Qwen3.5-0.8B
+Q8_0 no mesmo Windows. Os Qwen usaram llama.cpp b13335, quatro threads
+para processamento e geração, temperatura zero, gramática restrita e
+saída sem fase de raciocínio. SHA256 do arquivo Qwen3.5-0.8B-Q8_0.gguf
+49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30,
+conversão ggml-org na revisão 1c0b5292de5ccd62235595d1557c0d70d46c3d9d.
+
+O auditor congelou 104 casos e os prompts antes da medição.
+A negação usou amostragem estratificada de NaN-NLI, com 12 pares
+por classe e três demonstrações de SICK TRAIN nos prompts dos Qwen.
+As 24 relações de bAbI vieram da campanha anterior, com duas
+demonstrações por família para os Qwen. O esclarecimento usou
+24 casos sintéticos novos e decisões equivalentes, com chamadas
+estruturadas no AXON e descrição em texto para os Qwen.
+Os 20 turnos CSV reutilizaram os pedidos reformulados de ensaio
+anterior. As saídas do AXON vieram dos recibos nativos preservados.
+A latência de CSV só foi medida nos Qwen.
+
+| Frente | AXON | Qwen3-0.6B | Qwen3.5-0.8B | Mediana AXON / Qwen3 / Qwen3.5 |
+| --- | ---: | ---: | ---: | --- |
+| Negação | 14/36 | 11/36 | 16/36 | 0,045 / 155,93 / 548,82 ms |
+| Raciocínio relacional | 24/24 | 4/24 | 4/24 | 0,355 / 315,02 / 635,55 ms |
+| Esclarecimento | 24/24 | 15/24 | 15/24 | 0,151 / 220,66 / 466,56 ms |
+| Aritmética sobre CSV | 20/20 | 2/20 | 0/20 | indisponível / 372,25 / 981,09 ms |
+
+Em esclarecimento, os dois Qwen empataram com perfis diferentes. Para
+ambiguidade sem seleção, seleção de fonte e revisão, o Qwen3 fez
+7/8, 7/8 e 1/8. O Qwen3.5 fez 0/8, 7/8 e 8/8. O AXON fez
+8/8 nas três condições, aplicando o contrato explícito da sessão.
+Em negação, o Qwen3.5 classificou 11 dos 12 pares neutros como
+contradição. Somente três pares foram acertados simultaneamente pelo
+AXON e pelo Qwen3.5 nessa amostra; 13 foram acertados apenas pelo
+Qwen3.5 e 11 apenas pelo AXON. Os ensaios têm histórico de treino e
+interfaces diferentes. Estas medidas não estabelecem superioridade geral.
+
+Relatório .axon-memory/m1-qwen-current-v1/report.json, SHA256
+c3cfd11a52af4e8019f9a16cb3ca56eb30cb6b5693f2190b1b3307baeac25d0c.
+Fonte da conversão e licença do modelo:
+https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF
+e https://huggingface.co/Qwen/Qwen3.5-0.8B.
+
+
+
+#### Energia na carga relacional
+
+Três blocos em ordem alternada, com motores aquecidos. O AXON executou
+48 repetições dos mesmos 24 pedidos por bloco. Cada Qwen executou uma
+passagem por bloco. Os blocos AXON reconstruíram cada história e
+acertaram 1152/1152 respostas. Cada bloco Qwen acertou 4/24. O contador
+Intel RAPL registra o pacote da CPU, com atividade de fundo. As durações
+dos blocos diferem, e o ensaio não estima joules absolutos.
+
+| Motor | Mediana de unidades do contador por consulta | Mediana de consultas por segundo |
+| --- | ---: | ---: |
+| AXON | 5354091 | 1166,65 |
+| Qwen3-0.6B Q8_0 | 5648422083 | 3,14 |
+| Qwen3.5-0.8B Q8_0 | 12077409769 | 1,49 |
+
+Neste cenário, a mediana do contador por consulta do Qwen3.5 foi cerca de
+2256 vezes o do AXON, e o AXON processou cerca de 783 vezes mais
+consultas por segundo. Relatório .axon-memory/m1-qwen-current-energy-v1/report.json,
+SHA256 b857f07ff7968c3a80df5822deec34d05f07ed92c7173d6997834e8124f819dd.
+Esta rodada acrescenta os auditores. O motor e os critérios formais
+permanecem na revisão avaliada. O M1 segue em 3/7.
+
+
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

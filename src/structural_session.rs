@@ -61,6 +61,9 @@ pub struct Reply {
     /// They are structural evidence for clarification, never an authorization.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alternatives: Vec<String>,
+    /// Referents from the current focus. An empty list means no referent was set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_options: Option<Vec<String>>,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct Decision {
@@ -214,6 +217,7 @@ impl Session {
         t: &Term,
         evidence: &mut Vec<u64>,
         data: &BTreeMap<String, MeasuredData>,
+        reference_options: &mut Option<Vec<String>>,
         depth: usize,
     ) -> Result<Value, Error> {
         if depth > 32 {
@@ -242,6 +246,7 @@ impl Session {
             "focus-ref" if v.len() == 2 => {
                 let focus = self.focus()?;
                 if focus.len() != 1 {
+                    *reference_options = Some(focus);
                     return Err(Error::Ambiguous);
                 }
                 let q = self.read(
@@ -283,7 +288,7 @@ impl Session {
                 let name = sym(&v[1])?;
                 let args = v[2..]
                     .iter()
-                    .map(|a| self.resolve(a, evidence, data, depth + 1))
+                    .map(|a| self.resolve(a, evidence, data, reference_options, depth + 1))
                     .collect::<Result<Vec<_>, _>>()?;
                 let unit = args[0].unit.clone();
                 if args.iter().any(|a| a.unit != unit) {
@@ -311,6 +316,7 @@ impl Session {
         t: &Term,
         evidence: &mut Vec<u64>,
         data: &BTreeMap<String, MeasuredData>,
+        reference_options: &mut Option<Vec<String>>,
     ) -> Result<Prepared, Error> {
         let Term::Tree(v) = t else {
             return Err(Error::Unsupported);
@@ -329,7 +335,9 @@ impl Session {
                 }
                 Ok(Prepared::Focus(owners))
             }
-            _ => self.resolve(t, evidence, data, 0).map(Prepared::Read),
+            _ => self
+                .resolve(t, evidence, data, reference_options, 0)
+                .map(Prepared::Read),
         }
     }
     pub fn turn(
@@ -489,9 +497,10 @@ impl Session {
         let mut prepared: Vec<(Prepared, Vec<u64>)> = Vec::new();
         let mut evidence = Vec::new();
         let mut issue = None;
+        let mut reference_options = None;
         for p in &active_predictions {
             let mut proof = Vec::new();
-            let result = self.prepare(&p.output, &mut proof, data);
+            let result = self.prepare(&p.output, &mut proof, data, &mut reference_options);
             evidence.extend(proof.iter().copied());
             match result {
                 Ok(p) => {
@@ -521,7 +530,10 @@ impl Session {
         evidence.sort_unstable();
         evidence.dedup();
         decide(&Decision {
-            plans: active_predictions.iter().map(|p| p.output.clone()).collect(),
+            plans: active_predictions
+                .iter()
+                .map(|p| p.output.clone())
+                .collect(),
             grounded: prepared.len(),
             evidence: evidence.clone(),
             work: report.visits,
@@ -534,6 +546,7 @@ impl Session {
             meanings: active_predictions.len(),
             work: report.visits,
             inputs: vec![],
+            reference_options: None,
             alternatives: if alternative.is_none() && predictions.len() > 1 {
                 predictions
                     .iter()
@@ -548,6 +561,9 @@ impl Session {
         };
         if let Some(status) = issue {
             reply.status = status.into();
+            if status == "clarify" {
+                reply.reference_options = reference_options;
+            }
             return Ok(reply);
         }
         if prepared.len() > 1 {

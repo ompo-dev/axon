@@ -1,0 +1,20 @@
+{
+  "schema": "axon-experiment/v1",
+  "parent": "evals/protocols/m1-paws-alignment-v1.json",
+  "objective": "P0.02/P0.04: learn selective route activation and test independent domain transfer without retraining weights",
+  "frozen_parent_sha256": "471546c52926852f4580652f4044409db853e641445ad5c43620fb41d4cb0b66",
+  "calibration": "PAWS validation only, same normalized deduplication as parent. Five strata: equal token multiset, otherwise token-set Jaccard <0.5, <0.75, <0.9, >=0.9. Choose route by maximum Wilson lower bound on accuracy, minimum 64 calibration cases; ties lexical then ordered then aligned. Fall back to the globally best route when support is insufficient.",
+  "routing": "One selected learner per query, both directions. No test-driven fallback. This is a diagnostic for sparse route selection, not a truth certificate or whole cognitive-cycle integration.",
+  "external": {
+    "source": "https://huggingface.co/datasets/nyu-mll/glue",
+    "paper": "https://aclanthology.org/I05-5002/",
+    "revision": "bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c",
+    "configuration": "mrpc",
+    "splits": ["train", "validation"],
+    "sha256": {"train":"61fd41301e0e244b0420c4350a170c8e7cf64740335fc875a4af2d79af0df0af","validation":"33c007dbf5bfa8463d87a13e6226df8c0fcf2596c2cd39d0f3bb79754e00f50f"},
+    "exclusion": "Remove any exact normalized sentence in PAWS train, validation or consumed test; deduplicate unordered normalized pairs across MRPC splits. All remaining labeled rows are evaluation only. No MRPC model fit or calibration. Prior historical corpus overlap not ruled out."
+  },
+  "controls": ["PAWS majority", "lexical", "ordered", "aligned", "unanimity", "validation-selected router"],
+  "metrics": ["accuracy including refusals", "coverage", "per-label accuracy", "Wilson intervals", "route counts", "paired wins/losses", "IPC latency"],
+  "promotion": "Independent domain transfer only. M1 95% accuracy and coverage plus all other gates still required; no Qwen comparison in this campaign."
+}

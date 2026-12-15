@@ -1,0 +1,14 @@
+{
+  "schema":"axon-experiment/v1",
+  "objective":"Discover degree-two Boolean laws through membership interventions and independently validate before admission; assess drift, recall and exact state continuation",
+  "base":"de973c4",
+  "domain":"GF(2)^16, 137 coefficients in algebraic normal form",
+  "generator":"structure_growth_probe --quadratic16; 32 worlds per family/noise, seed 8127139 + world*92731 + noise*1459; affine, dense random quadratic, quadratic plus one fixed cubic monomial; phase law/complement/law",
+  "noise_percent":[0,2,5],
+  "budget":"2048 observations per phase; 9 repeated queries at each of 137 points of Hamming weight <=2; validation 256 subsequent observations with <=23 observed errors; drift 10 errors within trailing 32; archive 4; recall 64 observations, <=6 errors, margin >=10, then independent validation",
+  "controls":"Affine ParityGrowth receives same intervention stream; this is deliberately not its normal iid input distribution. Report as same-input control, not proof of superior sample efficiency on passive data.",
+  "metrics":"Pre-feedback correct/wrong/refused, final exhaustive 65536 inputs per phase, sampled acquisition proxy, total requested interventions, reused laws, checkpoint bytes and exact predictions/bytes on restore every127 observations. No comparison of wall time of distinct algorithms: campaign time includes both controls, restores and exhaustive oracles.",
+  "limitations":"Host must provide requested inputs and subsequent independent uniform validation observations. Repetition handles independent noise, not persistent or adversarial noise. Cubic family is one particular out-of-class control. Finite validation cannot certify a law for arbitrary distributions.",
+  "references":["https://arxiv.org/abs/2002.03317","https://eccc.weizmann.ac.il/report/1998/060/","https://doi.org/10.1137/S0097539793255151","https://drops.dagstuhl.de/storage/00lipics/lipics-vol383-ccc2026/html/LIPIcs.CCC.2026.31/LIPIcs.CCC.2026.31.html"],
+  "promotion":"Experimental specialist only; original M1 criteria unchanged. No claim of full cognitive autonomy. Protocol records the already implemented design before collecting this campaign's results."
+}

@@ -1,0 +1,23 @@
+{
+  "schema": "axon-experiment/v1",
+  "objective": "P0.01/P0.04: independent human-annotated semantic contrast reserve; not approval of the M1 gate",
+  "base": "a09e1a458748725d709ea46e1761b06445698823",
+  "contract": "evals/protocols/m1-completion-v1.json",
+  "source": "https://huggingface.co/datasets/google-research-datasets/paws",
+  "paper": "https://aclanthology.org/N19-1131/",
+  "revision": "161ece9501cf0a11f3e48bd356eaa82de46d6a09",
+  "configuration": "labeled_final",
+  "sha256": {
+    "train": "8dc9ad3e5f30ad9a86b290fe236d528ef23a5751fec9a35d99cbacf68ba277cf",
+    "validation": "7760d829453764ba342a6f562809a8ed21c2c3eec3fd9ffa544089f145d42f6d",
+    "test": "ae342ff12bb84b84b95f468abf5db6cb7c7bd578271299fe9c99be75b8132f4d"
+  },
+  "selection": "Official train/validation/test; normalized sentence-pair duplicates removed in validation and test against earlier splits (either order). Report full test and exact sentence-disjoint stratum. Use all train rows in two fixed shuffled epochs, both directions. Do not read test rows before fitting all three artifacts and selecting thresholds.",
+  "labels": {"0": "equivalent", "1": "not equivalent", "2": "unused; refuse"},
+  "models": ["constant majority from train", "lexical", "ordered", "aligned", "unanimity of all three learned proposals"],
+  "priors": "Existing lexical/ordered features; aligned adds unique common-token permutation, rank displacement, coherent runs, local context changes. No parser labels, external teacher, gold features, or handcrafted benchmark answers.",
+  "seed": 829317,
+  "selection_policy": "Average both input directions; choose argmax. Select confidence threshold only on validation for >=95% precision and maximal coverage (at least 20 emissions). Disagreement between directional argmaxes also reported, not silently corrected. Unanimity refuses when any of the three learned proposals is absent or differs; minimum of their scores is used as a selection score, not an independent probability.",
+  "metrics": ["accuracy with refusals counted wrong", "coverage", "selective precision", "per-label accuracy", "exact bag equality stratum", "sentence-disjoint stratum", "paired exact McNemar", "Wilson 95% intervals", "checkpoint restore parity", "IPC latency median and p95"],
+  "promotion": "No M1 approval unless accuracy and coverage >=95% on independent semantic contrasts and all remaining original gates pass. PAWS tests paraphrase equivalence, not all semantic contrasts. No Qwen superiority claim without paired comparable teacher run. A consumed test is not a new reserve."
+}
