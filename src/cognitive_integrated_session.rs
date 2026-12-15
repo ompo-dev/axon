@@ -520,7 +520,7 @@ impl<'a> IntegratedSession<'a> {
                 return Ok(v);
             }
         } else {
-            let r = self.derive(scope, question)?;
+            let r = self.scoped_derivation(scope, speaker, question)?;
             record(trace, "derived", r.as_ref());
             if let Some(v) = r {
                 return Ok(v);
@@ -600,53 +600,57 @@ impl<'a> IntegratedSession<'a> {
         k: usize,
         trace: &mut Option<&mut Vec<Hypothesis>>,
     ) -> Result<Option<Response>, Failure> {
-        let (graph, frame, derived) =
-            if self.parallel && self.graphs.is_some() && self.frames.is_some() {
-                // Disjoint mutable graph index and immutable authoritative memory.
-                // Join before returning; mutation cannot race with a query.
-                let mut graphs = self.graphs.take();
-                let memory = &self.memory;
-                let mut graph_trace = Vec::new();
-                let mut frame_trace = Vec::new();
-                let traced = trace.is_some();
-                let result = std::thread::scope(|s| {
-                    let worker = std::thread::Builder::new()
-                        .spawn_scoped(s, || {
-                            Self::graph_route(
-                                &mut graphs,
-                                memory,
-                                scope,
-                                speaker,
-                                question,
-                                k,
-                                &mut traced.then_some(&mut graph_trace),
-                            )
-                        })
-                        .map_err(|_| Failure::Invalid)?;
-                    let frame = self.report(
-                        scope,
-                        speaker,
-                        question,
-                        k,
-                        &mut traced.then_some(&mut frame_trace),
-                    );
-                    let derived = self.scoped_derivation(scope, speaker, question);
-                    let graph = worker.join().map_err(|_| Failure::Invalid)?;
-                    Ok::<_, Failure>((graph?, frame?, derived?))
-                });
-                self.graphs = graphs;
-                if let Some(t) = trace.as_deref_mut() {
-                    t.extend(graph_trace);
-                    t.extend(frame_trace);
-                }
-                result?
-            } else {
-                (
-                    self.graph_report(scope, speaker, question, k, trace)?,
-                    self.report(scope, speaker, question, k, trace)?,
-                    self.scoped_derivation(scope, speaker, question)?,
-                )
-            };
+        let (graph, frame, derived) = if self.parallel
+            && self.graphs.is_some()
+            && self.frames.is_some()
+            && (question.contains('[')
+                || (scope == self.reasoning_scope && self.reasoning.supports_question(question)))
+        {
+            // Disjoint mutable graph index and immutable authoritative memory.
+            // Join before returning; mutation cannot race with a query.
+            let mut graphs = self.graphs.take();
+            let memory = &self.memory;
+            let mut graph_trace = Vec::new();
+            let mut frame_trace = Vec::new();
+            let traced = trace.is_some();
+            let result = std::thread::scope(|s| {
+                let worker = std::thread::Builder::new()
+                    .spawn_scoped(s, || {
+                        Self::graph_route(
+                            &mut graphs,
+                            memory,
+                            scope,
+                            speaker,
+                            question,
+                            k,
+                            &mut traced.then_some(&mut graph_trace),
+                        )
+                    })
+                    .map_err(|_| Failure::Invalid)?;
+                let frame = self.report(
+                    scope,
+                    speaker,
+                    question,
+                    k,
+                    &mut traced.then_some(&mut frame_trace),
+                );
+                let derived = self.scoped_derivation(scope, speaker, question);
+                let graph = worker.join().map_err(|_| Failure::Invalid)?;
+                Ok::<_, Failure>((graph?, frame?, derived?))
+            });
+            self.graphs = graphs;
+            if let Some(t) = trace.as_deref_mut() {
+                t.extend(graph_trace);
+                t.extend(frame_trace);
+            }
+            result?
+        } else {
+            (
+                self.graph_report(scope, speaker, question, k, trace)?,
+                self.report(scope, speaker, question, k, trace)?,
+                self.scoped_derivation(scope, speaker, question)?,
+            )
+        };
         let candidates = [graph, frame, derived];
         for (route, response) in ["graph", "frame", "derived"].into_iter().zip(&candidates) {
             record(trace, route, response.as_ref());
@@ -663,6 +667,9 @@ impl<'a> IntegratedSession<'a> {
         speaker: &str,
         question: &str,
     ) -> Result<Option<Response>, Failure> {
+        if scope != self.reasoning_scope || !self.reasoning.supports_question(question) {
+            return Ok(None);
+        }
         if speaker.is_empty()
             || self
                 .memory
@@ -673,7 +680,21 @@ impl<'a> IntegratedSession<'a> {
         {
             self.derive(scope, question)
         } else {
-            Ok(None)
+            // Replay only the requested author's observations. Other authors
+            // must neither poison the state nor supply a missing premise.
+            let view = self.memory.scoped_to(scope, speaker);
+            if view.turns().is_empty() {
+                return Ok(None);
+            }
+            Self::new(
+                view,
+                self.tissue,
+                self.grammar,
+                self.program,
+                self.projection,
+                scope,
+            )?
+            .derive(scope, question)
         }
     }
     fn choose_candidate(
@@ -798,8 +819,7 @@ impl<'a> IntegratedSession<'a> {
             Box::new(self.memory.turns().iter())
         };
         for turn in candidates.filter(|t| {
-            (scope == 0 || t.session == scope)
-                && (!self.arbitration || speaker.is_empty() || t.speaker == speaker)
+            (scope == 0 || t.session == scope) && (speaker.is_empty() || t.speaker == speaker)
         }) {
             if !self.arbitration && reports.len() == k {
                 break;
@@ -923,7 +943,7 @@ impl<'a> IntegratedSession<'a> {
     ) -> Result<Response, Failure> {
         // Only the requested scope is indexed, including its own IDF.
         // A retrieved message is evidence, never a synthesized answer.
-        let author = if self.arbitration { speaker } else { "" };
+        let author = speaker;
         let selected = self
             .cache
             .iter()
