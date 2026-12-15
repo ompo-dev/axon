@@ -17132,6 +17132,45 @@ Entradas executáveis no exemplo `matrix_certificate_probe`, feature
 `curriculum`. Auditores em `scripts/audit-m1-arithmetic-tensor-geometry.py`
 e `scripts/audit-m1-matrix-certificates.py`.
 
+### 14.152 AXON Studio para Windows (2026-12-15)
+
+O binário `axon-studio` da feature opcional `studio` abre a interface
+Ratatui, com navegação inspirada no DevSpace PC Bridge. O chat envia o
+mesmo texto simultaneamente aos três motores. Cada painel mantém
+seu histórico de respostas e recebe atualizações enquanto processa.
+O AXON usa uma sessão nativa com memória contextual e mostra as
+observações recuperadas. A indicação de falta de contexto vem dessa
+sessão. Qwen3-0.6B e Qwen3.5-0.8B usam arquivos GGUF Q8_0 e dois processos
+llama.cpp locais, com portas efêmeras em loopback e carga sob demanda.
+O aplicativo encerra seus processos auxiliares ao sair. No Windows,
+cada processo auxiliar fica associado a um Job Object para encerrar
+os servidores também quando o processo principal é interrompido.
+
+A navegação usa F1 para chat, F2 para demonstrações, F3 para
+comparativos e F4 para os testes. Tab percorre os painéis. Page Up e
+Page Down percorrem o histórico do painel ativo. Ctrl+N abre uma nova
+conversa. Em F2, Enter executa o exemplo no AXON e C envia o mesmo
+enunciado aos três motores. A bateria em F4 avalia geometria de
+tensores, multiplicação inteira, memória, posto de Koszul e cotas
+diádicas. F3 apresenta os recibos históricos das seções 14.149,
+14.150 e 14.151 com o escopo de cada campanha. As novas respostas
+do chat e os testes executados em F4 pertencem à sessão corrente.
+
+O instalador copia o binário e os quatro artefatos nativos para
+`Downloads\AXON Studio` e cria o atalho na área de trabalho.
+O arquivo `axon-studio.json` aponta para os GGUF e o runtime já
+instalados. Os pesos ficam nos caminhos de origem. As conversas do
+Studio ficam em memória durante a execução.
+
+```powershell
+cargo build --locked --release --features studio --bin axon-studio
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-axon-studio.ps1
+```
+
+O modo `AxonStudio.exe --check` executa a bateria nativa no console.
+O modo `AxonStudio.exe --chat "mensagem 1" "mensagem 2"` usa as mesmas
+sessões do chat triplo e imprime um recibo JSON por modelo e turno.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

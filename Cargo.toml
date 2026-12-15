@@ -83,11 +83,23 @@ csv = { version = "1.4.0", optional = true }
 microlp = { version = "0.6.0", default-features = false, optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
+crossterm = { version = "0.29", optional = true }
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm", "unstable-rendered-line-info"], optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"], optional = true }
 
 [features]
 default = ["text-workflows"]
 text-workflows = ["dep:csv", "dep:microlp"]
 curriculum = ["text-workflows", "dep:serde", "dep:serde_json"]
+studio = ["curriculum", "dep:crossterm", "dep:ratatui", "dep:reqwest", "dep:windows-sys"]
+
+[[bin]]
+name = "axon-studio"
+path = "src/bin/axon_studio.rs"
+required-features = ["studio"]
 
 [[example]]
 name = "cognitive_hierarchy_probe"
