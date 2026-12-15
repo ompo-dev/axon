@@ -16040,6 +16040,180 @@ minutos com muitos linkers concorrentes e foi interrompida pelo executor
 durante os testes da biblioteca para liberar a compilação final do índice.
 Não conta como suíte integral aprovada. M1 continua aberto, M2 não iniciado.
 
+### 14.143 M1 — identificação quadrática, testes algébricos e aprendizagem textual (2026-12-15)
+
+Base de973c4, branch de pesquisa isolada. Trabalho em descoberta de leis,
+consolidação/reativação, leitura causal e controle Qwen real. Não muda os
+gates de M1, nem a política de inferência integrada padrão. As fontes
+foram examinadas para orientar hipóteses, não para alegar reprodução
+integral de algoritmos de terceiros.
+
+#### Álgebra, intervenção e hipóteses fora da classe
+
+`cognitive_quadratic_growth` identifica polinômios Booleanos de grau
+<=2 em16 variáveis (forma normal algébrica). Para função limpa f:
+c=f(0); a_i=f(e_i) XOR c; b_ij=f(e_i XOR e_j) XOR f(e_i) XOR f(e_j) XOR c.
+Há exatamente1+16+120=137 coeficientes independentes. Esses137 pontos
+determinam univocamente a função nessa classe: cada equação acima isola
+um coeficiente; inversamente, substituí-los na forma normal recupera
+f. Com137 bits de respostas limpas atinge o limite de informação para
+identificação exata dentro dessa classe, não para funções arbitrárias.
+Representação quadrática usa uma constante, máscara linear e16 máscaras
+triangulares; avaliação por paridade e `popcount`. Pesquisa: revisão de
+[Abbe/Shpilka/Ye, Reed-Muller Codes](https://arxiv.org/abs/2002.03317),
+[Goldreich/Rubinfeld/Sudan, Learning Polynomials with Queries](https://eccc.weizmann.ac.il/report/1998/060/),
+[Rubinfeld/Sudan, Robust Characterizations](https://doi.org/10.1137/S0097539793255151),
+e [Optimal Testing of Reed-Muller Codes with an Online Adversary, CCC2026](https://drops.dagstuhl.de/storage/00lipics/lipics-vol383-ccc2026/html/LIPIcs.CCC.2026.31/LIPIcs.CCC.2026.31.html).
+A implementação usa interpolação elementar e repetição independente,
+não list decoding de Reed-Muller nem resistência a ruído persistente.
+O host deve permitir intervenções, fornecer labels e amostras passivas
+independentes na validação. Não é aprendizagem passiva geral.
+
+`audit-m1-quadratic-theory.py`: oráculo NumPy independente de monômios,
+32 mundos,2.097.152 avaliações exaustivas de reconstrução,137/137 pontos
+distintos; distância mínima teórica RM(2,16)=2^14. Com probabilidade p
+de flip iid, erro de maioria9 é sum_{k=5}^9 C(9,k)p^k(1-p)^(9-k).
+Para p=.05,3.32222e-5 por ponto; união sobre137 pontos <=.00455145.
+Isso não limita erros de um host adversarial. Parar quando uma das
+classes tem5 votos mantém exatamente o vencedor da maioria9 no mesmo
+prefixo: os4 votos restantes nunca podem ultrapassar5. Número esperado
+de consultas por ponto:5,0/5,10204/5,26310 para p=0/.02/.05.
+Um cúbico monômio adicional difere da interpolação quadrática limpa
+em1/8 das entradas uniformes. A taxa de discordância observada é
+p+(1-2p)/8. Cauda binomial P(Bin(n,q)<=limite), para n256/23 versus
+n768/69, em p0: .04943765->.00131827; em p.05:
+.00053510->3.2e-9. São probabilidades condicionais por ensaio, não
+garantia de ausência de falsos positivos nem limite para toda função
+fora da classe. Ruído10% excede o orçamento de validação: rejeição
+teórica de lei limpa .809 na política de768 amostras; não suporta10%.
+
+Primeiro protocolo `evals/protocols/m1-quadratic-intervention-v1.json`:
+32 mundos por família/ruído, 3 fases de2048 observações lei/complemento/
+lei; previsão antes do feedback, restauração a cada127, final exaustivo
+65536 entradas. Fixed9, validação256/23, arquivo4, recuperação64/6 com
+separação mínima10 e nova validação. Resultado:
+
+| Família | Ruído | Exatas | Recusas | Erradas | Controle afim exatas |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Afim | 0 | 96 | 0 | 0 | 96 |
+| Afim | 2 | 96 | 0 | 0 | 96 |
+| Afim | 5 | 94 | 2 | 0 | 94 |
+| Quadrática | 0 | 96 | 0 | 0 | 0 |
+| Quadrática | 2 | 96 | 0 | 0 | 0 |
+| Quadrática | 5 | 93 | 3 | 0 | 0 |
+| Cúbica | 0 | 0 | 94 | 2 | 0 |
+| Cúbica | 2 | 0 | 95 | 1 | 0 |
+| Cúbica | 5 | 0 | 96 | 0 | 0 |
+
+Total representável571/576 exatas,5 recusas,0 finais erradas;
+fora da classe285/288 recusas,3 falsos aceites. 1.769.472 observações
+por fluxo,14.688 restauros,592B máximo de snapshot; dois fluxos em
+paridade. Controle afim recebeu a mesma sequência de intervenções,
+não a sua distribuição passiva usual. Métrica de aquisição é amostra
+de33 pontos, não prova exaustiva a cada passo. Resultado negativo de
+segurança da admissão motivou o protocolo v2 com políticas Fixed,
+EarlyStop e Guarded e seeds novas; mede também controle afim passivo
+em entradas uniformes independentes das intervenções escolhidas.
+
+V2 congelado antes de executar `structure_growth_probe --quadratic16-fresh`.
+Mesmas leis/ruído e orçamento de2048 por fase entre as três políticas,
+seed216889357+world*92731+noise*1459. EarlyStop encerra ponto em5 votos
+iguais; Guarded usa EarlyStop e768 observações de validação (<=69 erros).
+Cada política:576 fases representáveis e288 controles cúbicos; resultados
+finais exaustivos e prequential em probe uniforme, sem labels futuros:
+
+| Política | Exatas /576 | Recusa cúbica /288 | Intervenções representáveis | Prequential correto/errado/recusado (representável) |
+| --- | ---: | ---: | ---: | --- |
+| Fixed | 576 | 288 | 475938 | 527940 /3738 /647970 |
+| EarlyStop | 576 | 285 | 271144 | 732734 /3738 /443176 |
+| Guarded | 576 | 288 | 271144 | 437822 /3738 /738088 |
+
+Guarded evita os70 e184 erros prequential fora da classe observados
+respectivamente em Fixed e EarlyStop: nenhuma emissão em589824 probes
+cúbicos. Não é prova de rejeição universal; os controles são uma família
+restrita de cúbicos. Redução43,03% de intervenções representáveis, ao
+custo de mais recusas temporárias em Guarded. Guarded conserva192
+reativações (retorno da lei por mundo/família/ruído), máximo613B de
+snapshot; 44.064 restaurações v2, paridade exata de estado e previsão,
+5.308.416 observações por fluxo agregado (políticas), correspondentes
+a2592 fases de2048 observações; não confundir observações com leis.
+Em cada política, controle afim passivo acerta
+288/288 fases afins e0/288 quadráticas; tem cobertura prequential maior
+nas afins. Guarded permanece experimental, não substitui a rota afim.
+
+#### Leitura causal: treino multidomínio e controles de atalho
+
+Pesquisa em [ROPES](https://aclanthology.org/D19-5808/) e [Towards
+Interpretable Reasoning over Paragraph Effects in Situation](https://aclanthology.org/2020.emnlp-main.548/),
+que distingue entender relação de fundo de aplicá-la à situação.
+`audit-m1-ropes-domain-learning.py` usa split train oficial fixado por
+SHA256 5dd4781f69556326f366989e1e5df6603b43269388d5c2e22e0a7229c08df687,
+rev d59f1e2ee2b423d7c6ba71edd47fceb4158b07dd, CC BY4.0. Hash de
+background normalizado separa 395 grupos de treino de95 grupos de teste;
+dedup context/question, sem situação normalizada comum. 4096 exemplos
+fit,1024 holdout,3 épocas. Três aprendizes Anchored iguais e sem
+teacher, apenas entrada varia: fundo+situacao, situacao, pergunta.
+Pesos congelados antes de inferência; nenhuma seleção pelo holdout.
+Teste oficial oculto indisponível, validação oficial já consumida não
+usada neste ensaio. Não considerar esses1024 exemplos reserva nova
+após os resultados. `audit-m1-ropes-paired-transfer.py` compara os
+checkpoints CoQA anteriores nos mesmos IDs e bootstrap de10000
+amostras agrupadas pelos95 backgrounds (diagnóstico retrospectivo).
+
+| Modelo /1024 | EM | F1 | Mediana IPC us |
+| --- | ---: | ---: | ---: |
+| CoQA Anchored congelado | 50 | .0860554 | 498,75 |
+| CoQA Averaged congelado | 50 | .0806634 | 488,85 |
+| ROPES pergunta apenas | 174 | .2353376 | 81,2 |
+| ROPES situação apenas | 314 | .4005580 | 199,1 |
+| ROPES fundo+situação | 350 | .4279297 | 531,5 |
+
+131080B por modelo; full10746 exposições aceitas/1542 não suportadas,
+situação10188/2100, pergunta4449/7839. Todos1024 emitidos, sem recusa
+calibrada. 350/1024=34,18% vs50/1024=4,88% nos pesos CoQA congelados,
+mas o ganho inclui treino supervisionado no novo domínio, não aquisição
+espontânea. Full vs situação179 ganhos/143 perdas; IC95 bootstrap
+agrupado de deltaEM[.00087,.07087], deltaF1[-.00697,.06173] inclui0.
+Full vs CoQA Anchored325 ganhos/25 perdas, deltaEM IC[.25544,.32771].
+Trocar backgrounds por outros de grupos distintos mudou328/1024
+respostas,696 idênticas. Não pontuar verdade contrafactual com rótulo
+original. Dependência do fundo ainda limitada; não é prova de causalidade
+ou generalização semântica. Sem promoção ao motor principal.
+
+`audit-m1-ropes-qwen-control.py`: Qwen3-0.6B-Q8_0 real, GGUF SHA256
+9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031,
+llama.cpp local CPU4, GPU0,ctx4096,temperatura0,24 tokens máximos,
+non-thinking. 48 dos1024 exemplos consumidos por hash (<=2 por grupo).
+Mesma passagem/pergunta para full e Qwen, sem gold em prompt.
+AXON full17/48 EM,F1 .395833, Qwen7/48,F1 .195883,31 emissões;
+situação12/48, pergunta8/48. Mediana IPC full527,55us (run anterior),
+Qwen2067403,65us (compilação concorrente no PC). Não comparar a
+latência como qualidade equivalente; dados de treino distintos,
+amostra pequena, sem energia/RAM pareadas e sem extração de pesos
+ou nova digestão funcional. Resultado não prova superioridade geral.
+
+Recibos SHA256 em `.axon-memory/`:
+- `m1-quadratic-intervention-v1/campaign.jsonl` 293d758a174c0a4d45ad2ef7c1a1b1b5cc66e3cf0325d6bf097f36d135a600c4;
+- `m1-quadratic-intervention-v1/theory.jsonl` a48f2f38218b272f4d2730f2cc126ce810f90605b564a73ea6aa95c1753b3d95;
+- `m1-quadratic-intervention-v1/campaign-v2.jsonl` f2717f00e78f2ca3d9f7e427503ba09acbf2060bc005e42a39f94948c1120017;
+- `m1-quadratic-intervention-v1/theory-v2.jsonl` 0f67096fa8e20b86d207f096d6055ec9584b793f01fe7bffa46aba212de34779;
+- `m1-quadratic-intervention-v1/affine-retention.jsonl` 189f7b84bffab17083c9465499e63f97088845ad038177271c5fab9fdd5eb829;
+- `m1-ropes-domain-learning-v1/frozen.json` 32637122963b262c17fbb2af770675c110645b8c11bed63685081861442e23c2;
+- `m1-ropes-domain-learning-v1/results.json` 65ca49fc063010febd9283c6b54cc3702755d14fe2866fb71c4ffdc49a387208;
+- `m1-ropes-domain-learning-v1/paired-transfer-v1/results.json` 4cdfd7e74175b7b133088aa82959efb0df5f1e812c01acebe6930e41c3a69bae;
+- `m1-ropes-domain-learning-v1/qwen-control-v1/results.json` 97549c764c17ae07ba4bf70b62a00a51dd75f51db8dc5c8752112fd4744f860d.
+
+Reteste afim anterior `--parity16-fresh` (seed4079511067 já consumida):
+864/864 fases afins exatas,288/288 fases quadráticas negativas recusadas
+(6.291.456 entradas recusadas por condição negativa),10.368 restaurações;
+sem nova mudança em ParityGrowth. Não é uma nova reserva.
+QA final:327 testes biblioteca all-features aprovados,0 falhas,25
+ignorados; Clippy lib/structure_growth_probe -D warnings; check mínimo;
+build release; AST scripts e diff check. A suíte integral de integração
+e medição de energia não foi concluída. Contrato M1 SHA256 inalterado
+46f64ac925b77f4bc3a7ef7e25bdac0d3fd0a3748dc555721fcb9df1dfbb3cb7.
+M1 aberto, M2 não iniciado.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
