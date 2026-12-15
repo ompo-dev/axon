@@ -13,7 +13,12 @@ use crate::{
     cognitive_span_reader::{Proposal, Reader},
 };
 use serde::Serialize;
-use std::collections::VecDeque;
+use std::{
+    collections::VecDeque,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+static NEXT_REVIEW: AtomicU64 = AtomicU64::new(1);
 
 const MAX_RETRIEVAL_VIEWS: usize = 4;
 
@@ -24,7 +29,7 @@ struct RetrievalView<'a> {
     paths: Pathways,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct ClarificationChoice {
     pub value: Option<String>,
     pub observations: Vec<String>,
@@ -181,6 +186,22 @@ fn record(trace: &mut Option<&mut Vec<Hypothesis>>, route: &'static str, r: Opti
     });
 }
 
+#[derive(Serialize)]
+pub struct ClarificationReview {
+    pub response: Response,
+    pub ticket: Option<String>,
+}
+
+struct PendingClarification {
+    ticket: String,
+    scope: u32,
+    speaker: String,
+    question: String,
+    history: String,
+    k: usize,
+    choices: Vec<ClarificationChoice>,
+}
+
 pub struct IntegratedSession<'a> {
     memory: DialogueMemory,
     tissue: &'a Tissue,
@@ -203,6 +224,7 @@ pub struct IntegratedSession<'a> {
     reader: Option<(&'a Reader, i32)>,
     arbitration: bool,
     parallel: bool,
+    pending: Option<PendingClarification>,
 }
 impl<'a> IntegratedSession<'a> {
     pub fn new(
@@ -238,6 +260,7 @@ impl<'a> IntegratedSession<'a> {
             reader: None,
             arbitration: false,
             parallel: false,
+            pending: None,
         };
         s.rebuild_reasoning();
         Ok(s)
@@ -263,6 +286,13 @@ impl<'a> IntegratedSession<'a> {
         self.replays = self.replays.saturating_add(1);
     }
     fn invalidate(&mut self, scope: u32) {
+        if self
+            .pending
+            .as_ref()
+            .is_some_and(|review| review.scope == scope || review.scope == 0)
+        {
+            self.pending = None;
+        }
         self.cache
             .retain(|view| view.scope != scope && view.scope != 0);
     }
@@ -469,6 +499,81 @@ impl<'a> IntegratedSession<'a> {
         k: usize,
     ) -> Result<Response, Failure> {
         self.resolve(scope, speaker, question, history, k, &mut None)
+    }
+
+    /// Present current alternatives and keep a single outstanding selection.
+    /// The ticket is valid only within this process and for this session.
+    pub fn review(
+        &mut self,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        history: &str,
+        k: usize,
+    ) -> Result<ClarificationReview, Failure> {
+        self.pending = None;
+        let response = self.ask_with_history(scope, speaker, question, history, k)?;
+        let ticket = if let Response::Clarification { choices, .. } = &response
+            && choices.len() > 1
+            && choices
+                .iter()
+                .all(|c| c.value.is_some() && !c.observations.is_empty())
+        {
+            let ticket = NEXT_REVIEW
+                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+                .map_err(|_| Failure::Budget)?
+                .to_string();
+            self.pending = Some(PendingClarification {
+                ticket: ticket.clone(),
+                scope,
+                speaker: speaker.to_owned(),
+                question: question.to_owned(),
+                history: history.to_owned(),
+                k,
+                choices: choices.clone(),
+            });
+            Some(ticket)
+        } else {
+            None
+        };
+        Ok(ClarificationReview { response, ticket })
+    }
+
+    /// Select an interpretation without changing any observation.
+    /// Check the current query again in case the interpretation engine changed.
+    pub fn select(
+        &mut self,
+        scope: u32,
+        speaker: &str,
+        ticket: &str,
+        choice: usize,
+    ) -> Result<ClarificationChoice, Failure> {
+        if ticket.len() > 20 || speaker.len() > 256 {
+            return Err(Failure::Budget);
+        }
+        let pending = self.pending.as_ref().ok_or(Failure::Invalid)?;
+        if pending.ticket != ticket
+            || pending.scope != scope
+            || pending.speaker != speaker
+            || choice >= pending.choices.len()
+        {
+            return Err(Failure::Invalid);
+        }
+        let pending = self.pending.take().ok_or(Failure::Invalid)?;
+        let current = self.ask_with_history(
+            scope,
+            speaker,
+            &pending.question,
+            &pending.history,
+            pending.k,
+        )?;
+        let Response::Clarification { choices, .. } = current else {
+            return Err(Failure::Invalid);
+        };
+        if choices != pending.choices {
+            return Err(Failure::Invalid);
+        }
+        choices.into_iter().nth(choice).ok_or(Failure::Invalid)
     }
 
     pub fn ask_traced(

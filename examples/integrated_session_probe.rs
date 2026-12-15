@@ -59,6 +59,20 @@ enum Command {
         history: String,
         k: usize,
     },
+    Review {
+        scope: u32,
+        speaker: String,
+        question: String,
+        #[serde(default)]
+        history: String,
+        k: usize,
+    },
+    Select {
+        scope: u32,
+        speaker: String,
+        ticket: String,
+        choice: usize,
+    },
     Snapshot,
     Stats,
     PathStats,
@@ -206,6 +220,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }) => match s.ask_traced(scope, &speaker, &question, &history, k) {
                 Ok(v) => serde_json::to_value(v)?,
                 Err(_) => json!({"error":"query rejected"}),
+            },
+            Ok(Command::Review {
+                scope,
+                speaker,
+                question,
+                history,
+                k,
+            }) => match s.review(scope, &speaker, &question, &history, k) {
+                Ok(v) => serde_json::to_value(v)?,
+                Err(_) => json!({"error":"review rejected"}),
+            },
+            Ok(Command::Select {
+                scope,
+                speaker,
+                ticket,
+                choice,
+            }) => match s.select(scope, &speaker, &ticket, choice) {
+                Ok(v) => json!({"selected": v}),
+                Err(_) => json!({"error":"selection rejected"}),
             },
             Ok(Command::Snapshot) => match s.snapshot() {
                 Ok(v) => serde_json::from_slice(&v)?,

@@ -11,6 +11,7 @@ pub enum Mode {
     Ordered,
     Angular,
     Aligned,
+    Scoped,
 }
 impl Mode {
     fn id(self) -> u8 {
@@ -19,6 +20,7 @@ impl Mode {
             Self::Ordered => 1,
             Self::Angular => 2,
             Self::Aligned => 3,
+            Self::Scoped => 4,
         }
     }
 }
@@ -86,13 +88,13 @@ fn anchor(w: &str) -> bool {
     )
 }
 fn features(
-    p: &str,
-    h: &str,
+    p_text: &str,
+    h_text: &str,
     mode: Mode,
     tissue: Option<&AngularTissue>,
 ) -> Result<Features, Failure> {
-    let p = tokenize(p)?;
-    let h = tokenize(h)?;
+    let p = tokenize(p_text)?;
+    let h = tokenize(h_text)?;
     let a: BTreeSet<_> = p.iter().map(String::as_str).collect();
     let b: BTreeSet<_> = h.iter().map(String::as_str).collect();
     let common = a.intersection(&b).count();
@@ -253,10 +255,70 @@ fn features(
             (40, r * jac),
         ]);
     }
-    if mode == Mode::Aligned {
+    if matches!(mode, Mode::Aligned | Mode::Scoped) {
         alignment(&p, &h, &mut f);
     }
+    if mode == Mode::Scoped {
+        operator_context(p_text, h_text, &mut f);
+    }
     Ok(f)
+}
+
+/// Retain local context around operators, including contracted negation.
+/// These windows contribute evidence to the learned classifier.
+fn operator_context(p: &str, h: &str, out: &mut Features) {
+    fn contexts(text: &str) -> [BTreeSet<String>; 3] {
+        let mut sets: [BTreeSet<String>; 3] = std::array::from_fn(|_| BTreeSet::new());
+        for clause in text.split([',', ';', ':', '.', '!', '?']) {
+            let words: Vec<_> = clause
+                .split(|c: char| !(c.is_alphanumeric() || matches!(c, '\'' | '’')))
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_lowercase().replace('’', "'"))
+                .collect();
+            for (i, word) in words.iter().enumerate() {
+                let kind = match word.as_str() {
+                    w if neg(w) || w.ends_with("n't") => 0,
+                    "if" | "unless" | "when" | "provided" => 1,
+                    "all" | "every" | "each" | "some" | "many" | "most" | "few" | "only" => 2,
+                    _ => continue,
+                };
+                let mut nearby = words[..i]
+                    .iter()
+                    .rev()
+                    .filter(|s| anchor(s))
+                    .take(2)
+                    .map(String::as_str)
+                    .collect::<Vec<_>>();
+                nearby.reverse();
+                nearby.push(word);
+                nearby.extend(
+                    words[i + 1..]
+                        .iter()
+                        .take_while(|s| !matches!(s.as_str(), "and" | "or" | "but"))
+                        .filter(|s| anchor(s))
+                        .take(3)
+                        .map(String::as_str),
+                );
+                sets[kind].insert(nearby.join(" "));
+            }
+        }
+        sets
+    }
+    let a = contexts(p);
+    let b = contexts(h);
+    for (i, (left, right)) in a.iter().zip(&b).enumerate() {
+        let base = 57 + 2 * i;
+        out.push((base, f32::from(left.is_empty() != right.is_empty())));
+        out.push((
+            base + 1,
+            f32::from(!left.is_empty() && !right.is_empty() && left.is_disjoint(right)),
+        ));
+        for (side, from, to) in [("p-operator", left, right), ("h-operator", right, left)] {
+            for context in from.difference(to) {
+                out.push((hash(side, context), 0.5));
+            }
+        }
+    }
 }
 
 /// Align only unambiguous token identities, then distinguish coherent
@@ -636,6 +698,7 @@ impl Learner {
             1 => Mode::Ordered,
             2 => Mode::Angular,
             3 => Mode::Aligned,
+            4 => Mode::Scoped,
             _ => return Err(Failure::Invalid),
         };
         let mut weights = Vec::with_capacity(N);

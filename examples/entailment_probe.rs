@@ -42,6 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "ordered" => Mode::Ordered,
         "angular" => Mode::Angular,
         "aligned" => Mode::Aligned,
+        "scoped" => Mode::Scoped,
         _ => return Err("mode".into()),
     };
     let path = Path::new(&args[2]);
