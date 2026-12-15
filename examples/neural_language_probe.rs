@@ -40,8 +40,11 @@ impl Model {
             return Err(invalid());
         }
         let mut it = data[12..end]
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes(b.try_into().unwrap()));
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .copied()
+            .map(f32::from_le_bytes);
         let mut take = |count| it.by_ref().take(count).collect::<Vec<_>>();
         let m = Self {
             n,
@@ -160,12 +163,13 @@ fn verify(m: &Model, path: &Path) -> io::Result<()> {
             .map_err(|_| invalid())?;
         pos += len;
         let (h, _, _) = m.start(p);
-        for (z, b) in m.logits(&h).iter().zip(
+        for (z, &b) in m.logits(&h).iter().zip(
             data.get(pos..pos + 1024)
                 .ok_or_else(invalid)?
-                .chunks_exact(4),
+                .as_chunks::<4>()
+                .0,
         ) {
-            let expected = f32::from_le_bytes(b.try_into().unwrap());
+            let expected = f32::from_le_bytes(b);
             if !expected.is_finite() {
                 return Err(invalid());
             }
