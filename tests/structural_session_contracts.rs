@@ -438,6 +438,10 @@ fn contextual_math_reopens_with_evidence_but_private_facts_do_not_enter_the_seed
 fn units_and_ambiguous_focus_refuse_before_queries_or_mutation() {
     let mut s = Session::open(seed(), &file(), Budget::default()).unwrap();
     let mut w = World::default();
+    let reply = turn(&mut s, &mut w, "duplique o saldo dele", "user");
+    assert_eq!(reply.status, "clarify");
+    assert_eq!(reply.reference_options, Some(vec![]));
+    assert_eq!(s.episodes(), 0);
     turn(
         &mut s,
         &mut w,
@@ -470,10 +474,11 @@ fn units_and_ambiguous_focus_refuse_before_queries_or_mutation() {
         "user",
     );
     let before = s.episodes();
-    assert_eq!(
-        turn(&mut s, &mut w, "duplique o saldo dele", "user").status,
-        "clarify"
-    );
+    let reply = turn(&mut s, &mut w, "duplique o saldo dele", "user");
+    assert_eq!(reply.status, "clarify");
+    let mut options = reply.reference_options.unwrap();
+    options.sort();
+    assert_eq!(options, ["ana maria", "bruno silva"]);
     assert_eq!(s.episodes(), before);
     assert_eq!(w.queries, 0);
 }
@@ -628,17 +633,19 @@ fn competing_name_boundaries_are_not_resolved_by_a_convenient_known_value() {
     assert_eq!(reply.status, "clarify");
     assert!(reply.meanings > 1);
     assert_eq!(reply.alternatives.len(), reply.meanings);
-    assert!(reply
-        .alternatives
-        .iter()
-        .all(|candidate| serde_json::from_str::<serde_json::Value>(candidate).is_ok()));
+    assert!(
+        reply
+            .alternatives
+            .iter()
+            .all(|candidate| serde_json::from_str::<serde_json::Value>(candidate).is_ok())
+    );
     assert_eq!(s.episodes(), before);
     assert_eq!(w.queries, 0);
 
     let stale_episodes = s.episodes();
     let stale_queries = w.queries;
-    assert!(s
-        .turn_with_alternative(
+    assert!(
+        s.turn_with_alternative(
             "considere saldo de ana e saldo de bruno",
             "user",
             "[\"stale\"]",
@@ -646,7 +653,8 @@ fn competing_name_boundaries_are_not_resolved_by_a_convenient_known_value() {
             &mut |_| Ok(()),
             &mut |_| Ok(())
         )
-        .is_err());
+        .is_err()
+    );
     assert_eq!(s.episodes(), stale_episodes);
     assert_eq!(w.queries, stale_queries);
 
