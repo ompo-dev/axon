@@ -20,6 +20,9 @@ A seção 14.146 registra isolamento por autor, auditoria de arquivos e três cr
 A seção 14.147 registra esclarecimento de referências e as avaliações externas em linguagem e transações.
 
 
+A seção 14.148 registra seleção com fontes, limites da combinação de leitores e transferência de negação.
+
+
 Este e o documento canonico do projeto. README e ui/README sao apenas entradas.
 Base v8 preservada; a secao 14.7 e planejamento; 14.8/14.9/14.10 registram entregas delimitadas.
 Secao 14.11 preserva a proposta; 14.12 registra a primeira entrega e seus limites.
@@ -16657,6 +16660,115 @@ para conversação aberta. Recibos .axon-memory/m1-babi-qwen-energy-v1/results.j
 f59348404a6a19561aa5c4f9dcd057f265dfafe347a9e1447d6a42aee19f46b4 e
 m1-babi-qwen-energy-constrained-v1/results.json
 16335299f054db571c009fef00d6a5de860df35d524c820be06b6686e48e6597.
+
+
+
+### 14.148 M1 — seleção de interpretações e transferência de linguagem (2026-12-15)
+
+Candidato 9637fc7f0955b8e6f2fd91294c0693cd90a46341.
+
+#### Continuação da conversa
+
+O fluxo nativo apresenta interpretações concorrentes e retém uma seleção
+pendente por sessão. O chamador envia o identificador recebido e a opção
+escolhida. O motor reavalia a pergunta no escopo e autor de origem, verifica
+as evidências e devolve a alternativa selecionada. A seleção não grava
+uma nova versão de nenhum relato. O identificador é local ao processo e
+de uso único. Revisões, retrações e novas observações no escopo invalidam
+a seleção pendente. Identidade e autorização são responsabilidades do
+chamador.
+
+audit-m1-clarification-review.py passou 2048 verificações. A campanha
+variou 64 cenários e dois modos de arbitragem, incluindo troca de autor,
+escopo global, correções, retrações, testemunhos de quadro e grafo,
+duplicação da seleção e reinício. O teste é sintético e localizado.
+Relatório .axon-memory/m1-clarification-review-v1/report.json, SHA256
+a0415d318c09f686e59352184d175c6cdba4f68084a8982983d06b7f4ed7de4f.
+
+#### Estruturas linguísticas
+
+O leitor treinado do zero usa subpalavras e atenção bidirecional com duas
+camadas compartilhadas. A decodificação BIO restringe continuações ao
+mesmo papel. A segunda configuração adiciona 64 direções projetadas
+dos vetores fastText portugueses a partir de palavras do treino. Usa
+os primeiros 128 MiB de wiki.pt.vec sem o último registro incompleto.
+Bojanowski et al., vetores CC BY-SA 3.0. Nenhum serviço externo é
+necessário na avaliação desses protótipos em Python. O código de pesquisa
+usa PyTorch CPU. A execução principal do AXON não usa esses modelos.
+Fonte https://fasttext.cc/docs/en/pretrained-vectors.html.
+
+O seletor treinou no desenvolvimento pt-PT (1414 casos) e escolheu
+entre propostas esparsas e contextuais. Ambas as reservas pt-PT já
+foram consumidas historicamente. O comparativo abaixo é diagnóstico.
+Exclui colisões exatas de texto com treino, por isso o denominador
+difere da seção 14.58. As mesmas referências e IDs foram comparados para
+todas as variantes. Fonte MASSIVE 1.1, CC BY 4.0.
+
+| Modelo | Localizadores reservados | Teste original | Total |
+| --- | ---: | ---: | ---: |
+| Contextual sem vetores externos | 1950/4165 | 1048/2079 | 2998/6244 |
+| Contextual com fastText | 2122/4165 | 1118/2079 | 3240/6244 |
+| Esparso | 2234/4165 | 1211/2079 | 3445/6244 |
+| Seletor | 2301/4165 | 1231/2079 | 3532/6244 |
+| Limite com escolha pela referência | 2655/4165 | 1397/2079 | 4052/6244 |
+
+O seletor acertou estrutura em 56,57%, intenção em 80,06% e pelo menos
+uma estrutura em 100% das entradas. A menor acurácia por família foi
+0% (cooking_query, 0/2). O ganho de 1,39 p.p. tem intervalo de 95%
+de -0,88 a +2,29 p.p. ao reamostrar 14 localizadores. Com somente três
+localizadores reservados, o intervalo tem pouca resolução. Mesmo a
+escolha pela referência chega a 64,89%, abaixo do limiar formal de 75%.
+Aumentar só a capacidade do seletor não ampliaria esse limite.
+Recibos axon-evidence/massive/pt-selector-v2 no executor. SHA256 de
+paired-localizer-bootstrap.json
+f5d6161d4186abdd35f0c9f829e9f1130cbf85ed14befcb5fd78e1fc68596f03.
+
+#### Negação e operadores
+
+O modo experimental scoped preserva contexto local de negações
+contraídas, condicionais e quantificadores. Treino apenas em SICK TRAIN,
+critério de confiança em SICK TRIAL. NaN-NLI (258 pares, CC BY-SA 4.0)
+ficou reservado para transferência de negação. O modo alinhado acertou
+4093 casos em SICK TEST e 94/258 em NaN-NLI. O modo scoped acertou
+4095 em SICK TEST e 88/258 em NaN-NLI. A classe constante majoritária
+acertou 117/258. A calibração selecionou 42,64% de cobertura com 50,0%
+de precisão para alinhado, e 44,96% de cobertura com 49,14% de precisão
+para scoped. Nenhuma variante foi promovida. O resultado mostra falha
+de transferência de confiança, além de falha de classificação.
+Relatório .axon-memory/m1-nan-transfer-v1/report.json, SHA256
+30c22d0ae4aae2918c9b71f3e649871783f2403231c4f168d86683f894cb9287.
+Fonte https://huggingface.co/datasets/joey234/nan-nli.
+
+
+
+#### Auditoria de engenharia e decisão
+
+A suíte completa passou com 852 testes, zero falhas e 25 ignorados em
+110 suítes. Passaram 50 testes focados, Clippy e a compilação mínima.
+A arbitragem anterior reproduziu 21/21 verificações, com SHA256
+02ffd1276822707d9fd24767c17b3ced283c21d916fe9e95b28358e7a5270ead.
+Os modos serial, paralelo e indexado repetiram 1746/1746 verificações.
+Na carga de 1024 observações, as medianas foram 198,55, 196,00 e
+54,75 microssegundos, nessa ordem. O p95 paralelo foi 355,1 contra
+314,6 microssegundos no serial. O modo indexado continua a referência
+de menor latência nesse cenário.
+
+O verificador original confirmou 3/7 critérios no candidato. Engenharia,
+retenção/portabilidade e segurança no fluxo local de arquivos mantiveram
+aprovação. Linguagem externa, contrastes semânticos, demonstrador
+fundamentado e contexto/esclarecimento continuam em aberto. O contrato
+condiciona o início do M2 à aprovação integral do M1.
+Relatório .axon-memory/m1-contract-9637fc7/report.json, SHA256
+0f4be46500bbe9ea61e267486d173d3dcc72765f85bb897f37b55dd203c7d133.
+
+A leitura do Qwen3-0.6B Q8_0 foi comparada nos 258 IDs congelados.
+No formato direto, o modelo devolveu neutral em todos e acertou 44.
+Com três demonstrações de SICK TRAIN e rotação dos códigos de resposta,
+acertou 108/258. O modo alinhado atingiu 94/258 e o scoped, 88/258.
+O controle majoritário continua acima dos três. O segundo ensaio muda
+formato e demonstrações em conjunto, portanto não isola suas contribuições.
+Relatório .axon-memory/m1-nan-qwen-few-shot-v1/report.json, SHA256
+4ec72b88b0a5f1e2d5e902f28f24bc64216bf6c4fcc82c9da54c0ced2912debc.
 
 
 
