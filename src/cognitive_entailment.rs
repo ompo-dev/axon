@@ -9,6 +9,7 @@ pub enum Mode {
     Lexical,
     Ordered,
     Angular,
+    Aligned,
 }
 impl Mode {
     fn id(self) -> u8 {
@@ -16,6 +17,7 @@ impl Mode {
             Self::Lexical => 0,
             Self::Ordered => 1,
             Self::Angular => 2,
+            Self::Aligned => 3,
         }
     }
 }
@@ -250,7 +252,106 @@ fn features(
             (40, r * jac),
         ]);
     }
+    if mode == Mode::Aligned {
+        alignment(&p, &h, &mut f);
+    }
     Ok(f)
+}
+
+/// Align only unambiguous token identities, then distinguish coherent
+/// movement of a block from changes to the relative order of its anchors.
+/// Repeated tokens are deliberately not given an arbitrary correspondence.
+fn alignment(p: &[String], h: &[String], f: &mut Features) {
+    use std::collections::BTreeMap;
+    fn positions(words: &[String]) -> BTreeMap<&str, Option<usize>> {
+        let mut out = BTreeMap::new();
+        for (i, w) in words.iter().enumerate() {
+            out.entry(w.as_str())
+                .and_modify(|v| *v = None)
+                .or_insert(Some(i));
+        }
+        out
+    }
+    let left = positions(p);
+    let right = positions(h);
+    let mut pairs: Vec<_> = left
+        .iter()
+        .filter_map(|(w, i)| Some(((*i)?, (*right.get(w)?)?)))
+        .collect();
+    pairs.sort_unstable();
+    let n = pairs.len();
+    if n == 0 {
+        return;
+    }
+    let mut ranks: Vec<_> = (0..n).collect();
+    ranks.sort_unstable_by_key(|&i| pairs[i].1);
+    let mut inverse = vec![0; n];
+    for (rank, &i) in ranks.iter().enumerate() {
+        inverse[i] = rank;
+    }
+    let mut inversions = 0;
+    let mut far = 0;
+    let mut moved = 0;
+    let mut max_shift = 0;
+    let mut shift = 0;
+    let mut runs = 1;
+    let mut local = 0;
+    let mut context = 0;
+    for (i, &(x, y)) in pairs.iter().enumerate() {
+        let d = i.abs_diff(inverse[i]);
+        moved += usize::from(d > 0);
+        max_shift = max_shift.max(d);
+        shift += d;
+        if i > 0 && inverse[i] != inverse[i - 1] + 1 {
+            runs += 1;
+        }
+        if i > 0 && x == pairs[i - 1].0 + 1 && y == pairs[i - 1].1 + 1 {
+            local += 1;
+        }
+        let prev = x.checked_sub(1).and_then(|j| p.get(j));
+        let next = p.get(x + 1);
+        let prev_h = y.checked_sub(1).and_then(|j| h.get(j));
+        let next_h = h.get(y + 1);
+        context += usize::from(prev == prev_h) + usize::from(next == next_h);
+        if d > 0 {
+            // Learn which surrounding contexts tend to admit movement. No
+            // fixed semantic verdict is assigned to an inversion.
+            for (prefix, w) in [("move-prev", prev), ("move-next", next)] {
+                if let Some(w) = w {
+                    f.push((hash(prefix, w), 0.25));
+                }
+            }
+            f.push((hash("move-token", &p[x]), 0.25));
+        }
+        for j in i + 1..n {
+            if inverse[i] > inverse[j] {
+                inversions += 1;
+                far += usize::from(j - i > 2);
+            }
+        }
+    }
+    let denom = n.saturating_mul(n.saturating_sub(1)) / 2;
+    let inv = ratio(inversions, denom);
+    let mov = ratio(moved, n);
+    let mean = ratio(shift, n * n);
+    f.extend([
+        (41, ratio(n, p.len())),
+        (42, ratio(n, h.len())),
+        (43, inv),
+        (44, mov),
+        (45, mean),
+        (46, ratio(max_shift, n)),
+        (47, ratio(runs, n)),
+        (48, ratio(local, n.saturating_sub(1))),
+        (49, ratio(context, 2 * n)),
+        (50, ratio(far, denom)),
+        (51, inv * mov),
+        (52, mean * mov),
+        (53, f32::from(inversions == 0)),
+        (54, f32::from(moved == 2)),
+        (55, f32::from(moved > 2)),
+        (56, f32::from(n == p.len() && n == h.len())),
+    ]);
 }
 
 pub struct Learner {
@@ -264,6 +365,9 @@ pub struct Proposal {
     pub probabilities: [f32; 3],
 }
 impl Learner {
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
     pub fn new(mode: Mode) -> Self {
         Self {
             mode,
@@ -340,6 +444,7 @@ impl Learner {
             0 => Mode::Lexical,
             1 => Mode::Ordered,
             2 => Mode::Angular,
+            3 => Mode::Aligned,
             _ => return Err(Failure::Invalid),
         };
         let mut weights = Vec::with_capacity(N);
@@ -358,6 +463,25 @@ impl Learner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn aligned_distinguishes_permutation_and_preserves_format() {
+        let feature = |a, b| features(a, b, Mode::Aligned, None).unwrap();
+        let score = |v: &Features, i| v.iter().find(|(j, _)| *j == i).unwrap().1;
+        let same = feature("alice sees bob", "alice sees bob");
+        let swapped = feature("alice sees bob", "bob sees alice");
+        assert_eq!(score(&same, 43), 0.0);
+        assert_eq!(score(&swapped, 43), 1.0);
+        assert_eq!(score(&swapped, 54), 1.0);
+        let repeated = feature("alice sees alice", "alice alice sees");
+        assert_eq!(score(&repeated, 41), 1.0 / 3.0);
+        let mut l = Learner::new(Mode::Aligned);
+        l.learn("alice sees bob", "bob sees alice", 1, None)
+            .unwrap();
+        let b = l.checkpoint();
+        let r = Learner::restore(&b).unwrap();
+        assert_eq!(r.mode(), Mode::Aligned);
+        assert_eq!(r.checkpoint(), b);
+    }
     #[test]
     fn learns_and_preserves_order_signal() {
         let mut l = Learner::new(Mode::Ordered);

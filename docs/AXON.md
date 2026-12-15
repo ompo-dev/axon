@@ -15566,6 +15566,132 @@ Recibos SHA256 disponíveis no diretório `.axon-memory/`.
 - `m1-recipient-package-energy-v1/energy.json` `d909919ff26dbed96564e1b3f8046da5be84902ebdd337543c085ca6f8f1b587`
 - `m1-frontier-full-qa-final-20261214.log` `4929d0badb00f799049a7998363e1846ab3becbefba0e8bdbad09f80c41fc909`
 
+### 14.140 M1 — plano P0: reservas externas, alinhamento e seleção de caminhos (2026-12-14)
+
+O plano estratégico entregue pelo usuário em 14/12 passa a orientar a
+execução: congelar protocolos/reservas, integrar ciclo e hipóteses, unificar
+memória/evidências, generalizar semântica, reformular leitura, aprofundar
+digestão funcional, integrar geração e tarefas fundamentadas; depois
+plasticidade, adaptação, eficiência e auditoria integral do M1. P2 e M2
+continuam condicionados aos marcos originais. Metas de engenharia em tarefas
+equivalentes: latência e throughput 10x, RAM 5x menor, energia por resposta
+correta 10x menor, retenção integral, zero dependência operacional de LLM.
+São metas, não resultados. Nenhuma redução do contrato de M1.
+SHA256 de `evals/protocols/m1-completion-v1.json` inalterado:
+46f64ac925b77f4bc3a7ef7e25bdac0d3fd0a3748dc555721fcb9df1dfbb3cb7.
+
+Frente isolada `research/axon-p0-semantic-reserve-20261214`, base a09e1a4.
+Outra rodada no worktree anterior possuía alterações não commitadas de
+arbitragem, leitor, metabolismo e memória; não foram sobrescritas, incluídas
+ou reivindicadas nesta frente. Esta entrega atua em P0.01/P0.04 e no
+diagnóstico de seleção P0.02; não conclui a unificação do ciclo cognitivo.
+
+#### Alinhamento de contrastes semânticos
+
+`cognitive_entailment::Mode::Aligned` reutiliza o aprendiz e acrescenta
+alinhamento de identidades lexicais únicas, permutação de posições relativas,
+inversões, deslocamentos, blocos coerentes, conservação de vizinhos e
+características aprendidas de contexto. Tokens repetidos não recebem
+correspondência arbitrária. A arquitetura mantém 4.096 posições x três
+pesos, limite64 palavras/8.192 bytes, checkpoint AXEN0001 de49.161B;
+modo3 novo, modos0..2 inalterados. O probe rejeita modo incompatível
+com checkpoint. Não há classificação por regra fixa de troca de palavras.
+O significado das classes pertence à campanha: 0 equivalente, 1 não
+equivalente, 2 não utilizada/recusa; não confundir não equivalência
+com contradição lógica. Não substituir um checkpoint NLI por este modelo.
+
+PAWS-Wiki [Zhang et al., 2019](https://aclanthology.org/N19-1131/),
+pares adversariais com anotação humana. Fonte pública fixada por SHA256
+e revisão em `evals/protocols/m1-paws-alignment-v1.json` antes do treino.
+49.401 pares treino, duas épocas, duas direções por exemplo,197.604
+exposições por modo, zero recusas; validação7.967 após dedup (33 excluídos),
+limiares escolhidos só na validação. Pesos e limiares congelados antes
+de ler o split teste. Teste8.000,46 duplicatas removidas,7.954 pares
+restantes sem sentença normalizada coincidente com treino/validação.
+Não exclui toda coincidência semântica ou corpus histórico. Dois sentidos
+de entrada agregados pela média das probabilidades. Todos os erros e
+recusas no denominador; sem Qwen no treino/inferência.
+
+| PAWS teste | Acertos / 7.954 | Acurácia | Cobertura | Mediana IPC (duas direções) |
+| --- | ---: | ---: | ---: | ---: |
+| Maioria do treino | 4.443 | 55,86% | 100% | não medida |
+| Lexical | 3.511 | 44,14% | 100% | 55,5 us |
+| Ordered | 5.154 | 64,80% | 100% | 68,3 us |
+| Aligned | 6.145 | 77,26% | 100% | 76,0 us |
+| Unanimidade | 2.887 | 36,30% | 50,29% | 205,1 us (soma dos custos) |
+
+Aligned IC Wilson95% [76,32;78,16], ganho991 acertos sobre Ordered;
+1.466 melhorias/475 regressões, McNemar exato p=3,72e-117, não implica
+independência de todos os pares nem superioridade universal. Equal-bag
+(846 pares): lexical253, ordered577, aligned669 (79,08%). Aligned tem
+3.092/3.511 equivalentes e3.053/4.443 não equivalentes corretos,683
+discordâncias entre sentidos. Nenhum limiar Aligned satisfez precisão95%
+com >=20 emissões na calibração; política seletiva recusa tudo. Ordered
+limiar0,99,557/591 corretos em teste (94,25%, cobertura7,43%). Unanimidade
+limiar0,86,51/59 (86,44%, cobertura0,74%). Gate original de contrastes
+95% acurácia/95% cobertura NÃO aprovado. A unanimidade perde informação
+porque a rota lexical está enviesada; não promove consenso automático.
+Latência não comparada com Qwen nem sob carga rigorosamente pareada.
+
+#### Seleção adaptativa e transferência de domínio
+
+`evals/protocols/m1-paws-route-transfer-v1.json` congela experimento
+independente de transferência. Roteador experimental usa apenas estratos
+de Jaccard/igualdade de multiconjunto, escolhe caminho pela margem inferior
+Wilson na validação PAWS; mínimo64 casos, fallback ao melhor global.
+Todos os estratos escolheram Aligned; não houve ganho adaptativo local.
+Escolha e pesos congelados antes da leitura MRPC. MRPC [Dolan e Brockett,
+2005](https://aclanthology.org/I05-5002/), pares jornalísticos com
+anotação humana; GLUE train3668/validation408 usados exclusivamente
+como avaliação externa, zero treino ou calibração MRPC. 13 exclusões
+por duplicidade/overlap normalizado com PAWS,4.063 pares avaliados.
+Não garante ausência de overlap com todos os corpora históricos.
+
+| MRPC externo | Acertos / 4.063 | Acurácia | Cobertura |
+| --- | ---: | ---: | ---: |
+| Maioria PAWS | 1.316 | 32,39% | 100% |
+| Lexical | 2.796 | 68,82% | 100% |
+| Ordered | 2.434 | 59,91% | 100% |
+| Aligned | 2.582 | 63,55% | 100% |
+| Roteador | 2.582 | 63,55% | 100% |
+| Unanimidade | 1.623 | 39,95% | 53,46% |
+
+Maioria oracle MRPC2.747/4.063 (não usada na seleção). Roteador ativa
+um aprendiz por consulta, duas direções, paridade4.063 com a execução
+do caminho escolhido; mediana IPC82,5us exclui cálculo do estrato e
+startup, portanto não ganho de latência end-to-end. Aligned perde214
+acertos para lexical, com604 ganhos/818 perdas. Resultado externo
+negativo, sem promover como semântica generalizada. Necessidade de
+calibração multidomínio, identificação de mudança distribucional e
+composição relacional real; não usar esses conjuntos consumidos como
+novas reservas independentes depois de ajustar.
+
+QA:322 testes biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy lib+entailment_probe -D warnings, build release, check mínimo,
+AST dos scripts e diff check. Reteste dos checkpoints SICK/HANS
+anteriores, somente leitura no worktree original: 34.906 previsões
+por modo lexical/ordered/angular,104.718/104.718 identidades de ID,
+classe e confiança; não é a suíte integral exigida pelo M1. M2 não
+iniciado. Qwen, energia, RAM, throughput, conversação aberta e
+arbitragem integrada permanecem sem nova validação nesta frente.
+
+Recibos SHA256 em `.axon-memory/m1-paws-alignment-v1/`:
+- `entailment_probe.exe` 1058293082ae7517e0b61cadb1ac228b0e0632abac50509dd64f01c60f3b0b7d;
+- `frozen.json` 471546c52926852f4580652f4044409db853e641445ad5c43620fb41d4cb0b66;
+- `campaign.json` e9cb91378d672299a188a08a6c8527518de77b394cdb81e5197212cf2a638034;
+- `retention.json` aeef0fd2557631f50abc43bad2f0314bbd3fa65dd16dc40ab8d533a2881201bf;
+- `router-frozen.json` 8f67f9473f74f0f86c15564411d92976a1d06b5f8f8bd3c97283594329e61edd;
+- `route-transfer.json` d1579fee8fee1d884cf1b85b362cf5f12a3b7431907a025812e48f0ef39eea19.
+
+Reprodução: compilar `entailment_probe` release/curriculum; copiar o
+executável para o diretório da campanha e apontar `native.EXE` para essa
+cópia ao chamar `audit-m1-paws-alignment.py`; depois executar
+`audit-m1-paws-route-transfer.py`. Usar novo diretório de campanha para
+não sobrescrever recibos. A campanha de retenção reutilizou
+`audit-m1-entailment.py` (`load`, `Process`, `infer`) apontando ROOT e
+TISSUE para os artefatos anteriores; comparou TEST+HANS com campaign.json
+anterior sem alterar checkpoints.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

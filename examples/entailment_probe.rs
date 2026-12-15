@@ -41,6 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "lexical" => Mode::Lexical,
         "ordered" => Mode::Ordered,
         "angular" => Mode::Angular,
+        "aligned" => Mode::Aligned,
         _ => return Err("mode".into()),
     };
     let path = Path::new(&args[2]);
@@ -57,6 +58,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         Learner::new(mode)
     };
+    if l.mode() != mode {
+        return Err("checkpoint mode mismatch".into());
+    }
     println!("READY");
     io::stdout().flush()?;
     let stdin = io::stdin();
