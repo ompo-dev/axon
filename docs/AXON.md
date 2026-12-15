@@ -17,6 +17,9 @@ A secao 14.145 registra a integracao das linhas de pesquisa e o ensaio de energi
 A seção 14.146 registra isolamento por autor, auditoria de arquivos e três critérios M1 aprovados no escopo medido.
 
 
+A seção 14.147 registra esclarecimento de referências e as avaliações externas em linguagem e transações.
+
+
 Este e o documento canonico do projeto. README e ui/README sao apenas entradas.
 Base v8 preservada; a secao 14.7 e planejamento; 14.8/14.9/14.10 registram entregas delimitadas.
 Secao 14.11 preserva a proposta; 14.12 registra a primeira entrega e seus limites.
@@ -16525,6 +16528,135 @@ Raiz .axon-memory/m1-contract-6ffd715. SHA256 de report-csv.json
 Predições de retenção c7985873e114f3bd8fff41f380a7743fc2cee2646b6e2258d30135c613083b2b
 e segurança f2c4614d64e58734b8265890e613a558634dfc86d760052b2c38113996b59706.
 Não houve novo confronto com Qwen.
+
+
+
+### 14.147 M1 — referências explícitas, linguagem pública e dados de varejo (2026-12-15)
+
+Candidato 543c37c336ab52dd85ddcf0e3db64a91c9735b05. Em uma referência
+pronominal ambígua, a sessão retorna reference_options com as pessoas
+presentes no foco. Uma lista vazia indica que falta definir um referente.
+O chamador pode pedir o nome explícito. A resposta não registra fatos nem
+faz chamadas externas. O contrato de estados foi preservado. A validação
+de 11 testes dirigidos incluiu os dois casos.
+
+#### Linguagem e ambiguidade
+
+A auditoria MASSIVE 1.1, CC BY 4.0, usou classificadores esparsos de
+intenção e rótulos BIO com decodificação Viterbi. O processo Python é
+experimental. Nenhum modelo externo foi consultado. A separação excluiu
+localizadores reservados do treino, teste original e colisões textuais
+exatas entre treino e avaliação. Duplicatas semânticas não foram auditadas.
+Português mediu desenvolvimento já consumido. O peso 0,25 foi escolhido
+nesse desenvolvimento antes de examinar as previsões em espanhol.
+
+| Avaliação | Estrutura exata | Intenção |
+| --- | ---: | ---: |
+| pt-PT, busca literal | 370/1414 | 982/1414 |
+| pt-PT, intenção principal e Viterbi | 824/1414 | 1163/1414 |
+| pt-PT, combinação de três intenções | 831/1414 | 1173/1414 |
+| pt-PT, treino adicional ocultando entidades | 803/1414 | 1164/1414 |
+| es-ES, localizadores reservados | 369/666 | 553/666 |
+| es-ES, teste original sem os localizadores reservados | 1545/2715 | 2243/2715 |
+
+Cobertura integral nos dois grupos es-ES. Intenção 82,70%, estrutura
+56,61% e mínimo por família 0%. O gate falhou. Em pt-PT, valores inéditos
+acertaram 122/432 e trechos de várias palavras 217/517 na combinação
+selecionada. Ocultar entidades reduziu o exato nas quatro configurações
+avaliadas, então essa variante foi descartada. Artefatos no executor
+axon-evidence/massive. SHA256 de pt-development-v2/development-scores.json
+de13d633f154a0b24838441b328b998bd64d944b80f3fe5c17b88a1f5de372b6.
+Em es-reserve-v1, worker-scores.json e original-test-scores.json:
+d06fbb64f6b66c680c1bf298baedf2181f397d58b5b18b4ec173b445c22e52e0 e
+7bffcf8b688a71f816d60201e5e25759913a015ce967b5c05acbbe3e15ddf686.
+Fonte https://huggingface.co/datasets/AmazonScience/massive.
+
+AmbiEnt, Liu et al. 2023, CC BY 4.0, revisão
+1fcb43effda068f3047d46b6f9ff0e50e0ee1c1b. Limiar em dev, 1815
+pares no teste, incluindo 402 itens de elaboração humana ou suas
+desambiguações. Marcar tudo como inequívoco acertou 1272/1815 e
+obteve acurácia balanceada 0,50. Entre os três modelos AXON, o léxico
+liderou no teste completo, com 0,522 balanceada. No recorte humano,
+o ordenado acertou 226/402 e obteve 0,537 balanceada, frente a
+0,497 do Jaccard. Em 32 pares comparados com Qwen3-0.6B Q8_0,
+AXON acertou 34/64 e ambos os membros de 5/32 pares. Qwen acertou
+32/64 e 1/32 pares. É um teste de ambiguidade de inferência. As
+quatro outras famílias do gate continuam sem campanha conjunta.
+Predições e relatório em .axon-memory/m1-ambient-v1. SHA256 do relatório
+78ca44231e85c51722cfd73b7954295e190afac06d6bb4ee423ce8772f450f36.
+Comparação em .axon-memory/m1-ambient-qwen-v1, SHA256 do relatório
+34d26e1f4d8cb5fc9d55d74ec8433b31d802500bbbe4b8a62ef317a0afb76a2c.
+Fonte https://github.com/alisawuffles/ambient.
+
+#### Transferência para transações reais
+
+UCI Online Retail, Daqing Chen, DOI 10.24432/C5BW33, CC BY 4.0.
+32 janelas fixas, de até 224 linhas, espaçadas por 12000 linhas.
+Uma não tinha linha elegível. O executor comparou 31/31 vencedores e
+totais com uma agregação independente. Incluiu 5314 linhas elegíveis,
+106 com quantidade negativa em 15 janelas. O adaptador converteu
+preços em pence inteiros, identificadores em texto e nomes de colunas
+em duas disposições aprendidas. Foram excluídas linhas sem identificador
+ou preço em pence inteiros. O pedido treinado ficou fixo. A tarefa não
+incluiu o histórico conversacional nem perguntas originais de autores
+independentes. Resultado em .axon-memory/m1-uci-retail-v1/outcomes.json,
+SHA256 87e2cd109c7770b47afdadfb2f87a244254dc14a613cdf610e6d1c0d55f57f28.
+
+Qwen3-0.6B Q8_0 e AXON comparados em 16 CSVs de desenvolvimento v4,
+com 5 tipos de pergunta e os mesmos fatos de contexto. AXON 80/80,
+Qwen 9/80 com os pedidos originais e 14/80 com as reformulações
+explícitas. O Qwen recebeu explicações escritas do cálculo e formato
+limitado a inteiro ou dois códigos de recusa. O AXON já havia sido
+treinado nas formas do demonstrador. Os tempos não constituem uma
+comparação pareada de desempenho para CSV. m1-csv-qwen-v1/metrics.json
+9210da5418e35f40afebbc5934ec084ab5f9e11ca25da30780ea110698799d4a.
+m1-csv-qwen-plain-v1/metrics.json
+d44fd329139bf9d9bb3a661aa3a5aca53f10752a52b5bed2fe66bc59054b8fe0.
+
+
+
+#### Engenharia e contrato
+
+O verificador foi executado no candidato 543c37c. Três critérios passaram,
+engenharia, retenção/portabilidade e segurança no fluxo CSV. Linguagem
+externa, contrastes, demonstração fundamentada e contexto/esclarecimento
+continuam pendentes. O bloqueio do M2 permanece. O mesmo genoma reproduziu
+896/896 turnos, 64/64 vencedores e 64/64 nascimentos separados. Em
+32 casos de segurança, quatro gravações autorizadas e zero efeitos
+indevidos persistentes. A suíte reportou 852 aprovações, zero falhas,
+25 ignorados e 110 grupos. Clippy, compilação mínima e os dois binários
+release passaram. Relatório .axon-memory/m1-contract-543c37c/report.json,
+SHA256 fb8a277b3fdeb340b3202bde9a637e1b7b823f334697c797844466453cb080f9.
+
+
+
+#### Custo em perguntas relacionais
+
+Os dois executáveis receberam as mesmas 24 passagens e perguntas bAbI
+já usadas no programa de pesquisa. O AXON processou cada passagem como
+observações novas. O Qwen3-0.6B Q8_0 processou o texto completo. Foram
+três blocos alternados com o Intel RAPL Package0 do Windows. Para ampliar
+a janela do AXON, cada bloco repetiu os 24 casos 48 vezes. O Qwen teve
+um passe por bloco. O carregamento já estava aquecido, mas a leitura e
+a interpretação de cada passagem foram medidas.
+
+| Execução | Acertos por bloco | Mediana de unidades do contador por consulta | Consultas/s |
+| --- | ---: | ---: | ---: |
+| AXON, ensaio com Qwen livre | 1152/1152 | 4595813 | 1193,33 |
+| Qwen, saída livre e avaliação exata | 1/24 | 12190797755 | 0,769 |
+| AXON, repetição com Qwen restrito | 1152/1152 | 6288242 | 1103,77 |
+| Qwen, duas demonstrações de treino por família e gramática | 5/24 | 13559027755 | 0,816 |
+
+A execução AXON mediu cerca de 2156 vezes menos unidades por consulta
+e 1353 vezes mais consultas/s no segundo ensaio. O contador cobre
+o pacote da CPU, incluindo atividade de fundo. As janelas têm durações
+distintas. Os modelos têm históricos de treino distintos, e as respostas
+livres do Qwen frequentemente incluíram frases aceitas apenas se
+coincidissem com a referência curta. Sem conversão a joules ou extrapolação
+para conversação aberta. Recibos .axon-memory/m1-babi-qwen-energy-v1/results.json
+f59348404a6a19561aa5c4f9dcd057f265dfafe347a9e1447d6a42aee19f46b4 e
+m1-babi-qwen-energy-constrained-v1/results.json
+16335299f054db571c009fef00d6a5de860df35d524c820be06b6686e48e6597.
 
 
 
