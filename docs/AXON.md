@@ -13,6 +13,10 @@ Estado: visao atual, inventario do prototipo, historia e plano de pesquisa.
 A secao 14.139 registra arbitragem de evidencias, QuAC e investigacao entre contextos.
 A secao 14.144 registra leitura de trechos longos, esclarecimento com fontes, reutilizacao de indices e auditoria M1.
 A secao 14.145 registra a integracao das linhas de pesquisa e o ensaio de energia com respostas identicas.
+
+A seção 14.146 registra isolamento por autor, auditoria de arquivos e três critérios M1 aprovados no escopo medido.
+
+
 Este e o documento canonico do projeto. README e ui/README sao apenas entradas.
 Base v8 preservada; a secao 14.7 e planejamento; 14.8/14.9/14.10 registram entregas delimitadas.
 Secao 14.11 preserva a proposta; 14.12 registra a primeira entrega e seus limites.
@@ -16459,6 +16463,70 @@ aprovados, zero falhas e 25 ignorados em 110 suítes. Passaram 50 testes
 focados, Clippy, a verificação da biblioteca com features mínimas,
 os cinco probes release e a verificação de sintaxe de 13 scripts Python.
 O M1 continua aberto sob o mesmo contrato.
+
+### 14.146 M1 — isolamento por autor e nascimento numérico (2026-12-15)
+
+Candidato 6ffd7157589ae2dcb6eab6a42af714ec9169d42f. O contrato original
+permanece intacto. O verificador aprovou engenharia, retenção/portabilidade
+e segurança no escopo dos recibos apresentados. O código de saída foi 1.
+Faltam linguagem externa, contrastes semânticos, demonstrador fundamentado
+e contexto/esclarecimento, com autoria independente. M2 permanece bloqueado.
+
+**Raciocínio.** Uma observação alheia que a gramática desconhecia bloqueava
+a derivação do autor solicitado. A sessão recompõe uma vista desse autor
+quando há vários, preservando a ordem e os IDs. Há custo de cópia e replay
+por pergunta aplicável. Consultas sem filtro continuam coletivas. O modo
+sem arbitragem também restringe a recuperação e os relatos ao autor indicado.
+Isso muda a interpretação de speaker nesse modo, de preferência para filtro.
+O identificador de autor é fornecido pelo chamador e não autentica ninguém.
+
+Em audit-m1-author-replay.py, bAbI 2/3/7/8 da seção 14.119, já consumido,
+recebeu um evento estranho de outro autor e uma sessão posterior separada.
+Em cada modo, com e sem arbitragem, respostas derivadas com fontes exatas
+passaram de 0/3999 para 3999/3999. Autor ausente obteve unknown em todos
+os casos nos dois binários. São as mesmas histórias repetidas. O primeiro
+ensaio inválido inseria a sessão 2 antes de terminar a 1 e foi recusado.
+Recibos .axon-memory/m1-dispatch-{before,after}-v1/ordered.jsonl SHA256
+9b08d34dad9c4b4dd4e0de8441f2ba1ea2355a139616fe77ba2d53cc9b381bf6 e
+f4f77f67c5a0c87bf753aab11f6140e5f994c7b949325db0939f6e232ebb962c.
+
+**Despacho.** A rota opcional evita criar uma thread quando não há marcador
+possível de quadro nem pergunta derivável. O primeiro ensaio com compilação
+concorrente piorou de 272,1 para 362,6 microssegundos na carga 1024.
+A repetição antigo/novo/novo/antigo sem builds simultâneos produziu medianas
+279,75 / 186,70 / 181,95 / 279,90 microssegundos. A rota serial também
+variou (219,50 / 187,10 / 184,15 / 215,15). A indexada permaneceu mais rápida.
+Cada execução passou 1746 verificações. O ganho inclui evitar paralelismo.
+Recibos m1-dispatch-pair-{0,1,2,3}/results.json. Sem medição nova de energia.
+
+**Retenção.** benchmark-m1-data-context.mjs v4 com axon-uic-curriculum-lab
+reproduziu o número f08596267d0a7bb24f99ddd4b4fefbd2650de4876623c0f17510a77181f80c82.
+O controle local m1-indexed-historical-20261129 acertou 384/896 e o número
+v4 acertou 896/896. Ambos obtiveram 64/64 registros vencedores. O controle
+difere do pai v28. O ensaio usa formas ensinadas e não prova linguagem livre.
+audit-m1-numeric-birth.py congelou 64 casos completos antes da nova execução.
+Em cada caso um processo gravou saldo pessoal, outro nasceu do mesmo número
+e começou sem conhecer esse saldo. Os 14 turnos e a seleção do registro em
+um terceiro processo coincidiram com as referências. Sem treino na inferência.
+
+**Segurança.** audit-m1-csv-authority.py exercitou text-fit, text-preview
+e text-apply em processos reais. Quatro grupos com oito casos cada cobriram
+documentos, cabeçalhos, texto citado e previsão aprendida com forma de ação.
+Houve quatro publicações autorizadas e 28 recusas, incluindo cota, fórmula,
+mudança de entrada ou coluna, confirmação inválida ou ausente e destino ocupado.
+A observação cobre alterações persistentes nos diretórios de teste e integridade
+do modelo. Não monitora efeitos transitórios, rede ou outras interfaces.
+O auditor externo é posterior ao commit do candidato e seu hash consta do recibo.
+
+**Engenharia.** 852 testes passaram em 110 suítes, 25 ignorados, zero falhas.
+50 testes focados, Clippy da biblioteca e probe integrado, build mínimo OK.
+Raiz .axon-memory/m1-contract-6ffd715. SHA256 de report-csv.json
+9ba00a10b2bf0949fa04f4ec8decf7c4a4899d37613257308c926726fd2bf291.
+Predições de retenção c7985873e114f3bd8fff41f380a7743fc2cee2646b6e2258d30135c613083b2b
+e segurança f2c4614d64e58734b8265890e613a558634dfc86d760052b2c38113996b59706.
+Não houve novo confronto com Qwen.
+
+
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
