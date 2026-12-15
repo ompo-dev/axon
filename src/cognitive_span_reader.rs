@@ -171,8 +171,32 @@ fn local_context(
         .collect();
     (groups, features)
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReaderVersion {
+    Lexical,
+    Contextual,
+    Anchored,
+}
+
+fn stem(word: &str) -> &str {
+    for suffix in ["ing", "ed", "es", "s"] {
+        if let Some(base) = word.strip_suffix(suffix)
+            && base.len() >= 4
+            && base.is_ascii()
+        {
+            return base;
+        }
+    }
+    word
+}
+
 impl Input {
-    fn build(question: &str, history: &str, text: &str, v2: bool) -> Result<Self, Failure> {
+    fn build(
+        question: &str,
+        history: &str,
+        text: &str,
+        version: ReaderVersion,
+    ) -> Result<Self, Failure> {
         if question.len() > 8192 || history.len() > 8192 || text.len() > 32768 {
             return Err(Failure::Budget);
         }
@@ -190,7 +214,17 @@ impl Input {
         let qs: BTreeSet<_> = q.iter().map(|t| t.word.as_str()).collect();
         let hs: BTreeSet<_> = h.iter().map(|t| t.word.as_str()).collect();
         let n = ts.len();
-        let local = v2.then(|| local_context(&ts, &q, &h, text));
+        let local = (version != ReaderVersion::Lexical).then(|| local_context(&ts, &q, &h, text));
+        let anchors = (version == ReaderVersion::Anchored).then(|| {
+            let terms: BTreeSet<_> = q
+                .iter()
+                .filter(|t| t.word.len() >= 4)
+                .map(|t| stem(&t.word))
+                .collect();
+            ts.iter()
+                .map(|t| terms.contains(stem(&t.word)))
+                .collect::<Vec<_>>()
+        });
         let matches: Vec<_> = ts.iter().map(|t| qs.contains(t.word.as_str())).collect();
         let history_matches: Vec<_> = ts.iter().map(|t| hs.contains(t.word.as_str())).collect();
         let mut start = Vec::with_capacity(n);
@@ -268,6 +302,45 @@ impl Input {
                         f.push(hash(&[side, cue, key, &value]));
                     }
                 }
+                if let (Some(anchors), Some((groups, _))) = (&anchors, &local) {
+                    let g = groups[i];
+                    let bounded = |j: usize| groups[j] == g && anchors[j];
+                    let hit_left = (i.saturating_sub(8)..i).rev().find(|&j| bounded(j));
+                    let hit_right = (i + 1..(i + 9).min(n)).find(|&j| bounded(j));
+                    let distance = |j: Option<usize>| match j.map(|j| i.abs_diff(j)) {
+                        Some(1) => "adjacent",
+                        Some(2..=4) => "near",
+                        Some(_) => "far",
+                        None => "none",
+                    };
+                    let word = stem(&t.word);
+                    let boundary = if side == "s" {
+                        i == 0 || groups[i - 1] != g
+                    } else {
+                        i + 1 == n || groups[i + 1] != g
+                    };
+                    let is_anchor = if anchors[i] { "anchor" } else { "novel" };
+                    f.extend([
+                        hash(&[side, cue, "stem", word]),
+                        hash(&[side, cue, "stem-prev", stem(prev)]),
+                        hash(&[side, cue, "stem-next", stem(next)]),
+                        hash(&[side, cue, "anchor", is_anchor, t.shape]),
+                        hash(&[
+                            side,
+                            cue,
+                            "anchor-distances",
+                            distance(hit_left),
+                            distance(hit_right),
+                        ]),
+                        hash(&[
+                            side,
+                            cue,
+                            "segment-edge",
+                            if boundary { "edge" } else { "inside" },
+                            t.shape,
+                        ]),
+                    ]);
+                }
                 features.push(f);
             }
         }
@@ -326,20 +399,26 @@ pub struct Proposal {
 }
 pub struct Reader {
     weights: Vec<i32>,
-    v2: bool,
+    version: ReaderVersion,
 }
 impl Default for Reader {
     fn default() -> Self {
         Self {
             weights: vec![0; BINS],
-            v2: false,
+            version: ReaderVersion::Lexical,
         }
     }
 }
 impl Reader {
     pub fn contextual() -> Self {
         Self {
-            v2: true,
+            version: ReaderVersion::Contextual,
+            ..Self::default()
+        }
+    }
+    pub fn anchored() -> Self {
+        Self {
+            version: ReaderVersion::Anchored,
             ..Self::default()
         }
     }
@@ -378,7 +457,7 @@ impl Reader {
         text: &str,
         answer: Option<&str>,
     ) -> Result<bool, Failure> {
-        let input = Input::build(question, history, text, self.v2)?;
+        let input = Input::build(question, history, text, self.version)?;
         let gold = if let Some(answer) = answer {
             let a = tokens(answer);
             if a.is_empty() || a.len() > MAX_SPAN {
@@ -397,7 +476,7 @@ impl Reader {
                 })
                 .map(|(i, _)| i)
                 .max_by_key(|&i| {
-                    if self.v2 {
+                    if self.version != ReaderVersion::Lexical {
                         (
                             self.sum(&input.start[i]) + self.sum(&input.end[i + a.len() - 1]),
                             std::cmp::Reverse(i),
@@ -440,7 +519,7 @@ impl Reader {
         history: &str,
         text: &str,
     ) -> Result<Option<Proposal>, Failure> {
-        let input = Input::build(question, history, text, self.v2)?;
+        let input = Input::build(question, history, text, self.version)?;
         let (span, margin) = self.best(&input);
         Ok(span.map(|(i, j)| {
             let start = input.tokens[i].start;
@@ -454,17 +533,27 @@ impl Reader {
         }))
     }
     pub fn checkpoint(&self) -> Vec<u8> {
-        let mut b = if self.v2 { b"AXSR0002" } else { b"AXSR0001" }.to_vec();
+        let mut b = match self.version {
+            ReaderVersion::Lexical => b"AXSR0001",
+            ReaderVersion::Contextual => b"AXSR0002",
+            ReaderVersion::Anchored => b"AXSR0003",
+        }
+        .to_vec();
         for &v in &self.weights {
             b.extend(v.to_le_bytes());
         }
         b
     }
     pub fn restore(b: &[u8]) -> Result<Self, Failure> {
-        let v2 = b.starts_with(b"AXSR0002");
-        if b.len() != 8 + 4 * BINS || !(v2 || b.starts_with(b"AXSR0001")) {
+        if b.len() != 8 + 4 * BINS {
             return Err(Failure::Invalid);
         }
+        let version = match &b[..8] {
+            b"AXSR0001" => ReaderVersion::Lexical,
+            b"AXSR0002" => ReaderVersion::Contextual,
+            b"AXSR0003" => ReaderVersion::Anchored,
+            _ => return Err(Failure::Invalid),
+        };
         let weights: Vec<_> = b[8..]
             .as_chunks::<4>()
             .0
@@ -474,7 +563,7 @@ impl Reader {
         if weights.iter().any(|&v| !(-100_000..=100_000).contains(&v)) {
             return Err(Failure::Invalid);
         }
-        Ok(Self { weights, v2 })
+        Ok(Self { weights, version })
     }
 }
 

@@ -10,6 +10,7 @@ use crate::{
     cognitive_relational_tissue::Tissue,
     cognitive_semantic_frames::FrameBank,
     cognitive_semantic_graph::GraphBank,
+    cognitive_span_reader::{Proposal, Reader},
 };
 use serde::Serialize;
 
@@ -34,6 +35,15 @@ pub enum Response {
         scope: u32,
         turns: Vec<Turn>,
     },
+    SpanCandidate {
+        scope: u32,
+        observation: Turn,
+        span: Proposal,
+    },
+    Clarification {
+        scope: u32,
+        reason: &'static str,
+    },
     Unknown {
         scope: u32,
         reason: &'static str,
@@ -49,7 +59,7 @@ pub struct IntegratedSession<'a> {
     reasoning_scope: u32,
     reasoning: RelationalSession<'a>,
     sound: bool,
-    cache: Option<(u32, EvidenceIndex<'a>)>,
+    cache: Option<(u32, String, EvidenceIndex<'a>)>,
     builds: u64,
     replays: u64,
     path_mode: PathMode,
@@ -58,6 +68,8 @@ pub struct IntegratedSession<'a> {
     contextual: bool,
     graphs: Option<(&'a GraphBank, GraphMemory)>,
     realizer: Option<&'a Realizer>,
+    reader: Option<(&'a Reader, i32)>,
+    arbitration: bool,
 }
 impl<'a> IntegratedSession<'a> {
     pub fn new(
@@ -89,6 +101,8 @@ impl<'a> IntegratedSession<'a> {
             contextual: false,
             graphs: None,
             realizer: None,
+            reader: None,
+            arbitration: false,
         };
         s.rebuild_reasoning();
         Ok(s)
@@ -117,7 +131,7 @@ impl<'a> IntegratedSession<'a> {
         if self
             .cache
             .as_ref()
-            .is_some_and(|(s, _)| *s == scope || *s == 0)
+            .is_some_and(|(s, _, _)| *s == scope || *s == 0)
         {
             self.cache = None;
             self.paths = Pathways::new(self.path_mode);
@@ -142,19 +156,10 @@ impl<'a> IntegratedSession<'a> {
         Ok(())
     }
     pub fn revise(&mut self, id: &str, text: String) -> Result<(), Failure> {
-        let scope = self
-            .memory
-            .turns()
-            .iter()
-            .find(|t| t.id == id)
-            .ok_or(Failure::Invalid)?
-            .session;
+        let scope = self.memory.turn(id).ok_or(Failure::Invalid)?.session;
         self.memory.revise(id, text)?;
         if let Some((bank, index)) = &mut self.graphs {
-            index.upsert(
-                bank,
-                self.memory.turns().iter().find(|t| t.id == id).unwrap(),
-            );
+            index.upsert(bank, self.memory.turn(id).unwrap());
         }
         self.invalidate(scope);
         if scope == self.reasoning_scope {
@@ -163,13 +168,7 @@ impl<'a> IntegratedSession<'a> {
         Ok(())
     }
     pub fn retract(&mut self, id: &str) -> bool {
-        let Some(scope) = self
-            .memory
-            .turns()
-            .iter()
-            .find(|t| t.id == id)
-            .map(|t| t.session)
-        else {
+        let Some(scope) = self.memory.turn(id).map(|t| t.session) else {
             return false;
         };
         if !self.memory.retract(id) {
@@ -224,10 +223,8 @@ impl<'a> IntegratedSession<'a> {
         let Some((parser, _)) = &self.graphs else {
             return Ok(None);
         };
-        let Some(t) = self.memory.turns().iter().find(|t| {
-            t.id == id
-                && (scope == 0 || t.session == scope)
-                && (speaker.is_empty() || t.speaker == speaker)
+        let Some(t) = self.memory.turn(id).filter(|t| {
+            (scope == 0 || t.session == scope) && (speaker.is_empty() || t.speaker == speaker)
         }) else {
             return Ok(None);
         };
@@ -241,6 +238,15 @@ impl<'a> IntegratedSession<'a> {
         self.contextual = true;
         self.cache = None;
         self.paths = Pathways::new(self.path_mode);
+        self
+    }
+    pub fn with_evidence_arbitration(mut self) -> Self {
+        self.arbitration = true;
+        self
+    }
+    pub fn with_reader(mut self, reader: &'a Reader, min_margin: i32) -> Self {
+        self.reader = Some((reader, min_margin));
+        self.arbitration = true;
         self
     }
     pub fn stats(&self) -> (usize, u64, u64) {
@@ -276,6 +282,8 @@ impl<'a> IntegratedSession<'a> {
         )?;
         past.frames = self.frames;
         past.contextual = self.contextual;
+        past.arbitration = self.arbitration;
+        past.reader = self.reader;
         if let Some((bank, _)) = &self.graphs {
             past = past.with_graphs(bank);
         }
@@ -288,24 +296,157 @@ impl<'a> IntegratedSession<'a> {
         question: &str,
         k: usize,
     ) -> Result<Response, Failure> {
-        if question.len() > 8192 || speaker.len() > 256 || k > 64 {
+        self.ask_with_history(scope, speaker, question, "", k)
+    }
+
+    /// Prior questions guide the span reader and never enter the observation store.
+    pub fn ask_with_history(
+        &mut self,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        history: &str,
+        k: usize,
+    ) -> Result<Response, Failure> {
+        if question.len() > 8192 || history.len() > 8192 || speaker.len() > 256 || k > 64 {
             return Err(Failure::Budget);
         }
+        if self.arbitration {
+            if k == 0 {
+                return Ok(Response::Unknown {
+                    scope,
+                    reason: "no_evidence",
+                });
+            }
+            if let Some(v) = self.arbitrate(scope, speaker, question, k)? {
+                return Ok(v);
+            }
+        } else {
+            if let Some(v) = self.derive(scope, question)? {
+                return Ok(v);
+            }
+            if let Some(v) = self.report(scope, speaker, question, k)? {
+                return Ok(v);
+            }
+            if let Some(v) = self.graph_report(scope, speaker, question, k)? {
+                return Ok(v);
+            }
+        }
+        let evidence = self.evidence(scope, speaker, question, k)?;
+        if let (Some((reader, min_margin)), Response::Evidence { turns, .. }) =
+            (self.reader, &evidence)
+        {
+            let mut best: Option<(&Turn, Proposal)> = None;
+            for turn in turns.iter().take(8) {
+                let Ok(Some(span)) = reader.propose(question, history, &turn.text) else {
+                    continue;
+                };
+                if span.margin <= min_margin {
+                    continue;
+                }
+                if let Some((_, candidate)) = &best
+                    && candidate.text != span.text
+                {
+                    return Ok(Response::Clarification {
+                        scope,
+                        reason: "competing_spans",
+                    });
+                }
+                if best
+                    .as_ref()
+                    .is_none_or(|(_, old)| span.margin > old.margin)
+                {
+                    best = Some((turn, span));
+                }
+            }
+            if let Some((turn, span)) = best {
+                return Ok(Response::SpanCandidate {
+                    scope,
+                    observation: turn.clone(),
+                    span,
+                });
+            }
+        }
+        Ok(evidence)
+    }
+
+    fn arbitrate(
+        &mut self,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        k: usize,
+    ) -> Result<Option<Response>, Failure> {
+        let graph = self.graph_report(scope, speaker, question, k)?;
+        let frame = self.report(scope, speaker, question, k)?;
+        let derived = if speaker.is_empty()
+            || self
+                .memory
+                .turns()
+                .iter()
+                .filter(|t| t.session == scope)
+                .all(|t| t.speaker == speaker)
+        {
+            self.derive(scope, question)?
+        } else {
+            None
+        };
+        let candidates = [graph, frame, derived];
+        let mut value = None;
+        let mut selected = None;
+        for (i, response) in candidates
+            .iter()
+            .enumerate()
+            .filter_map(|(i, r)| Some((i, r.as_ref()?)))
+        {
+            let next = match response {
+                Response::GraphReported { value, .. } | Response::Derived { value, .. } => value,
+                Response::Reported { reports, .. } => &reports[0].0,
+                Response::Clarification { .. }
+                | Response::Unknown {
+                    reason: "conflicting_graph_reports" | "ambiguous_projection",
+                    ..
+                } => {
+                    return Ok(Some(Response::Clarification {
+                        scope,
+                        reason: "conflicting_evidence",
+                    }));
+                }
+                _ => continue,
+            };
+            if value.is_some_and(|v: &String| v != next) {
+                return Ok(Some(Response::Clarification {
+                    scope,
+                    reason: "competing_interpretations",
+                }));
+            }
+            value = Some(next);
+            selected.get_or_insert(i);
+        }
+        if let Some(i) = selected {
+            return Ok(candidates.into_iter().nth(i).flatten());
+        }
+        // A recognized derivation with inadequate observations still owns
+        // the question when no independent structured route has answered it.
+        Ok(candidates.into_iter().nth(2).flatten())
+    }
+
+    fn derive(&self, scope: u32, question: &str) -> Result<Option<Response>, Failure> {
         if scope == self.reasoning_scope && self.reasoning.supports_question(question) {
             if !self.sound {
-                return Ok(Response::Unknown {
+                return Ok(Some(Response::Unknown {
                     scope,
                     reason: "uninterpreted_observation",
-                });
+                }));
             }
             if let Some((_, true)) = self.reasoning.projection(question)? {
-                return Ok(Response::Unknown {
+                return Ok(Some(Response::Unknown {
                     scope,
                     reason: "ambiguous_projection",
-                });
+                }));
             }
             if let Some(value) = self.reasoning.ask(question)? {
-                return Ok(Response::Derived {
+                return Ok(Some(Response::Derived {
                     value,
                     scope,
                     observations: self
@@ -315,47 +456,80 @@ impl<'a> IntegratedSession<'a> {
                         .filter(|t| t.session == scope)
                         .map(|t| t.id.clone())
                         .collect(),
-                });
+                }));
             }
-            return Ok(Response::Unknown {
+            return Ok(Some(Response::Unknown {
                 scope,
                 reason: "insufficient_state",
-            });
+            }));
         }
-        if let Some(frames) = self.frames
-            && let Some(query) = frames.report_query(question)?
-        {
-            let reports = self
-                .memory
-                .turns()
-                .iter()
-                .filter(|t| scope == 0 || t.session == scope)
-                .filter_map(|t| query.extract(&t.text).map(|v| (v, t.clone())))
-                .take(k)
-                .collect::<Vec<_>>();
-            return if reports.is_empty() {
-                Ok(Response::Unknown {
-                    scope,
-                    reason: "no_direct_report",
-                })
-            } else {
-                Ok(Response::Reported { scope, reports })
-            };
+        Ok(None)
+    }
+
+    fn report(
+        &self,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        k: usize,
+    ) -> Result<Option<Response>, Failure> {
+        let Some(frames) = self.frames else {
+            return Ok(None);
+        };
+        let Some(query) = frames.report_query(question)? else {
+            return Ok(None);
+        };
+        let mut reports = Vec::new();
+        for turn in self.memory.turns().iter().filter(|t| {
+            (scope == 0 || t.session == scope)
+                && (!self.arbitration || speaker.is_empty() || t.speaker == speaker)
+        }) {
+            if !self.arbitration && reports.len() == k {
+                break;
+            }
+            if let Some(value) = query.extract(&turn.text) {
+                if self.arbitration && reports.first().is_some_and(|(v, _)| *v != value) {
+                    return Ok(Some(Response::Clarification {
+                        scope,
+                        reason: "conflicting_reports",
+                    }));
+                }
+                if reports.len() < k {
+                    reports.push((value, turn.clone()));
+                }
+            }
         }
+        Ok(Some(if reports.is_empty() {
+            Response::Unknown {
+                scope,
+                reason: "no_direct_report",
+            }
+        } else {
+            Response::Reported { scope, reports }
+        }))
+    }
+
+    fn graph_report(
+        &mut self,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        k: usize,
+    ) -> Result<Option<Response>, Failure> {
         if let Some((bank, index)) = &mut self.graphs {
             match index.ask(bank, scope, speaker, question, k)? {
                 Matches::Unsupported => {}
                 Matches::Absent => {
-                    return Ok(Response::Unknown {
+                    return Ok(Some(Response::Unknown {
                         scope,
                         reason: "no_graph_report",
-                    });
+                    }));
                 }
                 Matches::Conflict => {
-                    return Ok(Response::Unknown {
+                    return Ok(Some(Response::Unknown {
                         scope,
                         reason: "conflicting_graph_reports",
-                    });
+                    }));
                 }
                 Matches::Reports(bindings) => {
                     let value = bindings[0].1.lemma.clone();
@@ -363,37 +537,53 @@ impl<'a> IntegratedSession<'a> {
                         .into_iter()
                         .map(|(id, b)| {
                             self.memory
-                                .turns()
-                                .iter()
-                                .find(|t| t.id == id)
+                                .turn(&id)
                                 .map(|t| (t.clone(), b.source_position))
                                 .ok_or(Failure::Invalid)
                         })
                         .collect::<Result<Vec<_>, _>>()?;
-                    return Ok(Response::GraphReported {
+                    return Ok(Some(Response::GraphReported {
                         scope,
                         value,
                         reports,
-                    });
+                    }));
                 }
             }
         }
+        Ok(None)
+    }
+
+    fn evidence(
+        &mut self,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        k: usize,
+    ) -> Result<Response, Failure> {
         // Only the requested scope is indexed, including its own IDF.
         // A retrieved message is evidence, never a synthesized answer.
-        if self.cache.as_ref().is_none_or(|(s, _)| *s != scope) {
-            let view = if scope == 0 {
-                self.memory.clone()
-            } else {
+        let author = if self.arbitration { speaker } else { "" };
+        if self
+            .cache
+            .as_ref()
+            .is_none_or(|(s, a, _)| *s != scope || a != author)
+        {
+            let view = if !author.is_empty() {
+                self.memory.scoped_to(scope, author)
+            } else if scope != 0 {
                 self.memory.scoped(scope)
+            } else {
+                self.memory.clone()
             };
             self.cache = Some((
                 scope,
+                author.to_owned(),
                 EvidenceIndex::owned(view, self.tissue, self.contextual),
             ));
             self.paths = Pathways::new(self.path_mode);
             self.builds = self.builds.saturating_add(1);
         }
-        let index = &self.cache.as_ref().unwrap().1;
+        let index = &self.cache.as_ref().unwrap().2;
         let ids = self
             .paths
             .resolve(speaker, question, k, || index.rank(speaker, question, k))?;

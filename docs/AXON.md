@@ -10,6 +10,7 @@ M1 permanece aberto; a rodada 14.63 adiciona treino plastico com reserva
 independente, mas nao inicia M2.
 Referencia funcional documentada: v20 (consolidacao lexical e arquivos no M1); M0 v17 validado no escopo prospectivo v2.
 Estado: visao atual, inventario do prototipo, historia e plano de pesquisa.
+A secao 14.139 registra arbitragem de evidencias, QuAC e investigacao entre contextos.
 Este e o documento canonico do projeto. README e ui/README sao apenas entradas.
 Base v8 preservada; a secao 14.7 e planejamento; 14.8/14.9/14.10 registram entregas delimitadas.
 Secao 14.11 preserva a proposta; 14.12 registra a primeira entrega e seus limites.
@@ -15565,6 +15566,130 @@ Recibos SHA256 disponíveis no diretório `.axon-memory/`.
 - `m1-semantic-frontier-v2/recipient-replay.json` `3f20978e9014c2602249df16fe23faabeca1218524b1b1b8e53ce5cff28c01d6`
 - `m1-recipient-package-energy-v1/energy.json` `d909919ff26dbed96564e1b3f8046da5be84902ebdd337543c085ca6f8f1b587`
 - `m1-frontier-full-qa-final-20261214.log` `4929d0badb00f799049a7998363e1846ab3becbefba0e8bdbad09f80c41fc909`
+
+### 14.139 M1 — arbitragem de evidências, leitura e investigação entre contextos (2026-12-14)
+
+A sessão integrada passa a oferecer arbitragem opt-in. Quadros, grafos e
+derivação consultam a mesma memória. A modalidade reconhecida sem evidência
+permite outra interpretação estruturada. Valores distintos geram
+`Clarification`. Os quadros examinam todos os relatos autorizados antes de
+aplicar top-k. Grafos e quadros respeitam o autor solicitado, e a derivação
+usa um estado composto por autores compatíveis com o filtro. O caminho
+anterior é o default e sua retenção é auditada separadamente.
+
+`AXON_EVIDENCE_ARBITRATION=1` ativa a arbitragem no probe.
+`AXON_SPAN_READER_PATH` e `AXON_SPAN_MIN_MARGIN` habilitam o leitor e
+aplicam o limiar ao candidato extrativo. Um `SpanCandidate` contém texto
+literal, intervalo em bytes e a observação que o sustenta. Até oito turnos
+recuperados são examinados. Candidatos com trechos diferentes geram
+esclarecimento. O histórico opcional de perguntas é uma entrada do leitor
+e fica fora do armazenamento de observações. O limiar pontua uma proposta,
+com a precisão medida na auditoria.
+
+`DialogueMemory` mantém o índice derivado de posições por identificador de
+turno. A manutenção acompanha anexação, retratação, restauração e visões
+filtradas. Revisão, busca de proveniência e localização de um corte histórico
+usam a posição indexada. O snapshot mantém o formato anterior. A retração
+atualiza as posições que mudaram. A medição de ganho isolado do novo índice
+fica pendente.
+
+`audit-m1-evidence-arbitration.py` passou 15 verificações de conflitos além
+de top-1, fonte, escopo, corte histórico, bytes UTF-8, correção, retração e
+restauração. O reteste integrado legado preservou 7.999/7.999 respostas,
+7.776/7.776 verificações após mudanças e os 4.208 rankings LoCoMo-Conv
+(1.559 com todas as evidências em top-5). São controles já consumidos.
+O reteste de relativas na sessão manteve 128/128 respostas, 256 verificações
+de isolamento, 256 de mutação e oito restaurações.
+
+#### Leitura conversacional
+
+`AXSR0003` adiciona formas reduzidas de palavras, distância a âncoras e
+limites de sentença. O leitor conserva o teto de 131.080 bytes do artefato.
+O treino usa 256 histórias CoQA em três épocas e a calibração usa outras 64.
+Os dois leitores receberam o mesmo orçamento de dados. O checkpoint AXSR0003
+permanece experimental.
+
+No CoQA já consumido, 6.428 perguntas, V2/V3 obtiveram 330/404 respostas
+exatas e F1 0,1191/0,1323. No modo de utilidade, respostas erradas aumentaram
+de 4.839 para 5.300 enquanto emissões subiram de 5.151 para 5.698.
+
+Amostra externa QuAC v0.2, 64 perguntas respondíveis e 64 em que pelo menos
+metade das referências recusam, com até quatro itens por artigo em cada estrato e escolha por
+hash. Excluídos títulos coincidentes com SQuAD em português e passagens com
+igualdade normalizada às histórias CoQA. Todos recebem as duas perguntas
+anteriores, sem as respostas anteriores. O placar usa F1 e exatidão contra
+múltiplas referências, com a recusa normalizada como `unknown`. O QuAC
+segue o protocolo de amostragem desta campanha. [QuAC](https://quac.ai/)
+
+| QuAC, 128 perguntas | Exatas | F1 | Exatas dentre 64 respondíveis | Recusas corretas |
+| --- | ---: | ---: | ---: | ---: |
+| AXON V2 | 13 | 0,1508 | 0 | 13 |
+| AXON V3 | 10 | 0,1348 | 1 | 9 |
+| Qwen3-0.6B Q8_0 | 41 | 0,4094 | 1 | 40 |
+
+O Qwen rodou localmente em CPU4, temperatura zero, contexto 4096 e
+limite de 36 tokens. O primeiro processo excedeu o timeout durante a
+compilação Rust. A campanha retomada reutilizou 18 conclusões de CoQA
+com o mesmo manifesto de dados e prompt. No recorte CoQA32, exatos/F1
+foram 0/0,1405 no V2, 1/0,1548 no V3 e 0/0,1051 no Qwen com o prompt
+desta rodada. O prompt histórico produziu 2/32 e F1 0,1642, uma comparação
+de outra configuração. As latências entre processos foram colhidas em
+cargas diferentes. Na política seletiva de precisão, ambos os leitores
+recusaram todos os 128 itens QuAC. O resultado de 64/128 nesse modo é o
+controle que sempre recusa. O V3 permanece experimental por perda externa.
+
+#### Investigação e digestão
+
+`Metabolism::choose_experiment` seleciona uma intervenção autorizada
+entre contextos por `a*b/((a+b)^2*custo)`, usando contagens das
+hipóteses nos dois resultados possíveis. Exclui contextos estáveis ou em
+validação, ofertas sem separação e contextos que excederiam a capacidade.
+O host fornece as escolhas e custos e só devolve o resultado depois da
+seleção. O ensaio usa as mesmas 128 sementes, seis contextos por mundo,
+custos de 1 a 6 e uma corrente passiva comum aos três controles.
+
+| Ruído | Rodízio | Menor custo | Informação por custo | Custo rodízio / informação por custo |
+| --- | ---: | ---: | ---: | ---: |
+| 0% | 710/768 | 715/768 | 768/768 | 24.399 / 20.095 |
+| 2% | 680/768 | 694/768 | 763/768 | 24.481 / 21.143 |
+| 5% | 606/768 | 655/768 | 743/768 | 24.546 / 22.712 |
+
+Verificação exaustiva com 256 entradas por lei. O planejador levou
+30–34 ms por condição, contra 16–17 ms do rodízio, e gastou menos unidades
+de intervenção em todos os casos. O custo definido no simulador e o tempo de
+CPU medem coisas diferentes. O ensaio se limita a contextos e classe
+booleana previamente fornecidos.
+
+`audit-m1-contextual-contrast.py` usa as ativações Qwen já congeladas de
+1.536 frases SICK de treino para preservar diferenças locais entre frases
+próximas. O treino recebe diferenças de vetores do professor em adição às
+representações individuais. O controle usa pares aleatórios, mesma cota e
+mesmo formato AXCT. Inferência pelo probe Rust com artefatos de 131.120 bytes.
+Spearman aluno/professor em SICK passou de 0,74680 a 0,75288 (aleatório
+0,74941). No STS12 já consumido, 2.547 pares, Spearman com o gold passou de
+0,36542 a 0,37591 (aleatório 0,37437, lexical direto 0,40994).
+O extrator permanece experimental. A tarefa mede transferência parcial de
+geometria contextual.
+
+M1 segue aberto sob `evals/protocols/m1-completion-v1.json`. A reserva externa
+expôs a falha em leitura de respostas abertas. Conversação livre, integração
+com tarefas de dados em linguagem de novos autores, digestão funcional
+integral e autonomia geral seguem como objetivos distintos.
+
+QA no Windows com 845 testes aprovados, zero falhas e 25 ignorados em
+110 suítes. Clippy com `-D warnings` para a biblioteca e os três probes
+alterados. Build mínimo e análise de sintaxe dos auditores aprovados.
+
+Recibos SHA256 sob `.axon-memory/`.
+
+- `m1-evidence-arbitration-final/results.json` `cf610a476604d350b27150a987a1a6a159ee6b62b08711f24bcdbb95746aae99`
+- `m1-reader-frontier-native-v1/native-results.json` `da0f9149b67c620b1edca96aada570b140b851462b6c5d7e804b6d34af803376`
+- `m1-reader-frontier-matched-v1/results.json` `8c987598e7a2146aa1cbf9792b40292dae62dd29d72490b4b2517a64f9f1d3ea`
+- `m1-multi-context-experiments-v1.jsonl` `e6996b3fb57a43f5017d93b329daa44f0b3eb8c46a70623166344261415ab8fd`
+- `m1-contextual-contrast-v1/results.json` `d7d9505db40382471a9780fe264a79c61db6b05f419c33cef085f20f0373706f`
+- `m1-relative-session-arbitration-round/integrated.json` `2e01f3adc4eede44bda110c0b0be26a8f81642e7ca41d6785ea4e2afed79a07f`
+- `m1-integrated-frontier-full-qa.log` `70a3e55f8a826e86a97c919bbb549a26045631be08099eec427cf0439b2208dc`
+
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
