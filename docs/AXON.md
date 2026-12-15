@@ -16844,6 +16844,168 @@ permanecem na revisão avaliada. O M1 segue em 3/7.
 
 
 
+### 14.150 M1 — conversão nativa de duas fontes e ablação da digestão (2026-12-15)
+
+O arquivo da IA é uma entrada transitória. A etapa estrutural lê o
+vocabulário e o tensor de embeddings Q8_0, calcula vizinhanças em memória,
+funde as ordens por reciprocidade de posição e publica um grafo AXDG com
+nomes, identificadores de destino e identificação da origem. A memória
+de produção é o grafo de conexões do AXON. A conversão independe do
+runtime de inferência dos professores. Este ensaio cobre D1, D2 e uma
+parte de D8–D10 do plano de digestão. A extração de atenção, MLP,
+composição contextual e circuitos segue com seus próprios critérios.
+
+#### Conversão estrutural
+
+`scripts/convert-gguf-digestion.py` aceita um ou mais GGUF Q8_0 com
+vocabulário byte-BPE compatível. A construção usa blocos de 128 palavras,
+até 64 vizinhos por origem e 12 conexões finais por palavra. Cada
+vizinhança contribui com `1 / (60 + posição)` para seus candidatos. Uma
+origem ausente contribui com zero. A publicação usa um arquivo completo,
+com criação exclusiva do destino. O comando de conversão produz o AXDG.
+A avaliação opcional restaura esse arquivo em um processo Rust iniciado
+em um diretório temporário. Os controles individuais têm o mesmo
+vocabulário e o mesmo orçamento de arestas.
+
+| Grafo de 8.192 palavras | Spearman nos 1.142 pares cobertos do SimVerb-3000 |
+| --- | ---: |
+| Conversão do Qwen3-0.6B Q8_0 | 0,32565 |
+| Conversão do Qwen3.5-0.8B Q8_0 | 0,35016 |
+| Fusão das duas conversões | 0,36008 |
+| Identidades embaralhadas | −0,01906 |
+
+O grafo combinado tem 98.304 arestas e 250.529 bytes. Sua cobertura
+foi 38,07% dos 3.000 pares oficiais. Houve 466 escores diferentes de
+zero nos pares cobertos. A consulta nativa de `respond` trouxe
+`reply` e `answer` entre 12 candidatos. As notas humanas só entraram
+depois de congelar o grafo. Estas medidas avaliam similaridade lexical.
+A diferença de 0,00992 sobre o melhor grafo individual é descritiva.
+SHA256 do grafo combinado
+`c60092d7a38a78da2b64c7b0d0c4e2b4d1bb3b69518873a9ac4bdcde6325d834`.
+
+As referências metodológicas são [Reciprocal Rank Fusion](https://cormack.uwaterloo.ca/cormack/cormacksigir09-rrf.pdf)
+e a [publicação do SimVerb](https://aclanthology.org/D16-1235/). A avaliação
+usou a [edição oficial Cambridge](https://doi.org/10.17863/CAM.9391), com
+SHA256 `dcd3d5a43724d4e763b9c7f7f28f3785c5cc73e79144346c3b5904c667719530`.
+
+#### Aprendizagem supervisionada por sinais transitórios
+
+O atualizador do aprendiz nativo aceita alvos probabilísticos
+normalizados. O caso unitário preserva exatamente o comportamento de um
+rótulo rígido e o formato AXEN0001. Quatro treinamentos reutilizaram um
+mesmo checkpoint Scoped, a ordem de oito épocas e os mesmos exemplos SICK
+de replay. Apenas os alvos ScoNe variaram. O Qwen3.5-0.8B produziu
+as probabilidades A e B e o auditor as renormalizou dentro desse par.
+Entre 384 respostas de treino, 193 concordaram com a anotação. O modo
+verificado misturou 65% de rótulo humano e 35% de probabilidade somente
+nesses casos. O controle embaralhado preservou os mesmos alvos suaves
+dentro de cada classe. O treinamento e a inferência nativa ocorreram em
+processos distintos após encerrar a captura dos professores. O AXEN
+contém os coeficientes aprendidos pelo AXON a partir dessas experiências.
+
+| AXON | ScoNe oficial | Grupos 6/6 | SICK teste |
+| --- | ---: | ---: | ---: |
+| Checkpoint inicial | 571/1.200 | 1/200 | 4.095/4.906 |
+| Apenas rótulo humano | 621/1.200 | 4/200 | 3.790/4.906 |
+| Sinal suave embaralhado | 625/1.200 | 18/200 | 3.909/4.906 |
+| Apenas probabilidades Qwen3.5 | 567/1.200 | 0/200 | 4.031/4.906 |
+| Sinal verificado Qwen3.5 | 627/1.200 | 6/200 | 3.921/4.906 |
+
+O ganho do sinal verificado sobre o embaralhado foi +0,17 ponto
+percentual, IC95% por 4.000 reamostragens de contrastes completos
+[−0,83, +1,17]. Brier piorou de 0,2919 no inicial para 0,3351 no
+verificado. Na amostra pareada de 96 itens, Scoped inicial obteve
+53, Scoped verificado 48, Qwen3-0.6B 48 e Qwen3.5-0.8B 53.
+A captura dos 480 resultados levou 72,5 s no Qwen3 e 172,0 s no Qwen3.5
+a partir do início do bloco, incluindo inicialização. O checkpoint
+verificado tem 49.161 bytes. O resultado favorece manter o checkpoint
+inicial para a habilidade SICK e tratar a transferência como hipótese
+experimental de aprendizagem. O modelo original serve de entrada
+transitória e referência da auditoria.
+
+#### Especialista de projeção lexical
+
+`Mode::Projected` acrescenta características assinadas quando há
+uma substituição lexical alinhada. A polaridade local compõe negação
+sentencial e oração, e as características passam pelo mesmo aprendiz
+nativo. A ideia segue a projeção de relações lexicais por operadores
+descrita em [MacCartney e Manning](https://aclanthology.org/W09-3714/).
+Uma reserva adicional reteve 96 grupos da divisão TRAIN do corpus, sem
+interseção de pares com os exemplos de treino e desenvolvimento. O
+teste oficial permanece separado. Os especialistas são aprendidos a
+partir de zero em seus próprios checkpoints, em isolamento da base SICK.
+
+| Especialista | ScoNe oficial | Reserva adicional |
+| --- | ---: | ---: |
+| Scoped com rótulos humanos | 603/1.200 | 402/576 |
+| Projected com rótulos humanos | 588/1.200 | 453/576 |
+| Projected com sinal embaralhado | 588/1.200 | 453/576 |
+| Projected com consenso entre os dois Qwen | 588/1.200 | 453/576 |
+
+A projeção ganhou 8,85 pontos na reserva adicional, IC95% [+5,38,
++12,50], e perdeu 1,25 ponto na oficial, IC95% [−2,50, +0,08].
+O consenso foi verificado em 109 dos 384 exemplos de treino consultados
+e empatou com os dois controles nas métricas agregadas. Fonte pública
+[ScoNe](https://github.com/selenashe/ScoNe/tree/b02532a2f4185c6118a57a148455e0750592d8c8).
+O sinal probabilístico foi motivado por [Hinton et al.](https://arxiv.org/abs/1503.02531).
+
+Proveniência local dos auditores. Relatório principal
+`.axon-memory/m1-scone-student-v1/report.json`, SHA256
+`0474841bd6f15ae0088dd7a60e4dc6cad8b1de4286bd7719f339ed99bbc2d28d`.
+Relatório do especialista `.axon-memory/m1-scone-specialist-v1/report.json`,
+SHA256 `0a4567d67323a6b61b4b5ad254fa8bfa0b26638c79eefbadca2b55e2f6da3f68`.
+
+A digestão funcional integral e a superioridade geral permanecem abertas.
+M1 segue em 3/7. Os controles desta seção medem uma frente de negação
+em inglês e uma frente de similaridade lexical.
+
+#### Expansão protegida e retenção
+
+Expandir diretamente para 16.384 palavras elevou a cobertura para
+1.742/3.000 (58,07%), com Spearman 0,35305. Nos mesmos 1.142 pares
+do grafo de 8.192 palavras, a reconstrução direta recuou de 0,36008
+para 0,32743. O modo `--preserve` com `--extend-with` ensaiou uma
+via incremental usando apenas os dois AXDG do próprio AXON. Ele exige
+a mesma identidade de origem e os mesmos identificadores para os
+conceitos anteriores, preserva suas linhas de adjacência e incorpora
+as conexões das novas palavras.
+
+| Expansão para 16.384 palavras | Cobertura | Spearman geral sobre os cobertos | Spearman nos 1.142 pares anteriores |
+| --- | ---: | ---: | ---: |
+| Reconstrução direta | 1.742/3.000 | 0,35305 | 0,32743 |
+| Extensão protegida | 1.742/3.000 | 0,33637 | 0,36008 |
+
+A validação comparou as 8.192 linhas anteriores byte por byte e os
+1.142 escores anteriores consulta por consulta no Rust. Todos foram
+idênticos. A extensão publicou um único grafo de 196.608 arestas e
+508.920 bytes em 69 ms a partir dos dois grafos prontos. O tempo mede
+só a incorporação, após converter os pesos. SHA256 do grafo protegido
+`bb9b7bbdc5bd37a8dbffe3ddffb6c733076f98d27e46bfad0ea837e8efa326b7`.
+
+#### Custo do ensaio pareado ScoNe
+
+Três blocos aquecidos, com ordem alternada, sobre os mesmos 96 casos.
+Cada bloco AXON repetiu a amostra 768 vezes para estabilizar a janela
+do contador. O Qwen3.5-0.8B usou quatro threads no llama.cpp b13335.
+O tempo por caso inclui a interface local de cada processo. O contador
+RAPL mede o pacote da CPU e inclui a atividade de fundo da máquina.
+As duas cargas resolvem o mesmo formato binário, com qualidade
+diferente. As unidades do contador são comparativas.
+
+| Motor | Acertos na amostra | Mediana por caso | Mediana do contador RAPL por caso |
+| --- | ---: | ---: | ---: |
+| AXON Scoped verificado | 48/96 | 0,07516 ms | 516.139 |
+| Qwen3.5-0.8B | 53/96 | 331,15 ms | 6.111.463.270 |
+
+Nesta carga, o AXON processou cerca de 4.406 vezes mais casos por
+segundo, com cerca de 11.841 vezes menos unidades do contador por caso.
+Relatório `.axon-memory/m1-scone-energy-v1/report.json`, SHA256
+`59ae5f66b9ab2134b2791d978475f48fbf32646be826e372a04d7382b53faff6`.
+
+Validação da mudança em Windows com 330 testes de biblioteca e 27
+contratos aprovados. Clippy com curriculum e all-targets, compilação
+sem recursos opcionais e formatação dos arquivos Rust alterados passaram.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 

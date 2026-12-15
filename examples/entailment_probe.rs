@@ -17,6 +17,11 @@ enum Command {
         hypothesis: String,
         label: u8,
     },
+    LearnDistribution {
+        premise: String,
+        hypothesis: String,
+        target: [f32; 3],
+    },
     Predict {
         premise: String,
         hypothesis: String,
@@ -43,6 +48,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "angular" => Mode::Angular,
         "aligned" => Mode::Aligned,
         "scoped" => Mode::Scoped,
+        "projected" => Mode::Projected,
         _ => return Err("mode".into()),
     };
     let path = Path::new(&args[2]);
@@ -83,6 +89,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 hypothesis,
                 label,
             }) => match l.learn(&premise, &hypothesis, label, t.as_ref()) {
+                Ok(()) => json!({"ok":true}),
+                Err(_) => json!({"error":"input"}),
+            },
+            Ok(Command::LearnDistribution {
+                premise,
+                hypothesis,
+                target,
+            }) => match l.learn_distribution(&premise, &hypothesis, target, t.as_ref()) {
                 Ok(()) => json!({"ok":true}),
                 Err(_) => json!({"error":"input"}),
             },

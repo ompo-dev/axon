@@ -12,6 +12,7 @@ pub enum Mode {
     Angular,
     Aligned,
     Scoped,
+    Projected,
 }
 impl Mode {
     fn id(self) -> u8 {
@@ -21,6 +22,7 @@ impl Mode {
             Self::Angular => 2,
             Self::Aligned => 3,
             Self::Scoped => 4,
+            Self::Projected => 5,
         }
     }
 }
@@ -255,13 +257,78 @@ fn features(
             (40, r * jac),
         ]);
     }
-    if matches!(mode, Mode::Aligned | Mode::Scoped) {
+    if matches!(mode, Mode::Aligned | Mode::Scoped | Mode::Projected) {
         alignment(&p, &h, &mut f);
     }
-    if mode == Mode::Scoped {
+    if matches!(mode, Mode::Scoped | Mode::Projected) {
         operator_context(p_text, h_text, &mut f);
     }
+    if mode == Mode::Projected {
+        projected_edit(p_text, h_text, &p, &h, &mut f);
+    }
     Ok(f)
+}
+
+// Project learned lexical evidence through negation for one aligned substitution.
+fn projected_edit(p_text: &str, h_text: &str, p: &[String], h: &[String], out: &mut Features) {
+    if p.len() != h.len() {
+        return;
+    }
+    let Some(i) = p.iter().zip(h).position(|(x, y)| x != y) else {
+        return;
+    };
+    let (x, y) = (p[i].as_str(), h[i].as_str());
+    if p[i + 1..] != h[i + 1..] || !anchor(x) || !anchor(y) || neg(x) || neg(y) {
+        return;
+    }
+    fn polarity(text: &str, words: &[String], index: usize) -> bool {
+        let sentential = index >= 6
+            && words[..6]
+                .iter()
+                .map(String::as_str)
+                .eq(["it", "is", "not", "the", "case", "that"]);
+        let mut start = 0;
+        for clause in text.split([',', ';', ':', '.', '!', '?']) {
+            let end = start
+                + clause
+                    .split(|c: char| !c.is_alphanumeric())
+                    .filter(|w| !w.is_empty())
+                    .count();
+            if index < end {
+                break;
+            }
+            start = end;
+        }
+        if sentential {
+            start = start.max(6);
+        }
+        let count = words[start..index]
+            .iter()
+            .rev()
+            .take_while(|w| !matches!(w.as_str(), "and" | "or" | "but"))
+            .filter(|w| neg(w))
+            .count();
+        (count + usize::from(sentential)) % 2 != 0
+    }
+
+    let down = polarity(p_text, p, i);
+    if down != polarity(h_text, h, i) {
+        return;
+    }
+    let sign = if down { -1. } else { 1. };
+    out.extend([
+        (hash("p-projected", x), sign),
+        (hash("h-projected", y), sign),
+        (hash("projected-pair", &format!("{x} {y}")), sign),
+        (
+            hash("projected-suffix", "hypothesis"),
+            sign * f32::from(y.len() >= 3 && x.ends_with(y)),
+        ),
+        (
+            hash("projected-suffix", "premise"),
+            sign * f32::from(x.len() >= 3 && y.ends_with(x)),
+        ),
+    ]);
 }
 
 /// Retain local context around operators, including contracted negation.
@@ -649,16 +716,28 @@ impl Learner {
         label: u8,
         tissue: Option<&AngularTissue>,
     ) -> Result<(), Failure> {
-        if label > 2 {
+        let mut target = [0.; 3];
+        *target.get_mut(usize::from(label)).ok_or(Failure::Invalid)? = 1.;
+        self.learn_distribution(p, h, target, tissue)
+    }
+
+    pub fn learn_distribution(
+        &mut self,
+        p: &str,
+        h: &str,
+        target: [f32; 3],
+        tissue: Option<&AngularTissue>,
+    ) -> Result<(), Failure> {
+        if target.iter().any(|v| !(0.0..=1.0).contains(v))
+            || (target.iter().sum::<f32>() - 1.).abs() > 1e-5
+        {
             return Err(Failure::Invalid);
         }
         let f = features(p, h, self.mode, tissue)?;
         let prob = self.probabilities(&f);
         for (i, x) in f {
             for (c, w) in self.weights[i].iter_mut().enumerate() {
-                *w = (*w * (1. - 0.0001)
-                    + 0.08 * x * (f32::from(c == usize::from(label)) - prob[c]))
-                    .clamp(-16., 16.);
+                *w = (*w * (1. - 0.0001) + 0.08 * x * (target[c] - prob[c])).clamp(-16., 16.);
             }
         }
         Ok(())
@@ -699,6 +778,7 @@ impl Learner {
             2 => Mode::Angular,
             3 => Mode::Aligned,
             4 => Mode::Scoped,
+            5 => Mode::Projected,
             _ => return Err(Failure::Invalid),
         };
         let mut weights = Vec::with_capacity(N);
@@ -717,6 +797,74 @@ impl Learner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lexical_projection_respects_the_local_clause_and_double_negation() {
+        let weight = |p, h| {
+            let mut signals = Vec::new();
+            projected_edit(
+                p,
+                h,
+                &tokenize(p).unwrap(),
+                &tokenize(h).unwrap(),
+                &mut signals,
+            );
+            signals
+                .into_iter()
+                .find(|&(i, _)| i == hash("p-projected", "sparrow"))
+                .map(|(_, v)| v)
+        };
+        assert_eq!(weight("I see a sparrow", "I see a bird"), Some(1.));
+        assert_eq!(weight("I see no sparrow", "I see no bird"), Some(-1.));
+        assert_eq!(
+            weight(
+                "I do not run, but I see a sparrow",
+                "I do not run, but I see a bird"
+            ),
+            Some(1.)
+        );
+        assert_eq!(
+            weight(
+                "It is not the case that I see no sparrow",
+                "It is not the case that I see no bird"
+            ),
+            Some(1.)
+        );
+        assert_eq!(weight("I see no sparrow", "I see a bird"), None);
+        assert_eq!(
+            Learner::restore(&Learner::new(Mode::Projected).checkpoint())
+                .unwrap()
+                .mode(),
+            Mode::Projected
+        );
+    }
+
+    #[test]
+    fn distribution_update_preserves_hard_labels_and_rejects_invalid_targets() {
+        let (p, h) = ("Alice sees Bob", "Bob sees Alice");
+        let mut hard = Learner::new(Mode::Scoped);
+        let mut soft = Learner::new(Mode::Scoped);
+        hard.learn(p, h, 1, None).unwrap();
+        soft.learn_distribution(p, h, [0., 1., 0.], None).unwrap();
+        let before = soft.checkpoint();
+        assert_eq!(hard.checkpoint(), before);
+        for target in [
+            [f32::NAN, 0., 1.],
+            [f32::INFINITY, 0., 0.],
+            [1.1, -0.1, 0.],
+            [0.5, 0.2, 0.],
+        ] {
+            assert!(soft.learn_distribution(p, h, target, None).is_err());
+            assert_eq!(soft.checkpoint(), before);
+        }
+        for _ in 0..30 {
+            soft.learn_distribution(p, h, [0.65, 0.25, 0.10], None)
+                .unwrap();
+        }
+        let [a, b, c] = soft.propose(p, h, None).unwrap().probabilities;
+        assert!(a > b && b > c);
+        assert!(a < 0.75 && c > 0.05);
+    }
+
     #[test]
     fn council_feedback_is_bound_to_prediction_and_resumable() {
         let models = [
