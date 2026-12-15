@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 const BINS: usize = 32768;
 const MAX_TOKENS: usize = 1024;
 const MAX_SPAN: usize = 12;
+const MAX_EXTENDED_SPAN: usize = 48;
+const MAX_EXTENDED_BOUNDARIES: usize = 2;
 
 struct Token {
     start: usize,
@@ -55,6 +57,7 @@ struct Input {
     start: Vec<Features>,
     end: Vec<Features>,
     length: Vec<Features>,
+    boundaries: Vec<Features>,
     null: Features,
     segments: Option<Vec<usize>>,
 }
@@ -176,6 +179,7 @@ enum ReaderVersion {
     Lexical,
     Contextual,
     Anchored,
+    Extended,
 }
 
 fn stem(word: &str) -> &str {
@@ -215,16 +219,18 @@ impl Input {
         let hs: BTreeSet<_> = h.iter().map(|t| t.word.as_str()).collect();
         let n = ts.len();
         let local = (version != ReaderVersion::Lexical).then(|| local_context(&ts, &q, &h, text));
-        let anchors = (version == ReaderVersion::Anchored).then(|| {
-            let terms: BTreeSet<_> = q
-                .iter()
-                .filter(|t| t.word.len() >= 4)
-                .map(|t| stem(&t.word))
-                .collect();
-            ts.iter()
-                .map(|t| terms.contains(stem(&t.word)))
-                .collect::<Vec<_>>()
-        });
+        let extended = version == ReaderVersion::Extended;
+        let anchors =
+            matches!(version, ReaderVersion::Anchored | ReaderVersion::Extended).then(|| {
+                let terms: BTreeSet<_> = q
+                    .iter()
+                    .filter(|t| t.word.len() >= 4)
+                    .map(|t| stem(&t.word))
+                    .collect();
+                ts.iter()
+                    .map(|t| terms.contains(stem(&t.word)))
+                    .collect::<Vec<_>>()
+            });
         let matches: Vec<_> = ts.iter().map(|t| qs.contains(t.word.as_str())).collect();
         let history_matches: Vec<_> = ts.iter().map(|t| hs.contains(t.word.as_str())).collect();
         let mut start = Vec::with_capacity(n);
@@ -344,16 +350,42 @@ impl Input {
                 features.push(f);
             }
         }
-        let length = (1..=MAX_SPAN)
+        let max_span = if extended {
+            MAX_EXTENDED_SPAN
+        } else {
+            MAX_SPAN
+        };
+        let length = (1..=max_span)
             .map(|n| {
                 let k = n.to_string();
-                vec![
+                let mut f = vec![
                     hash(&["length", &k]),
                     hash(&["length", cue, &k]),
                     hash(&["length", cue, cue2, &k]),
-                ]
+                ];
+                if extended {
+                    let bucket = n.ilog2().to_string();
+                    f.extend([
+                        hash(&["span-length-bucket", &bucket]),
+                        hash(&["span-length-bucket", cue, &bucket]),
+                    ]);
+                }
+                f
             })
             .collect();
+        let boundaries = if extended {
+            (0..=MAX_EXTENDED_BOUNDARIES)
+                .map(|n| {
+                    let n = n.to_string();
+                    vec![
+                        hash(&["span-boundaries", &n]),
+                        hash(&["span-boundaries", cue, &n]),
+                    ]
+                })
+                .collect()
+        } else {
+            vec![Vec::new()]
+        };
         let coverage = qs
             .iter()
             .filter(|&&w| ts.iter().any(|t| t.word == w))
@@ -372,9 +404,13 @@ impl Input {
             start,
             end,
             length,
+            boundaries,
             null,
             segments: local.map(|(groups, _)| groups),
         })
+    }
+    fn crossings(&self, i: usize, j: usize) -> usize {
+        self.segments.as_ref().map_or(0, |v| v[j] - v[i])
     }
     fn features(&self, span: Option<(usize, usize)>) -> Vec<usize> {
         if let Some((i, j)) = span {
@@ -382,6 +418,7 @@ impl Input {
                 .iter()
                 .chain(&self.end[j])
                 .chain(&self.length[j - i])
+                .chain(&self.boundaries[self.crossings(i, j)])
                 .copied()
                 .collect()
         } else {
@@ -422,6 +459,12 @@ impl Reader {
             ..Self::default()
         }
     }
+    pub fn extended() -> Self {
+        Self {
+            version: ReaderVersion::Extended,
+            ..Self::default()
+        }
+    }
     fn sum(&self, f: &[usize]) -> i32 {
         f.iter().map(|&i| self.weights[i]).sum()
     }
@@ -429,14 +472,15 @@ impl Reader {
         let start: Vec<_> = input.start.iter().map(|f| self.sum(f)).collect();
         let end: Vec<_> = input.end.iter().map(|f| self.sum(f)).collect();
         let length: Vec<_> = input.length.iter().map(|f| self.sum(f)).collect();
+        let boundaries: Vec<_> = input.boundaries.iter().map(|f| self.sum(f)).collect();
         let mut best = (None, i32::MIN);
         let null = self.sum(&input.null);
         for (i, &s) in start.iter().enumerate() {
-            for (j, &e) in end.iter().enumerate().skip(i).take(MAX_SPAN) {
-                if input.segments.as_ref().is_some_and(|v| v[i] != v[j]) {
+            for (j, &e) in end.iter().enumerate().skip(i).take(length.len()) {
+                let Some(&boundary) = boundaries.get(input.crossings(i, j)) else {
                     break;
-                }
-                let score = s + e + length[j - i];
+                };
+                let score = s + e + length[j - i] + boundary;
                 if score > best.1 {
                     best = (Some((i, j)), score);
                 }
@@ -460,7 +504,7 @@ impl Reader {
         let input = Input::build(question, history, text, self.version)?;
         let gold = if let Some(answer) = answer {
             let a = tokens(answer);
-            if a.is_empty() || a.len() > MAX_SPAN {
+            if a.is_empty() || a.len() > input.length.len() {
                 return Ok(false);
             }
             let Some(i) = input
@@ -469,10 +513,7 @@ impl Reader {
                 .enumerate()
                 .filter(|(i, w)| {
                     w.iter().zip(&a).all(|(x, y)| x.word == y.word)
-                        && input
-                            .segments
-                            .as_ref()
-                            .is_none_or(|s| s[*i] == s[*i + a.len() - 1])
+                        && input.crossings(*i, *i + a.len() - 1) < input.boundaries.len()
                 })
                 .map(|(i, _)| i)
                 .max_by_key(|&i| {
@@ -537,6 +578,7 @@ impl Reader {
             ReaderVersion::Lexical => b"AXSR0001",
             ReaderVersion::Contextual => b"AXSR0002",
             ReaderVersion::Anchored => b"AXSR0003",
+            ReaderVersion::Extended => b"AXSR0004",
         }
         .to_vec();
         for &v in &self.weights {
@@ -552,6 +594,7 @@ impl Reader {
             b"AXSR0001" => ReaderVersion::Lexical,
             b"AXSR0002" => ReaderVersion::Contextual,
             b"AXSR0003" => ReaderVersion::Anchored,
+            b"AXSR0004" => ReaderVersion::Extended,
             _ => return Err(Failure::Invalid),
         };
         let weights: Vec<_> = b[8..]
@@ -570,6 +613,27 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn extended_spans_cross_sentences_and_roundtrip() {
+        let q = "What happened after unloading?";
+        let answer = "A caixa chegou. Depois a equipe encontrou uma etiqueta azul sob a alça";
+        let text = format!("Antes disso fez frio. {answer}. Nada mais aconteceu.");
+        assert!(
+            !Reader::anchored()
+                .learn(q, "", &text, Some(answer))
+                .unwrap()
+        );
+        let mut reader = Reader::extended();
+        for _ in 0..40 {
+            assert!(reader.learn(q, "", &text, Some(answer)).unwrap());
+        }
+        let artifact = reader.checkpoint();
+        assert!(artifact.starts_with(b"AXSR0004"));
+        let restored = Reader::restore(&artifact).unwrap();
+        let proposal = restored.propose(q, "", &text).unwrap().unwrap();
+        assert_eq!(proposal.text, answer);
+        assert_eq!(&text[proposal.start..proposal.end], answer);
+    }
     #[test]
     fn contextual_reader_respects_sentence_boundaries() {
         let mut r = Reader::contextual();

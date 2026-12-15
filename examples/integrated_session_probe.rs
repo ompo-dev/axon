@@ -114,6 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => None,
     };
     let contextual = std::env::var("AXON_CONTEXTUAL_MEMORY").as_deref() == Ok("1");
+    let scoped_cache = std::env::var("AXON_SCOPED_RETRIEVAL_CACHE").as_deref() == Ok("1");
     let open = |m| -> Result<_, Box<dyn std::error::Error>> {
         let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope)
             .map_err(|_| "session")?
@@ -129,6 +130,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if contextual {
             s = s.with_contextual_memory();
+        }
+        if scoped_cache {
+            s = s.with_scoped_retrieval_cache();
         }
         if arbitration {
             s = s.with_evidence_arbitration();

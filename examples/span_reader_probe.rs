@@ -26,7 +26,11 @@ enum Command {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().collect();
     if args.len() != 2
-        && !(args.len() == 3 && matches!(args[2].as_str(), "--contextual" | "--anchored"))
+        && !(args.len() == 3
+            && matches!(
+                args[2].as_str(),
+                "--contextual" | "--anchored" | "--extended"
+            ))
     {
         return Err("checkpoint path".into());
     }
@@ -36,6 +40,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Err("budget".into());
         }
         Reader::restore(&fs::read(path)?).map_err(|_| "invalid reader")?
+    } else if args.get(2).is_some_and(|s| s == "--extended") {
+        Reader::extended()
     } else if args.get(2).is_some_and(|s| s == "--anchored") {
         Reader::anchored()
     } else if args.len() == 3 {

@@ -68,7 +68,7 @@ pub struct GraphMemory {
 pub enum Matches {
     Unsupported,
     Absent,
-    Conflict,
+    Conflict(Vec<(String, Option<String>)>),
     Reports(Vec<(String, GraphBinding)>),
 }
 impl GraphMemory {
@@ -162,7 +162,7 @@ impl GraphMemory {
             return Ok(Matches::Absent);
         };
         let mut matches = Vec::new();
-        let mut answer: Option<String> = None;
+        let mut answer: Option<(&str, String)> = None;
         // Identical parsed graphs imply exactly the same binding, including
         // original token positions. Cache only during this query; revisions
         // cannot leave stale bindings and each provenance record is retained.
@@ -185,13 +185,21 @@ impl GraphMemory {
             let b = match binding {
                 BindingResult::Unique(b) => b,
                 BindingResult::Absent => continue,
-                BindingResult::Ambiguous => return Ok(Matches::Conflict),
+                BindingResult::Ambiguous => {
+                    return Ok(Matches::Conflict(vec![(id.clone(), None)]));
+                }
             };
             {
-                if answer.as_ref().is_some_and(|v| *v != b.lemma) {
-                    return Ok(Matches::Conflict);
+                if let Some((first_id, first_value)) = &answer {
+                    if *first_value != b.lemma {
+                        return Ok(Matches::Conflict(vec![
+                            (first_id.to_string(), Some(first_value.clone())),
+                            (id.clone(), Some(b.lemma)),
+                        ]));
+                    }
+                } else {
+                    answer = Some((id, b.lemma.clone()));
                 }
-                answer = Some(b.lemma.clone());
                 if matches.len() < k {
                     matches.push((id.clone(), b));
                 }

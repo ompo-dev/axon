@@ -52,6 +52,11 @@ def main():
     def kind(name, reason=None):
         return lambda r: r['kind'] == name and (reason is None or r.get('reason') == reason)
 
+    def conflict(reason, expected):
+        return lambda r: kind('clarification', reason)(r) and {
+            tuple(choice['observations']): choice['value'] for choice in r['choices']
+        } == expected
+
     def span(turn, text):
         def matches(response):
             if response['kind'] != 'span_candidate':
@@ -71,7 +76,8 @@ def main():
         q = 'Acme is based in [mask]'
         p.observe('a', 'Acme is based in Porto Alegre.', speaker='alice')
         p.observe('b', 'Acme is based in Recife.', speaker='bob')
-        check('frame conflict beyond top one', p.ask(q, k=1), kind('clarification', 'conflicting_evidence'))
+        check('frame conflict beyond top one', p.ask(q, k=1),
+              conflict('conflicting_evidence', {('a',): 'porto alegre', ('b',): 'recife'}))
         check('frame author isolation', p.ask(q, speaker='alice', k=1),
               lambda r: r['kind'] == 'reported' and r['reports'][0][0] == 'porto alegre')
         check('frame historical cutoff', p.q('ask_at', cutoff='a', scope=1, speaker='', question=q, k=1),
@@ -85,7 +91,8 @@ def main():
         q = 'What did Evelyn like ?'
         p.observe('c', 'Evelyn liked the clock .', speaker='alice')
         p.observe('d', 'Evelyn liked the cake .', speaker='bob')
-        check('graph conflict beyond top one', p.ask(q, k=1), kind('clarification', 'conflicting_evidence'))
+        check('graph conflict beyond top one', p.ask(q, k=1),
+              conflict('conflicting_evidence', {('c',): 'clock', ('d',): 'cake'}))
         check('graph still wins on anchored evidence', p.ask(q, speaker='bob', k=1),
               lambda r: r['kind'] == 'graph_reported' and r['value'] == 'cake')
         assert p.q('reset')['ok']
@@ -93,7 +100,8 @@ def main():
         p.observe('foreign', 'The station code is 333.', speaker='bob')
         p.observe('other', 'The station code is 444.', session=2, speaker='alice')
         check('byte provenance and strict author filter', p.ask(question, speaker='alice'), span('portuguese', '720'))
-        check('conflicting span requires clarification', p.ask(question), kind('clarification', 'competing_spans'))
+        check('conflicting span requires clarification', p.ask(question),
+              conflict('competing_spans', {('portuguese',): '720', ('foreign',): '333'}))
         check('different scope', p.ask(question, scope=2, speaker='alice'), span('other', '444'))
         check('unspecified author cannot access filtered scope', p.ask(question, speaker='charlie'), kind('unknown'))
         before = p.q('snapshot')

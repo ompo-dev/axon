@@ -11,6 +11,7 @@ independente, mas nao inicia M2.
 Referencia funcional documentada: v20 (consolidacao lexical e arquivos no M1); M0 v17 validado no escopo prospectivo v2.
 Estado: visao atual, inventario do prototipo, historia e plano de pesquisa.
 A secao 14.139 registra arbitragem de evidencias, QuAC e investigacao entre contextos.
+A secao 14.140 registra leitura de trechos longos, esclarecimento com fontes, reutilizacao de indices e auditoria M1.
 Este e o documento canonico do projeto. README e ui/README sao apenas entradas.
 Base v8 preservada; a secao 14.7 e planejamento; 14.8/14.9/14.10 registram entregas delimitadas.
 Secao 14.11 preserva a proposta; 14.12 registra a primeira entrega e seus limites.
@@ -15690,6 +15691,127 @@ Recibos SHA256 sob `.axon-memory/`.
 - `m1-relative-session-arbitration-round/integrated.json` `2e01f3adc4eede44bda110c0b0be26a8f81642e7ca41d6785ea4e2afed79a07f`
 - `m1-integrated-frontier-full-qa.log` `70a3e55f8a826e86a97c919bbb549a26045631be08099eec427cf0439b2208dc`
 
+
+### 14.140 M1 — leitura, alternativas e auditoria do contrato (2026-12-15)
+
+Na sessão integrada, esclarecimentos por conflito agora carregam os valores
+concorrentes e os identificadores das observações que os sustentam. A
+ambiguidade interna de um grafo retém a fonte com valor indeterminado.
+Os filtros de escopo e autor continuam valendo antes da coleta das fontes.
+As 15 verificações de arbitragem incluem as alternativas de quadro, grafo e
+leitor, com conflitos fora de top-1, correção, retração e restauração.
+
+O modo `AXON_SCOPED_RETRIEVAL_CACHE=1` reutiliza até quatro índices de
+evidências com seus caminhos de acesso, por escopo e autor. O limite é de
+quantidade de índices. O índice global e os do escopo alterado são
+invalidados em mutações, e a vista menos recente é descartada na quinta
+inserção. O snapshot permanece no formato anterior. O modo padrão conserva
+uma vista. Em três rodadas alternadas de 256 consultas em quatro escopos,
+os 768 rankings coincidiram. As construções caíram de 256 a 4 em cada
+rodada. A mediana das medianas caiu de 5.389 µs para 55 µs nessa carga.
+O conjunto de trabalho mediano passou de 16.982.016 a 18.300.928 bytes.
+O teste exercitou a quinta vista, revisão e retração sem evidência obsoleta.
+
+#### Leitura nativa em textos de artigos reservados
+
+`AXSR0004` preserva o tamanho de 131.080 bytes e aprende a pontuar até
+48 tokens atravessando até duas fronteiras de sentença. Mantém posições
+UTF-8 da observação. O controle `AXSR0003` admite até 12 tokens na mesma
+sentença. O ensaio treinou ambos por três épocas nos mesmos 28.561
+exemplos de 1.024 artigos QuAC. Outros 96 títulos de treino forneceram
+3.026 exemplos para escolher a margem pelo produto do F1 em respondíveis
+pela taxa de recusa correta. A reserva tinha 128 perguntas de títulos
+separados do treino, da calibração e dos usados na rodada 14.139.
+Dois turnos anteriores de perguntas, sem respostas anteriores, entram
+como contexto. A desduplicação é por título e texto normalizados.
+O conjunto fornece respostas humanas com múltiplas referências.
+[QuAC v0.2](https://quac.ai/)
+
+| Modelo | Exatas, 128 | F1, 128 | Exatas, 64 respondíveis | F1, 64 respondíveis | Recusas corretas |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Leitor curto, mesmo treino | 29 | 0,2717 | 0 | 0,0902 | 29 |
+| Leitor estendido | 30 | 0,2942 | 2 | 0,1509 | 28 |
+| Sentença literal | 3 | 0,1444 | 3 | 0,2887 | 0 |
+| Sempre recusar | 64 | 0,5000 | 0 | 0 | 64 |
+
+O leitor estendido aceitou 27.888 exemplos por época, contra 12.803 no
+curto. Aceitação mede se a supervisão cabe no modelo. A sessão integrada
+reproduziu as 128 saídas e passou 256 consultas de isolamento por escopo
+ou autor. A seleção literal segue mais forte nas perguntas respondíveis.
+O modelo V4 permanece experimental.
+
+No recorte pareado de 32 perguntas, com 16 respondíveis, o AXON V4 e o
+Qwen3-0.6B Q8_0 acertaram 9 cada. O F1 foi 0,3133 no AXON e 0,4326 no
+Qwen. Entre as respondíveis, as exatas foram 2 e 0, respectivamente.
+Entre as sem resposta, as recusas corretas foram 7 e 9. Em 4.000 réplicas
+bootstrap agrupadas por artigo, o IC95% da diferença AXON menos Qwen em
+F1 ficou entre −0,303 e +0,066. O ganho do V4 frente ao controle curto
+nas 128 perguntas teve IC95% de −0,058 a +0,105. As latências Qwen
+foram coletadas em paralelo com outros processos e ficam fora de uma
+alegação de desempenho.
+
+#### Ensaio de assimilação de subespaço
+
+O experimento usa as ativações finais já congeladas do Qwen nas frases
+SICK de aquisição para escolher os 64 eixos previsíveis pelas features
+nativas. A regressão ridge seleciona os autovetores de
+`Yᵀ X (Xᵀ X + λ I)⁻¹ Xᵀ Y` e exporta no mesmo formato AXCT de
+131.120 bytes. O probe Rust avalia os artefatos sem executar o professor.
+[Regressão de posto reduzido](https://www.sciencedirect.com/science/article/pii/0047259X75900421)
+
+No STS15 congelado, foram excluídos 640 pares com frases já vistas em
+SICK, STS12 ou STS-B de validação. Nos 2.360 restantes, Spearman foi
+0,5425 para o subespaço previsível, 0,5434 para o anterior e 0,6514 para
+o controle lexical. O método perdeu para os controles. A distribuição
+MTEB do STS15 informa licença desconhecida. A campanha registra hashes e
+métricas e trata o conjunto como diagnóstico externo.
+[STS15, revisão ae8e1ec](https://huggingface.co/datasets/mteb/sts15-sts/tree/ae8e1ecbd3b3bcf5c1c8fd798290033715d98b93)
+
+#### Auditoria do M1
+
+`scripts/verify-m1.py` lê o contrato original, reconta cada caso e retorna
+código 1 se qualquer gate obrigatório falhar ou carecer de evidência.
+O verificador exige o mesmo conjunto de IDs da reserva e dos controles,
+compara estruturas exatas, calcula cobertura e piso por família e confere
+efeitos observados com a autorização congelada por caso. O plano de avaliação
+e a revisão são vinculados por SHA256. A auditoria distingue a recontagem
+automática da revisão de proveniência, independência e cobertura do escopo.
+Um placar QuAC mede leitura em contexto. O contrato de linguagem também
+exige intenção, estrutura e contrastes e possui limiares próprios.
+
+Cada gate de casos usa `freeze.json`, `inputs.json`, `expected.json`,
+`candidate.json` e `predictions.json` em uma pasta com seu identificador.
+Entradas e referências compartilham IDs; a entrada tem `family` e
+`payload`. O manifesto congela contrato, revisão, fontes, licenças e hashes
+das entradas, referências e candidato. A predição aponta para o manifesto
+e contém as saídas por caso e por controle. O gate de engenharia usa
+`receipt.json` e os logs completos, focados, de Clippy e de build mínimo.
+
+No Windows, passaram 846 testes em 110 suítes, com 25 ignorados e zero
+falhas. Clippy com `-D warnings`, build mínimo e os três testes focados
+do leitor passaram. A regressão da sessão preservou as 7.999 respostas,
+as 7.776 verificações de revisão e os 4.208 rankings anteriores.
+Os testes exercitaram o cálculo aprendido que usa dados e contexto
+privado, unidades incompatíveis, autorização e nascimento separado da
+semente. São evidências de engenharia e retenção nos controles exercitados.
+Os recortes desta rodada ainda deixam em aberto os gates de linguagem
+externa, contrastes, demonstração fundamentada, contexto, segurança e
+retenção/portabilidade integrais.
+
+Recibos SHA256 sob `.axon-memory/`.
+
+- `m1-clarification-provenance-v1/results.json` `e46c7132901b9dcb54dd4a8f99b953c3516f15e3283ba94864a9fc3a128af2cf`
+- `m1-retrieval-cache-final-v1.json` `315804ab497a0ed7bb4b43f97a88ff60409a89d7b6dadf95370d3c70846b434a`
+- `m1-quac-transfer-v1/inputs.json` `1fad2a84760b41dc3ad4eae39633ccfe1ffaf96a3573961a3c9ca8df5c17560e`
+- `m1-quac-transfer-v1/native.json` `bc2b80d6d7fc02c8cfbdcbe4fde561902994b0e4d277bd719ef8730473afc63f`
+- `m1-quac-session-v2.json` `33c773eb1233ab129fd14047658c6246a298fdbca498929e0e825877b7ea9339`
+- `m1-quac-transfer-v1/results.json` `ec94c95f1aaf5877f12c263b9a9f0c3a893948baa24bf73acada8dac89d4cadb`
+- `m1-quac-transfer-v1/confidence.json` `91ade59300a8b8b5f1c22ab48c2f02e269175047e66165723943f6192b879c30`
+- `m1-predictable-subspace-v1/results.json` `82204a9fc0ae536d360487661e13f52cb7304e406d5ee590b26ae55a90eddf4f`
+- `m1-end-to-end-focused.log` `2e29db1b57e81ba081a4610f1d737b668ec15334f44a21371011159553b489fd`
+- `m1-end-to-end-clippy.log` `0f2b4c360808d48f3349999881faf58e596d2cdfe0626044a3643ebe49e8bca5`
+- `m1-end-to-end-minimal.log` `9d892c5778d0c975f64a671e66ea5a753502353da3addd1dfdf3825225e406a2`
+- `m1-end-to-end-full.log` `318ea7b72e2d42aed38a0ff8684bf645dd9a80cc8323e48d332d07f62855faba`
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

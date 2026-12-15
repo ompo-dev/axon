@@ -13,6 +13,31 @@ use crate::{
     cognitive_span_reader::{Proposal, Reader},
 };
 use serde::Serialize;
+use std::collections::VecDeque;
+
+const MAX_RETRIEVAL_VIEWS: usize = 4;
+
+struct RetrievalView<'a> {
+    scope: u32,
+    author: String,
+    index: EvidenceIndex<'a>,
+    paths: Pathways,
+}
+
+#[derive(Clone, Serialize)]
+pub struct ClarificationChoice {
+    pub value: Option<String>,
+    pub observations: Vec<String>,
+}
+
+impl ClarificationChoice {
+    fn observed(observation: &str, value: Option<String>) -> Self {
+        Self {
+            value,
+            observations: vec![observation.to_owned()],
+        }
+    }
+}
 
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -43,11 +68,36 @@ pub enum Response {
     Clarification {
         scope: u32,
         reason: &'static str,
+        choices: Vec<ClarificationChoice>,
     },
     Unknown {
         scope: u32,
         reason: &'static str,
     },
+}
+
+impl Response {
+    fn clarification_choice(&self) -> Option<ClarificationChoice> {
+        let (value, observations) = match self {
+            Self::GraphReported { value, reports, .. } => {
+                (value, reports.iter().map(|(t, _)| t.id.clone()).collect())
+            }
+            Self::Reported { reports, .. } => (
+                &reports.first()?.0,
+                reports.iter().map(|(_, t)| t.id.clone()).collect(),
+            ),
+            Self::Derived {
+                value,
+                observations,
+                ..
+            } => (value, observations.clone()),
+            _ => return None,
+        };
+        Some(ClarificationChoice {
+            value: Some(value.clone()),
+            observations,
+        })
+    }
 }
 
 pub struct IntegratedSession<'a> {
@@ -59,11 +109,11 @@ pub struct IntegratedSession<'a> {
     reasoning_scope: u32,
     reasoning: RelationalSession<'a>,
     sound: bool,
-    cache: Option<(u32, String, EvidenceIndex<'a>)>,
+    cache: VecDeque<RetrievalView<'a>>,
+    cache_capacity: usize,
     builds: u64,
     replays: u64,
     path_mode: PathMode,
-    paths: Pathways,
     frames: Option<&'a FrameBank>,
     contextual: bool,
     graphs: Option<(&'a GraphBank, GraphMemory)>,
@@ -92,11 +142,11 @@ impl<'a> IntegratedSession<'a> {
             reasoning_scope,
             reasoning: program.session(grammar),
             sound: true,
-            cache: None,
+            cache: VecDeque::new(),
+            cache_capacity: 1,
             builds: 0,
             replays: 0,
             path_mode: PathMode::Off,
-            paths: Pathways::default(),
             frames: None,
             contextual: false,
             graphs: None,
@@ -128,14 +178,8 @@ impl<'a> IntegratedSession<'a> {
         self.replays = self.replays.saturating_add(1);
     }
     fn invalidate(&mut self, scope: u32) {
-        if self
-            .cache
-            .as_ref()
-            .is_some_and(|(s, _, _)| *s == scope || *s == 0)
-        {
-            self.cache = None;
-            self.paths = Pathways::new(self.path_mode);
-        }
+        self.cache
+            .retain(|view| view.scope != scope && view.scope != 0);
     }
     pub fn observe(&mut self, turn: Turn) -> Result<(), Failure> {
         let scope = turn.session;
@@ -188,11 +232,15 @@ impl<'a> IntegratedSession<'a> {
     }
     pub fn with_paths(mut self, mode: PathMode) -> Self {
         self.path_mode = mode;
-        self.paths = Pathways::new(mode);
+        for view in &mut self.cache {
+            view.paths = Pathways::new(mode);
+        }
         self
     }
     pub fn path_stats(&self) -> PathStats {
-        self.paths.stats()
+        self.cache
+            .back()
+            .map_or_else(PathStats::default, |v| v.paths.stats())
     }
     pub fn with_frames(mut self, frames: &'a FrameBank) -> Self {
         self.frames = Some(frames);
@@ -236,8 +284,11 @@ impl<'a> IntegratedSession<'a> {
     }
     pub fn with_contextual_memory(mut self) -> Self {
         self.contextual = true;
-        self.cache = None;
-        self.paths = Pathways::new(self.path_mode);
+        self.cache.clear();
+        self
+    }
+    pub fn with_scoped_retrieval_cache(mut self) -> Self {
+        self.cache_capacity = MAX_RETRIEVAL_VIEWS;
         self
     }
     pub fn with_evidence_arbitration(mut self) -> Self {
@@ -344,12 +395,16 @@ impl<'a> IntegratedSession<'a> {
                 if span.margin <= min_margin {
                     continue;
                 }
-                if let Some((_, candidate)) = &best
+                if let Some((first, candidate)) = &best
                     && candidate.text != span.text
                 {
                     return Ok(Response::Clarification {
                         scope,
                         reason: "competing_spans",
+                        choices: vec![
+                            ClarificationChoice::observed(&first.id, Some(candidate.text.clone())),
+                            ClarificationChoice::observed(&turn.id, Some(span.text)),
+                        ],
                     });
                 }
                 if best
@@ -402,22 +457,36 @@ impl<'a> IntegratedSession<'a> {
             let next = match response {
                 Response::GraphReported { value, .. } | Response::Derived { value, .. } => value,
                 Response::Reported { reports, .. } => &reports[0].0,
-                Response::Clarification { .. }
-                | Response::Unknown {
-                    reason: "conflicting_graph_reports" | "ambiguous_projection",
+                Response::Clarification { choices, .. } => {
+                    return Ok(Some(Response::Clarification {
+                        scope,
+                        reason: "conflicting_evidence",
+                        choices: choices.clone(),
+                    }));
+                }
+                Response::Unknown {
+                    reason: "ambiguous_projection",
                     ..
                 } => {
                     return Ok(Some(Response::Clarification {
                         scope,
                         reason: "conflicting_evidence",
+                        choices: Vec::new(),
                     }));
                 }
                 _ => continue,
             };
             if value.is_some_and(|v: &String| v != next) {
+                let choices = selected
+                    .and_then(|previous: usize| candidates[previous].as_ref())
+                    .into_iter()
+                    .chain(std::iter::once(response))
+                    .filter_map(Response::clarification_choice)
+                    .collect();
                 return Ok(Some(Response::Clarification {
                     scope,
                     reason: "competing_interpretations",
+                    choices,
                 }));
             }
             value = Some(next);
@@ -479,7 +548,7 @@ impl<'a> IntegratedSession<'a> {
         let Some(query) = frames.report_query(question)? else {
             return Ok(None);
         };
-        let mut reports = Vec::new();
+        let mut reports: Vec<(String, Turn)> = Vec::new();
         for turn in self.memory.turns().iter().filter(|t| {
             (scope == 0 || t.session == scope)
                 && (!self.arbitration || speaker.is_empty() || t.speaker == speaker)
@@ -488,10 +557,20 @@ impl<'a> IntegratedSession<'a> {
                 break;
             }
             if let Some(value) = query.extract(&turn.text) {
-                if self.arbitration && reports.first().is_some_and(|(v, _)| *v != value) {
+                if self.arbitration
+                    && let Some((first_value, first_turn)) = reports.first()
+                    && *first_value != value
+                {
                     return Ok(Some(Response::Clarification {
                         scope,
                         reason: "conflicting_reports",
+                        choices: vec![
+                            ClarificationChoice::observed(
+                                &first_turn.id,
+                                Some(first_value.clone()),
+                            ),
+                            ClarificationChoice::observed(&turn.id, Some(value)),
+                        ],
                     }));
                 }
                 if reports.len() < k {
@@ -525,10 +604,21 @@ impl<'a> IntegratedSession<'a> {
                         reason: "no_graph_report",
                     }));
                 }
-                Matches::Conflict => {
-                    return Ok(Some(Response::Unknown {
-                        scope,
-                        reason: "conflicting_graph_reports",
+                Matches::Conflict(options) => {
+                    return Ok(Some(if self.arbitration {
+                        Response::Clarification {
+                            scope,
+                            reason: "conflicting_graph_reports",
+                            choices: options
+                                .into_iter()
+                                .map(|(id, value)| ClarificationChoice::observed(&id, value))
+                                .collect(),
+                        }
+                    } else {
+                        Response::Unknown {
+                            scope,
+                            reason: "conflicting_graph_reports",
+                        }
                     }));
                 }
                 Matches::Reports(bindings) => {
@@ -563,11 +653,14 @@ impl<'a> IntegratedSession<'a> {
         // Only the requested scope is indexed, including its own IDF.
         // A retrieved message is evidence, never a synthesized answer.
         let author = if self.arbitration { speaker } else { "" };
-        if self
+        let selected = self
             .cache
-            .as_ref()
-            .is_none_or(|(s, a, _)| *s != scope || a != author)
-        {
+            .iter()
+            .position(|v| v.scope == scope && v.author == author);
+        if let Some(position) = selected {
+            let view = self.cache.remove(position).expect("found retrieval view");
+            self.cache.push_back(view);
+        } else {
             let view = if !author.is_empty() {
                 self.memory.scoped_to(scope, author)
             } else if scope != 0 {
@@ -575,16 +668,20 @@ impl<'a> IntegratedSession<'a> {
             } else {
                 self.memory.clone()
             };
-            self.cache = Some((
+            if self.cache.len() == self.cache_capacity {
+                self.cache.pop_front();
+            }
+            self.cache.push_back(RetrievalView {
                 scope,
-                author.to_owned(),
-                EvidenceIndex::owned(view, self.tissue, self.contextual),
-            ));
-            self.paths = Pathways::new(self.path_mode);
+                author: author.to_owned(),
+                index: EvidenceIndex::owned(view, self.tissue, self.contextual),
+                paths: Pathways::new(self.path_mode),
+            });
             self.builds = self.builds.saturating_add(1);
         }
-        let index = &self.cache.as_ref().unwrap().2;
-        let ids = self
+        let view = self.cache.back_mut().expect("selected retrieval view");
+        let index = &view.index;
+        let ids = view
             .paths
             .resolve(speaker, question, k, || index.rank(speaker, question, k))?;
         let turns = ids
