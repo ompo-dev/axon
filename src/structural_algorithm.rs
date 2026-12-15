@@ -11,6 +11,15 @@ pub use search::{Example, Policy, SearchBudget, SearchReceipt, learn};
 mod polynomial;
 pub use polynomial::{Representation, learn_polynomial};
 
+#[path = "algorithm_matrix.rs"]
+pub mod matrix;
+
+#[path = "algorithm_tensor_geometry.rs"]
+pub mod tensor_geometry;
+
+#[path = "algorithm_wire_geometry.rs"]
+pub mod wire_geometry;
+
 pub(crate) fn learn_represented(
     examples: &[Example],
     libraries: &[Vec<Program>],

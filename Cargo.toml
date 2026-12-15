@@ -306,3 +306,8 @@ required-features = ["text-workflows"]
 name = "axon-uic-nursery-lab"
 path = "src/bin/axon_uic_nursery_lab.rs"
 required-features = ["text-workflows"]
+
+[[example]]
+name = "matrix_certificate_probe"
+path = "examples/matrix_certificate_probe.rs"
+required-features = ["curriculum"]

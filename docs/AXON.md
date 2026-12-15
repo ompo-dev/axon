@@ -17006,6 +17006,132 @@ Validação da mudança em Windows com 330 testes de biblioteca e 27
 contratos aprovados. Clippy com curriculum e all-targets, compilação
 sem recursos opcionais e formatação dos arquivos Rust alterados passaram.
 
+### 14.151 M1 — geometria aritmética de tensores e restrições locais (2026-12-15)
+
+A [edição de 11 de dezembro de Arithmetic tensor geometry](https://github.com/openai/math/tree/main/preprints/Arithmetic-tensor-geometry-December-11-2026)
+define o custo de um índice de dimensão d compartilhado nos pontos I
+como o semiperímetro do fecho convexo de I multiplicado por log2(d).
+Um segmento custa seu comprimento por bit, e os custos de índices
+independentes somam. O preprint estuda uma família assintótica de
+aproximações por somas subexponenciais de restrições de redes de fios.
+Suas hipóteses incluem uma malha de coeficientes diádicos, divisibilidade
+por potências de dois para uma parcela do erro e erro de Frobenius
+relativo tendendo a zero para a outra. Com essas hipóteses, algum
+somando tem custo de pelo menos n·w(Y) − o(n). A derivação liga-se
+à [geometria do espectro assintótico](https://www.alphaxiv.org/abs/2612.openai-euclidean-geometry-in-the-asymptotic-spectrum-of-tensors)
+e ao [teorema de comparação adélica](https://github.com/openai/math/tree/main/preprints/Adelic-comparison-for-tensors-and-Hodge-filtrations-December-11-2026).
+
+O AXON implementou o funcional para posições inteiras no plano e
+a obstrução para restrições lineares locais exatas, por monotonicidade
+do custo de produtos de diagonais. O fecho convexo usa orientação
+inteira larga. As raízes quadradas e os logaritmos têm extremos
+arredondados para fora por operações inteiras. O verificador compara
+o limite inferior do alvo ao limite superior da fonte. Um intervalo
+sobreposto dá resultado inconclusivo. As estimativas em f64 servem para
+exibição. As cotas usam denominador 2^49 e saem no recibo como inteiros
+decimais. O ensaio valida aplicações finitas do funcional. A prova
+assintótica do preprint e a construção de aproximações adélicas estão
+fora da validação executada.
+
+A aplicação reproduz a configuração do paper para o tensor de
+multiplicação matricial, com os três fatores nos vértices (0,0),
+(3,0), (0,4) e três índices independentes de cardinalidade 256.
+O custo original é 96 bits·distância. Copiar o índice da aresta de
+comprimento 3 ao terceiro vértice aumenta o semiperímetro desse
+índice de 3 para 6 e o custo total para 120. O verificador devolveu
+`obstructed` para a restrição local exata. Esse custo geométrico é uma
+cota no modelo de rede estudado, distinta de latência de hardware.
+
+#### Comparativo pareado
+
+Os 60 casos sintéticos novos foram congelados com oráculos fechados.
+Houve 12 casos por família. Os dois Qwen receberam os mesmos pontos,
+cardinalidades, fórmula e alternativas, com gramática de uma letra,
+temperatura zero, quatro threads CPU e fase de raciocínio desativada
+no llama.cpp b13335. O AXON recebeu os termos estruturados equivalentes
+e calculou o custo ou encontrou a obstrução. As latências incluem
+as interfaces locais respectivas.
+
+| Teste | AXON | Qwen3-0.6B Q8_0 | Qwen3.5-0.8B Q8_0 |
+| --- | ---: | ---: | ---: |
+| Segmento | 12/12 | 3/12 | 3/12 |
+| Triângulo | 12/12 | 3/12 | 1/12 |
+| Polígono | 12/12 | 1/12 | 3/12 |
+| Índices independentes | 12/12 | 2/12 | 3/12 |
+| Restrição linear local | 12/12 | 7/12 | 6/12 |
+| Total | 60/60 | 16/60 | 16/60 |
+
+Manifesto local `.axon-memory/m1-arithmetic-geometry-v1/manifest.json`,
+SHA256 `1dce3a123388b02703b3c682a48bd54965e6f29cef169b7d18cd8deb244ea9bc`.
+O auditor usa d igual a potência de dois e lados com comprimentos
+inteiros nos casos pareados. Um controle separado mede a inclusão de
+raízes e logaritmos gerais nos intervalos. Este diagnóstico compara
+aritmética geométrica em uma tarefa estruturada. O aceite do M1
+continua exigindo seus próprios ensaios independentes.
+
+#### Verificação numérica e geometria de multiplicação
+
+| Medida pareada | AXON | Qwen3-0.6B Q8_0 | Qwen3.5-0.8B Q8_0 |
+| --- | ---: | ---: | ---: |
+| Mediana de latência por consulta | 0,0298 ms | 289,1036 ms | 662,2688 ms |
+
+No controle das cotas diádicas, as 256 referências de 80 dígitos
+decimais ficaram dentro dos intervalos. A maior largura nessa
+amostra foi 0,08027 bits·distância. A prova da inclusão usa
+`isqrt` de um inteiro escalado para cada comprimento e extração de
+dígitos de log2 por quadratura com arredondamento para fora. Um
+teste deliberadamente idêntico, com distância irracional e
+cardinalidade três, produz duas cotas sobrepostas e resultado
+inconclusivo. Os 60 recibos nativos em
+`.axon-memory/m1-arithmetic-geometry-v1-dyadic/native.json` têm
+SHA256 `5bbdd520ad7253aa7bab6d08fab48444974a7f469e5b774607bca33d4c1aff4b`.
+Os registros dos Qwen têm SHA256
+`8ba44ccc0f4776319f988db5f3cb0df3babd92eb737a890c659e9c69586a943e` e
+`2be218b10527ffd3bde6827e298ea73e3c32a5ed79d8cec0f54b64e1383d231b`.
+
+A camada bilinear representa o tensor de multiplicação por
+coeficientes formais. Cada termo proposto deve coincidir com a
+identidade coeficiente por coeficiente antes de ganhar um executor.
+Quando falha, o motor retorna a primeira coordenada testemunha.
+A inspiração é o uso de decomposições verificáveis no
+[AlphaTensor](https://www.nature.com/articles/s41586-022-05172-4).
+A disciplina de conferir o artefato formal também aparece na
+[formalização de Fermat em Lean pela Anthropic](https://www.anthropic.com/research/formalizing-fermats-last-theorem).
+
+| Programa certificado | Corpo ou anel | Multiplicações do programa / produto direto | Oráculo independente |
+| --- | --- | ---: | ---: |
+| Strassen 2×2 | Inteiros | 7/8 | 256/256 |
+| Strassen composto 4×4 | Inteiros | 49/64 | 256/256 |
+| AlphaTensor 4×4 | F2 | 47/64 | 256/256 |
+
+A decomposição pública do AlphaTensor por
+[revisão 1949163](https://github.com/google-deepmind/alphatensor/tree/1949163da3bef7e3eb268a3ac015fd1c2dbfc767/algorithms)
+foi restaurada sem pickle para o tensor 4×4 e teve a terceira perna
+transposta conforme a convenção de índices da fonte. Ao tentar
+interpretar a mesma decomposição em inteiros, o AXON encontrou
+coeficiente 2 em vez de 0 na coordenada (0,0,2), que se anula em F2.
+O ganho em contagem de produtos veio com latência praticamente igual
+no adaptador local. Para o caso 4×4 em F2, 21,3 µs no produto direto
+e 21,4 µs no programa certificado.
+
+O primeiro [achatamento de Koszul](https://academic.oup.com/imrn/article/2018/15/4722/3061350)
+sobre uma projeção de três dimensões também está implementado. Nos
+quadrados 2, 3, 4 e 8, os limites inferiores de posto de fronteira
+em característica zero obtidos por pivôs não nulos módulo 65521 foram,
+respectivamente, 6, 14, 24 e 96. Os achatamentos ordinários deram
+4, 9, 16 e 64. A aritmética em F2 dá 6, 12, 24 e 96 para a mesma
+projeção. O ensaio usa um oráculo de posto derivado do comutador de
+uma diagonal com uma permutação cíclica. Essas cotas de tamanho
+finito têm escopo próprio. O `9/4` do preprint é um expoente
+assintótico e tem [formalização publicada para circuitos sem divisão](https://github.com/openai/math/blob/main/lean/docs/107.md).
+
+Relatório da camada bilinear, intervalos e layout em
+`.axon-memory/m1-matrix-certificates-v2.json`, SHA256
+`f240ebf57f280d35f1c70abe01efb9d0ea57bd5e19202378734a6a6e99d9f90d`.
+Entradas executáveis no exemplo `matrix_certificate_probe`, feature
+`curriculum`. Auditores em `scripts/audit-m1-arithmetic-tensor-geometry.py`
+e `scripts/audit-m1-matrix-certificates.py`.
+
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias
 
