@@ -7,6 +7,7 @@ use axon_uic::{
     cognitive_relational_tissue::Tissue,
     cognitive_semantic_frames::FrameBank,
     cognitive_semantic_graph::{GraphBank, MAX_BYTES},
+    cognitive_span_reader::Reader,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -39,6 +40,8 @@ enum Command {
         scope: u32,
         speaker: String,
         question: String,
+        #[serde(default)]
+        history: String,
         k: usize,
     },
     AskAt {
@@ -46,6 +49,14 @@ enum Command {
         scope: u32,
         speaker: String,
         question: String,
+        k: usize,
+    },
+    AskTraced {
+        scope: u32,
+        speaker: String,
+        question: String,
+        #[serde(default)]
+        history: String,
         k: usize,
     },
     Snapshot,
@@ -102,22 +113,40 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ),
         Err(_) => None,
     };
-    let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope)
-        .map_err(|_| "session")?
-        .with_paths(mode);
-    if let Some(f) = &frames {
-        s = s.with_frames(f);
-    }
-    if let Some(g) = &graphs {
-        s = s.with_graphs(g);
-    }
-    if let Some(r) = &realizer {
-        s = s.with_realizer(r);
-    }
+    let arbitration = std::env::var("AXON_EVIDENCE_ARBITRATION").as_deref() == Ok("1");
+    let reader = match std::env::var("AXON_SPAN_READER_PATH") {
+        Ok(path) => Some((
+            Reader::restore(&read(&path, 1024 * 1024)?).map_err(|_| "span reader")?,
+            std::env::var("AXON_SPAN_MIN_MARGIN")?.parse::<i32>()?,
+        )),
+        Err(_) => None,
+    };
     let contextual = std::env::var("AXON_CONTEXTUAL_MEMORY").as_deref() == Ok("1");
-    if contextual {
-        s = s.with_contextual_memory();
-    }
+    let open = |m| -> Result<_, Box<dyn std::error::Error>> {
+        let mut s = IntegratedSession::new(m, &t, &g, &p, Some(&j), scope)
+            .map_err(|_| "session")?
+            .with_paths(mode);
+        if let Some(f) = &frames {
+            s = s.with_frames(f);
+        }
+        if let Some(g) = &graphs {
+            s = s.with_graphs(g);
+        }
+        if let Some(r) = &realizer {
+            s = s.with_realizer(r);
+        }
+        if contextual {
+            s = s.with_contextual_memory();
+        }
+        if arbitration {
+            s = s.with_evidence_arbitration();
+        }
+        if let Some((reader, margin)) = &reader {
+            s = s.with_reader(reader, *margin);
+        }
+        Ok(s)
+    };
+    let mut s = open(m)?;
     let stdin = io::stdin();
     let mut r = stdin.lock();
     let mut line = String::new();
@@ -141,8 +170,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 scope,
                 speaker,
                 question,
+                history,
                 k,
-            }) => match s.ask(scope, &speaker, &question, k) {
+            }) => match s.ask_with_history(scope, &speaker, &question, &history, k) {
                 Ok(v) => serde_json::to_value(v)?,
                 Err(_) => json!({"error":"query rejected"}),
             },
@@ -153,6 +183,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 question,
                 k,
             }) => match s.ask_at(&cutoff, scope, &speaker, &question, k) {
+                Ok(v) => serde_json::to_value(v)?,
+                Err(_) => json!({"error":"query rejected"}),
+            },
+            Ok(Command::AskTraced {
+                scope,
+                speaker,
+                question,
+                history,
+                k,
+            }) => match s.ask_traced(scope, &speaker, &question, &history, k) {
                 Ok(v) => serde_json::to_value(v)?,
                 Err(_) => json!({"error":"query rejected"}),
             },
@@ -173,21 +213,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             Ok(Command::Reset) => {
-                s = IntegratedSession::new(DialogueMemory::default(), &t, &g, &p, Some(&j), scope)
-                    .map_err(|_| "reset")?
-                    .with_paths(mode);
-                if let Some(f) = &frames {
-                    s = s.with_frames(f);
-                }
-                if let Some(g) = &graphs {
-                    s = s.with_graphs(g);
-                }
-                if let Some(r) = &realizer {
-                    s = s.with_realizer(r);
-                }
-                if contextual {
-                    s = s.with_contextual_memory();
-                }
+                s = open(DialogueMemory::default())?;
                 json!({"ok":true})
             }
             Err(_) => json!({"error":"invalid command"}),

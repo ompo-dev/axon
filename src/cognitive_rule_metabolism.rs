@@ -3,7 +3,10 @@
 //! sustained prediction error. The hypothesis class and context IDs are
 //! supplied, not discovered. No gradient, replay corpus, or teacher model.
 use crate::cognitive_hierarchy::Failure;
-use std::collections::{BTreeMap, VecDeque};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    num::NonZeroU32,
+};
 
 const MAX_CONTEXTS: usize = 64;
 const WINDOW: usize = 64;
@@ -188,6 +191,13 @@ impl Cell {
         self.n = 0;
     }
 }
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Experiment {
+    pub context: u16,
+    pub input: u8,
+    pub cost: NonZeroU32,
+}
+
 pub struct Metabolism {
     policy: Policy,
     laws: Vec<Law>,
@@ -268,6 +278,43 @@ impl Metabolism {
             a.min(b)
         })
     }
+    /// Select a discriminating intervention across open contexts. The caller
+    /// supplies authorized offers and their costs, and provides any outcome later.
+    pub fn choose_experiment(
+        &mut self,
+        offers: &[Experiment],
+    ) -> Result<Option<Experiment>, Failure> {
+        if offers.len() > 256 {
+            return Err(Failure::Budget);
+        }
+        if !self.policy.bitset() {
+            return Ok(None);
+        }
+        // For equally weighted hypotheses the chance of separating two is
+        // proportional to a*b/(a+b)^2. Compare that ratio per cost exactly.
+        let cold = BitSpace::new();
+        let mut best: Option<(Experiment, u64, u64)> = None;
+        for &offer in offers {
+            let space = match self.cells.get(&offer.context) {
+                Some(c) if c.stable || c.validation.is_some() => continue,
+                Some(c) => c.bits.as_deref().ok_or(Failure::Invalid)?,
+                None if self.cells.len() >= MAX_CONTEXTS => continue,
+                None => &cold,
+            };
+            let (a, b) = space.votes(&self.truth[usize::from(offer.input)]);
+            self.stats.probe_word_checks = self.stats.probe_word_checks.saturating_add(5);
+            if a == 0 || b == 0 {
+                continue;
+            }
+            let numerator = u64::from(a * b);
+            let denominator = u64::from((a + b).pow(2)) * u64::from(offer.cost.get());
+            if best.is_none_or(|(_, n, d)| numerator * d > n * denominator) {
+                best = Some((offer, numerator, denominator));
+            }
+        }
+        Ok(best.map(|(offer, _, _)| offer))
+    }
+
     pub fn consolidated(&self, context: u16) -> bool {
         self.cells.get(&context).is_some_and(|c| c.stable)
     }

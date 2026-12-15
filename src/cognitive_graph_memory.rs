@@ -146,6 +146,19 @@ impl GraphMemory {
         question: &str,
         k: usize,
     ) -> Result<Matches, Failure> {
+        self.ask_with_witnesses(bank, scope, speaker, question, k, &mut Vec::new())
+    }
+    /// Preserve a minimal contradiction witness, even when it lies beyond k.
+    /// None denotes an ambiguous binding within a single observation.
+    pub(crate) fn ask_with_witnesses(
+        &mut self,
+        bank: &GraphBank,
+        scope: u32,
+        speaker: &str,
+        question: &str,
+        k: usize,
+        witnesses: &mut Vec<(String, Option<GraphBinding>)>,
+    ) -> Result<Matches, Failure> {
         let question = terminal(question, '?');
         let Some(q) = bank.parse(&question)? else {
             return Ok(Matches::Unsupported);
@@ -162,7 +175,7 @@ impl GraphMemory {
             return Ok(Matches::Absent);
         };
         let mut matches = Vec::new();
-        let mut answer: Option<String> = None;
+        let mut answer: Option<(String, GraphBinding)> = None;
         // Identical parsed graphs imply exactly the same binding, including
         // original token positions. Cache only during this query; revisions
         // cannot leave stale bindings and each provenance record is retained.
@@ -185,13 +198,21 @@ impl GraphMemory {
             let b = match binding {
                 BindingResult::Unique(b) => b,
                 BindingResult::Absent => continue,
-                BindingResult::Ambiguous => return Ok(Matches::Conflict),
-            };
-            {
-                if answer.as_ref().is_some_and(|v| *v != b.lemma) {
+                BindingResult::Ambiguous => {
+                    witnesses.push((id.clone(), None));
                     return Ok(Matches::Conflict);
                 }
-                answer = Some(b.lemma.clone());
+            };
+            {
+                if let Some((first_id, first)) = &answer {
+                    if first.lemma != b.lemma {
+                        witnesses.push((first_id.clone(), Some(first.clone())));
+                        witnesses.push((id.clone(), Some(b)));
+                        return Ok(Matches::Conflict);
+                    }
+                } else {
+                    answer = Some((id.clone(), b.clone()));
+                }
                 if matches.len() < k {
                     matches.push((id.clone(), b));
                 }

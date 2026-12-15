@@ -3,7 +3,7 @@
 use crate::{cognitive_hierarchy::Failure, cognitive_relational_tissue::Tissue};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 const MAX_TURNS: usize = 4096;
 const _: () = assert!(MAX_TURNS <= u16::MAX as usize);
 const MAX_BYTES: usize = 8 * 1024 * 1024;
@@ -24,7 +24,7 @@ pub struct DialogueMemory {
     version: u32,
     turns: Vec<Turn>,
     #[serde(skip)]
-    ids: BTreeSet<String>,
+    ids: BTreeMap<String, usize>,
     #[serde(skip)]
     raw_bytes: usize,
     #[serde(skip)]
@@ -44,7 +44,7 @@ impl Default for DialogueMemory {
         Self {
             version: 1,
             turns: Vec::new(),
-            ids: BTreeSet::new(),
+            ids: BTreeMap::new(),
             raw_bytes: 0,
             encoded_bytes: EMPTY_SNAPSHOT_BYTES,
             sizes: Vec::new(),
@@ -97,7 +97,7 @@ impl DialogueMemory {
             return Err(Failure::Budget);
         }
         if !valid_turn(&turn)
-            || self.ids.contains(&turn.id)
+            || self.ids.contains_key(&turn.id)
             || self.turns.last().is_some_and(|t| t.session > turn.session)
         {
             return Err(Failure::Invalid);
@@ -113,16 +113,12 @@ impl DialogueMemory {
         self.raw_bytes += raw;
         self.encoded_bytes = encoded;
         self.sizes.push(size);
-        self.ids.insert(turn.id.clone());
+        self.ids.insert(turn.id.clone(), self.turns.len());
         self.turns.push(turn);
         Ok(())
     }
     pub fn revise(&mut self, id: &str, text: String) -> Result<(), Failure> {
-        let i = self
-            .turns
-            .iter()
-            .position(|t| t.id == id)
-            .ok_or(Failure::Invalid)?;
+        let i = *self.ids.get(id).ok_or(Failure::Invalid)?;
         let mut revised = self.turns[i].clone();
         revised.text = text;
         if !valid_turn(&revised) {
@@ -143,14 +139,20 @@ impl DialogueMemory {
         Ok(())
     }
     pub fn retract(&mut self, id: &str) -> bool {
-        let Some(i) = self.turns.iter().position(|t| t.id == id) else {
+        let Some(i) = self.ids.remove(id) else {
             return false;
         };
         let old = self.turns.remove(i);
-        self.ids.remove(&old.id);
+        // Removing from the ordered vector shifts exactly this suffix.
+        for (position, t) in self.turns.iter().enumerate().skip(i) {
+            *self.ids.get_mut(&t.id).expect("indexed turn") = position;
+        }
         self.raw_bytes -= raw_size(&old);
         self.encoded_bytes -= self.sizes.remove(i) + usize::from(!self.turns.is_empty());
         true
+    }
+    pub(crate) fn turn(&self, id: &str) -> Option<&Turn> {
+        self.ids.get(id).map(|&i| &self.turns[i])
     }
     pub fn turns(&self) -> &[Turn] {
         &self.turns
@@ -422,29 +424,32 @@ impl DialogueMemory {
     /// Historical prefix of the currently corrected observation sequence.
     /// This is event order, not wall-clock time or an audit of past revisions.
     pub(crate) fn through(&self, id: &str) -> Option<Self> {
-        let end = self.turns.iter().position(|t| t.id == id)? + 1;
+        let end = self.ids.get(id)? + 1;
         let mut m = Self::default();
         for (t, &size) in self.turns[..end].iter().zip(&self.sizes[..end]) {
             m.raw_bytes += raw_size(t);
             m.encoded_bytes += size + usize::from(!m.turns.is_empty());
             m.sizes.push(size);
-            m.ids.insert(t.id.clone());
+            m.ids.insert(t.id.clone(), m.turns.len());
             m.turns.push(t.clone());
         }
         Some(m)
     }
     pub(crate) fn scoped(&self, session: u32) -> Self {
+        self.scoped_to(session, "")
+    }
+    pub(crate) fn scoped_to(&self, session: u32, speaker: &str) -> Self {
         let mut m = Self::default();
         for (t, &size) in self
             .turns
             .iter()
             .zip(&self.sizes)
-            .filter(|(t, _)| t.session == session)
+            .filter(|(t, _)| (session == 0 || t.session == session) && (speaker.is_empty() || t.speaker == speaker))
         {
             m.raw_bytes += raw_size(t);
             m.encoded_bytes += size + usize::from(!m.turns.is_empty());
             m.sizes.push(size);
-            m.ids.insert(t.id.clone());
+            m.ids.insert(t.id.clone(), m.turns.len());
             m.turns.push(t.clone());
         }
         m

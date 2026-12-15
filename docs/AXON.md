@@ -15566,6 +15566,108 @@ Recibos SHA256 disponíveis no diretório `.axon-memory/`.
 - `m1-recipient-package-energy-v1/energy.json` `d909919ff26dbed96564e1b3f8046da5be84902ebdd337543c085ca6f8f1b587`
 - `m1-frontier-full-qa-final-20261214.log` `4929d0badb00f799049a7998363e1846ab3becbefba0e8bdbad09f80c41fc909`
 
+### 14.139 M1 — arbitragem de evidências, leitura e investigação entre contextos (2026-12-14)
+
+A sessão integrada passa a oferecer arbitragem opt-in. Quadros, grafos e
+derivação consultam a mesma memória. A modalidade reconhecida sem evidência
+permite outra interpretação estruturada. Valores distintos geram
+`Clarification`. Os quadros examinam todos os relatos autorizados antes de
+aplicar top-k. Grafos e quadros respeitam o autor solicitado, e a derivação
+usa um estado composto por autores compatíveis com o filtro. O caminho
+anterior é o default e sua retenção é auditada separadamente.
+
+`AXON_EVIDENCE_ARBITRATION=1` ativa a arbitragem no probe.
+`AXON_SPAN_READER_PATH` e `AXON_SPAN_MIN_MARGIN` habilitam o leitor e
+aplicam o limiar ao candidato extrativo. Um `SpanCandidate` contém texto
+literal, intervalo em bytes e a observação que o sustenta. Até oito turnos
+recuperados são examinados. Candidatos com trechos diferentes geram
+esclarecimento. O histórico opcional de perguntas é uma entrada do leitor
+e fica fora do armazenamento de observações. O limiar pontua uma proposta,
+com a precisão medida na auditoria.
+
+`DialogueMemory` mantém o índice derivado de posições por identificador de
+turno. A manutenção acompanha anexação, retratação, restauração e visões
+filtradas. Revisão, busca de proveniência e localização de um corte histórico
+usam a posição indexada. O snapshot mantém o formato anterior. A retração
+atualiza as posições que mudaram. A medição de ganho isolado do novo índice
+fica pendente.
+
+`audit-m1-evidence-arbitration.py` passou 15 verificações de conflitos além
+de top-1, fonte, escopo, corte histórico, bytes UTF-8, correção, retração e
+restauração. O reteste integrado legado preservou 7.999/7.999 respostas,
+7.776/7.776 verificações após mudanças e os 4.208 rankings LoCoMo-Conv
+(1.559 com todas as evidências em top-5). São controles já consumidos.
+
+#### Leitura conversacional
+
+`AXSR0003` adiciona formas reduzidas de palavras, distância a âncoras e
+limites de sentença. O leitor conserva o teto de 131.080 bytes do artefato.
+O treino usa 256 histórias CoQA em três épocas e a calibração usa outras 64.
+Os dois leitores receberam o mesmo orçamento de dados. O checkpoint AXSR0003
+permanece experimental.
+
+No CoQA já consumido, 6.428 perguntas, V2/V3 obtiveram 330/404 respostas
+exatas e F1 0,1191/0,1323. No modo de utilidade, respostas erradas aumentaram
+de 4.839 para 5.300 enquanto emissões subiram de 5.151 para 5.698.
+
+Amostra externa QuAC v0.2, 64 perguntas respondíveis e 64 sem resposta
+majoritária, com até quatro itens por artigo em cada estrato e escolha por
+hash. Excluídos títulos coincidentes com SQuAD em português e passagens com
+igualdade normalizada às histórias CoQA. Todos recebem as duas perguntas
+anteriores, sem as respostas anteriores. O placar usa F1 e exatidão contra
+múltiplas referências, com a recusa normalizada como `unknown`. O QuAC
+segue o protocolo de amostragem desta campanha. [QuAC](https://quac.ai/)
+
+| QuAC, 128 perguntas | Exatas | F1 | Exatas dentre 64 respondíveis | Recusas corretas |
+| --- | ---: | ---: | ---: | ---: |
+| AXON V2 | 13 | 0,1508 | 0 | 13 |
+| AXON V3 | 10 | 0,1348 | 1 | 9 |
+
+#### Investigação e digestão
+
+`Metabolism::choose_experiment` seleciona uma intervenção autorizada
+entre contextos por `a*b/((a+b)^2*custo)`, usando contagens das
+hipóteses nos dois resultados possíveis. Exclui contextos estáveis ou em
+validação, ofertas sem separação e contextos que excederiam a capacidade.
+O host fornece as escolhas e custos e só devolve o resultado depois da
+seleção. O ensaio usa as mesmas 128 sementes, seis contextos por mundo,
+custos de 1 a 6 e uma corrente passiva comum aos três controles.
+
+| Ruído | Rodízio | Menor custo | Informação por custo | Custo rodízio / informação por custo |
+| --- | ---: | ---: | ---: | ---: |
+| 0% | 710/768 | 715/768 | 768/768 | 24.399 / 20.095 |
+| 2% | 680/768 | 694/768 | 763/768 | 24.481 / 21.143 |
+| 5% | 606/768 | 655/768 | 743/768 | 24.546 / 22.712 |
+
+Verificação exaustiva com 256 entradas por lei. O planejador levou
+30–34 ms por condição, contra 16–17 ms do rodízio, e gastou menos unidades
+de intervenção em todos os casos. O custo definido no simulador e o tempo de
+CPU medem coisas diferentes. O ensaio se limita a contextos e classe
+booleana previamente fornecidos.
+
+`audit-m1-contextual-contrast.py` usa as ativações Qwen já congeladas de
+1.536 frases SICK de treino para preservar diferenças locais entre frases
+próximas. O treino recebe diferenças de vetores do professor em adição às
+representações individuais. O controle usa pares aleatórios, mesma cota e
+mesmo formato AXCT. Inferência pelo probe Rust com artefatos de 131.120 bytes.
+Spearman aluno/professor em SICK passou de 0,74680 a 0,75288 (aleatório
+0,74941). No STS12 já consumido, 2.547 pares, Spearman com o gold passou de
+0,36542 a 0,37591 (aleatório 0,37437, lexical direto 0,40994).
+O extrator permanece experimental. A tarefa mede transferência parcial de
+geometria contextual.
+
+M1 segue aberto sob `evals/protocols/m1-completion-v1.json`. A reserva externa
+expôs a falha em leitura de respostas abertas. Conversação livre, integração
+com tarefas de dados em linguagem de novos autores, digestão funcional
+integral e autonomia geral seguem como objetivos distintos.
+
+Recibos SHA256 sob `.axon-memory/`.
+
+- `m1-evidence-arbitration-final/results.json` `cf610a476604d350b27150a987a1a6a159ee6b62b08711f24bcdbb95746aae99`
+- `m1-reader-frontier-v2/manifest.json` `f60e53c2eca47d12b94c00b7a8ecf97b74c72f789d73fd4ba4b45ff95a81cd9c`
+- `m1-multi-context-experiments-v1.jsonl` `e6996b3fb57a43f5017d93b329daa44f0b3eb8c46a70623166344261415ab8fd`
+- `m1-contextual-contrast-v1/results.json` `d7d9505db40382471a9780fe264a79c61db6b05f419c33cef085f20f0373706f`
+
 ### 14.140 M1 — plano P0: reservas externas, alinhamento e seleção de caminhos (2026-12-14)
 
 O plano estratégico entregue pelo usuário em 14/12 passa a orientar a
@@ -15691,6 +15793,156 @@ não sobrescrever recibos. A campanha de retenção reutilizou
 `audit-m1-entailment.py` (`load`, `Process`, `infer`) apontando ROOT e
 TISSUE para os artefatos anteriores; comparou TEST+HANS com campaign.json
 anterior sem alterar checkpoints.
+
+### 14.141 M1 — integração de hipóteses, adaptação entre domínios e retenção (2026-12-14)
+
+Continuação do plano P0/P1. Base bf8c571 na branch isolada
+`research/axon-p0-semantic-reserve-20261214`. Importados os sete arquivos
+Rust e três scripts da rodada anterior ainda local (a09e1a4, seção14.139),
+sem alterar o worktree de origem. A importação integra arbitragem opt-in,
+índice de posições, leitor AXSR0003, escolha de intervenção entre contextos
+e a auditoria de transferência contextual. A documentação 14.139 e seus
+recibos históricos ficam preservados, distinguindo reexecução desta rodada
+de resultados importados. O contrato original M1 permanece byte-idêntico
+(SHA256 46f64ac925b77f4bc3a7ef7e25bdac0d3fd0a3748dc555721fcb9df1dfbb3cb7).
+
+#### Hipóteses explícitas e proveniência compartilhada
+
+`IntegratedSession::ask_traced`/`AskTraced` usa o mesmo fluxo de resolução
+da pergunta normal, exclusivamente com arbitragem ativa. Registra as rotas
+efetivamente avaliadas (grafo, quadro, derivação, recuperação e leitor),
+estado da proposta, valor e IDs das observações. Sem segunda inferência
+para fabricar explicação. O registro é local à consulta, não é memória
+autoritativa e não concede autoridade para executar ferramentas.
+`GraphMemory::ask_with_witnesses` conserva até dois testemunhos de
+divergência mesmo além de top-k, ou a fonte da ambiguidade interna.
+Quadros e spans também preservam as duas alternativas conflitantes.
+Não equivale a listar todas as interpretações possíveis; os IDs da
+derivação representam o contexto utilizado, não prova causal mínima.
+Leitor continua proposta extrativa, não resposta certificada.
+Política legada e formato de snapshot mantidos.
+
+Reexecução `audit-m1-evidence-arbitration.py`: 24/24 verificações, 15
+controles anteriores e nove novas verificações da trilha, incluindo
+conflitos além de k=1, isolamento de autor/escopo, correção, restauração,
+retração e igualdade da resposta traçada com a resposta normal. Consultar
+não altera o snapshot raw. A arbitragem permanece opt-in; não afirma
+integração de todo o `CognitiveCycle` episódico nem paralelismo simultâneo
+de todos os especialistas.
+
+#### Aprendizagem de seleção por feedback
+
+`RelationCouncil` em `cognitive_entailment.rs`, `ExpertTracker` em
+`cognitive_pathways.rs`: mantém especialistas congelados Lexical/Ordered/
+Aligned e escolhe um por previsão. A hipótese selecionada é emitida antes
+de receber o rótulo. Feedback do host, ligado ao ticket pendente, avalia
+as duas rotas restantes e ajusta somente os pesos de seleção. Não há
+mudança dos pesos dos três especialistas nem rotulação autônoma de fatos.
+Uma consulta pendente por vez, rejeição de ticket errado/duplicado e
+snapshot durante pendência. AXRC0001 (385B) mantém contadores, pesos,
+modo e identidades FNV64 dos três artefatos; restauração rejeita modelos
+ou modo incompatíveis. FNV não é autenticação, snapshot não é WAL.
+O tracker global e os dez estratos locais usam fixed-share (prior
+[0,1;0,1;0,8], multiplicador 0,75 para erros, mistura uniforme 1%).
+Estratos derivados de Jaccard/multiconjunto e dois finais de interrogação;
+fallback global antes de oito eventos locais. Seleção argmax determinista,
+inspirada em [Herbster e Warmuth](https://doi.org/10.1023/A:1007424614876),
+sem reivindicar garantia teórica do algoritmo aleatorizado original.
+
+`evals/protocols/m1-adaptive-council-v1.json` fixa a corrente de seis
+blocos PAWS/MRPC/QQP duas vezes,512 pares por bloco, sem reuso de pares.
+PAWS/MRPC já consumidos, QQP validation GLUE rev
+bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c,40430 linhas,40418 após exclusão
+por sobreposição normalizada/duplicidade de pares;1024 selecionadas por
+hash com orçamento de entrada e sem repetição de sentença na amostra.
+QQP não foi usado no fit dos especialistas. É teste prequential com
+feedback após cada previsão, não reserva zero-shot após a primeira
+observação. Pesos congelados conforme manifesto anterior. Resultados:
+
+| Bloco | Lexical | Ordered | Aligned | Maioria | Global | Contextual |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PAWS 1 | 233 | 350 | 392 | 349 | 392 | 392 |
+| MRPC 1 | 354 | 325 | 337 | 350 | 348 | 343 |
+| QQP 1 | 349 | 348 | 310 | 343 | 355 | 346 |
+| PAWS 2 | 222 | 339 | 402 | 333 | 397 | 400 |
+| MRPC 2 | 360 | 318 | 319 | 354 | 349 | 347 |
+| QQP 2 | 302 | 329 | 306 | 321 | 323 | 323 |
+| Total / 3072 | 1820 | 2009 | 2066 | 2050 | 2164 | 2151 |
+
+Global70,44% vs melhor fixo Aligned67,25%: +98 acertos; oráculo
+retrospectivo de melhor rota por bloco2186 (não deployável). Contextual
+70,02%,13 acertos abaixo do global. Apenas QQP: global678/1024,
+Ordered677/1024, diferença de um caso; não generalização certificada.
+Retorno ao PAWS: global397/512 vs aligned402/512, contexto400/512.
+Não implica retenção integral de competências nem solução de mudança de
+domínio. Tracker só aprende preferência entre rotas existentes. Medianas
+IPC global51,2us previsão e51,55us feedback; contextual53,9/48,8us;
+feedback cobra as duas avaliações adicionais, nenhuma comparação de
+custo completo com Qwen. Dois runs contínuos e dois runs com reinício
+a cada256 feedbacks:6144/6144 registros de previsão/feedback idênticos,
+24 restaurações, snapshots finais byte-idênticos por modo. Controles de
+ticket e estado passaram. Não atinge o gate semântico95%; sem promoção
+automática ao caminho de respostas abertas.
+
+#### Investigação ativa e avaliação de leitura
+
+Reteste do planejador entre contextos importado (mesmos dados consumidos,
+128 mundos x6 contextos por condição). Rodízio vs informação/custo:
+710/768->768/768 leis exatas sem ruído,680->763 com2%,606->743 com5%.
+Custo de intervenção24399->20095,24481->21143,24546->22712; o tempo
+de CPU aumenta (aprox16ms->32ms), não confundir orçamento simulado
+com energia. Reexecução não é nova reserva.
+
+Verificado o recibo completo anterior `m1-reader-frontier-matched-v1`
+no worktree de origem:160 respostas reais do Qwen,32 CoQA e128 QuAC,
+iguais às registradas em results.json. QuAC128: AXON V2 13 exatas/F1
+0,15084; V3 10/F1 0,13483; Qwen41/F1 0,40937. Nos64 casos respondíveis,
+V2 0 exatas,V3 1,Qwen1; F1 0,09855/0,12903/0,17571; nas64 impossíveis,
+13/9/40 respostas exatas. Mediana IPC V2 1195,45us,V3 1405,85us,
+Qwen5796927,8us; qualidade diferente, sem speedup equivalente.
+CoQA32 mesmo protocolo: V2 0/F1 0,14052,V3 1/F1 0,15476,Qwen0/F1
+0,10506; não substituir comparações históricas com outro prompt.
+Recusa total em QuAC balanceado produz64 exatas/F1 0,5 mas zero
+respostas úteis nos respondíveis. Leitura ainda insuficiente. Recibo
+parcial `m1-reader-frontier-v2/qwen-raw.jsonl` de18 linhas não foi
+usado como avaliação completa. Nesta rodada não houve novo forward do
+professor, nem nova digestão além da integração dos experimentos anteriores.
+
+#### Engenharia e retenção
+
+323 testes de biblioteca all-features aprovados,0 falhas,25 ignorados;
+Clippy -D warnings lib e probes integrated_session/relation_council/
+rule_metabolism/span_reader, check mínimo e build release dos quatro.
+Primeiro build corrigiu inferência de tipo e avisos chunks_exact;
+reteste final da biblioteca passou. Dois retestes integrados legados:
+7999/7999 raciocínios,7776/7776 revisões,4208/4208 rankings LoCoMo
+com todas as evidências top5 em1559. Snapshot544B idêntico ao anterior.
+Último run mediana IPC raciocínio0,1925ms/retrieval0,1287ms. A suíte
+integral de integração/portabilidade e energia não foi executada nesta
+rodada. M1 aberto, M2 não iniciado. P0.02/P0.03/P1.09/P1.10 avançam
+com mecanismos e evidências delimitados; P0.04/P0.05/P0.06/P0.07/P0.08
+e demais gates permanecem sem aprovação integral. A branch consolida
+as duas frentes sem alterar master ou a árvore suja de origem.
+
+Recibos SHA256 no worktree desta entrega `.axon-memory/`:
+- `m1-integrated-hypotheses-v1/results.json` f2d0b973c3fb81dc7a369bdc6d1a7aea0eb89a5a6bdd876df275f0c566f60e2d;
+- `m1-paws-alignment-v1/adaptive-council-v1/stream.json` 820eba658fe4e86d0615f342e0d07ef44cc83280ec3e02dea2f0d11ad2d3ec07;
+- `m1-paws-alignment-v1/adaptive-council-v1/results.json` b8e4d29e908ca0b5060ddabdd59214ec7d35900f5bd00423d029b6aca972c249;
+- `m1-paws-alignment-v1/adaptive-council-v1/global.axrc` 2c204283d79be73b74f96747377067381d86fe4317848f350ae8b5e8ac42bc2d;
+- `m1-paws-alignment-v1/adaptive-council-v1/contextual.axrc` fc51fe4d912a9d6090972a798a06eb6f52dad2cdff6d5b45af05a61eed975711;
+- `m1-integrated-multi-context-v1.jsonl` 2f1a9d992d899adb571c7968da057199eded6376a6edc0ec3ac07af8387ea9a9;
+- `m1-integrated-legacy-retention-v2.jsonl` 3f9325d971f504abd2feaa7f61cf22ac15fb279aab40f3969ea65d320e39c257.
+
+Recibos anteriores verificados no worktree de origem (não duplicados):
+- `m1-reader-frontier-matched-v1/manifest.json` 1ed2a01401b3bd4b31d44ba0998484c54b4ca383981f62ea5111915e6e566aea;
+- `m1-reader-frontier-matched-v1/results.json` 8c987598e7a2146aa1cbf9792b40292dae62dd29d72490b4b2517a64f9f1d3ea;
+- `m1-reader-frontier-matched-v1/qwen-raw.jsonl` 1117e8050e4a87cbb05bf30d3a3c3ee1397543f1123168d98fc3f9a013b319d9.
+
+Reproduzir conselho com release/curriculum `relation_council_probe` e
+`audit-m1-adaptive-council.py` após artefatos e manifesto PAWS/MRPC.
+Arbitragem e retenção usam os corpora/tissue/grammar preservados no
+worktree original, executáveis release da branch consolidada e novos
+diretórios de saída; nunca sobrescrever os recibos anteriores.
 
 <a id="pesquisa"></a>
 ## 15. Pesquisa E Referencias

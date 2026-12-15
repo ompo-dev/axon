@@ -180,6 +180,11 @@ path = "examples/entailment_probe.rs"
 required-features = ["curriculum"]
 
 [[example]]
+name = "relation_council_probe"
+path = "examples/relation_council_probe.rs"
+required-features = ["curriculum"]
+
+[[example]]
 name = "semantic_graph_probe"
 path = "examples/semantic_graph_probe.rs"
 required-features = ["curriculum"]

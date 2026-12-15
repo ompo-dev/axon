@@ -1,5 +1,5 @@
-use axon_uic::cognitive_rule_metabolism::{Metabolism, Policy};
-use std::time::Instant;
+use axon_uic::cognitive_rule_metabolism::{Experiment, Metabolism, Policy};
+use std::{num::NonZeroU32, time::Instant};
 
 // Independent environment: choose essential binary functions and vary their
 // supports. The learner sees only context, input and noisy outcome.
@@ -147,6 +147,11 @@ fn run(seed: u64, noise: u64, policy: Policy) -> ResultRow {
     out
 }
 fn main() {
+    if std::env::args().any(|a| a == "--multi-context") {
+        multi_context();
+        return;
+    }
+
     let fresh = std::env::args().any(|a| a == "--fresh");
     for noise in [0, 2, 5] {
         for policy in [
@@ -207,6 +212,93 @@ fn main() {
     active_test();
     unsupported_test();
 }
+fn multi_context() {
+    const COSTS: [u32; 6] = [1, 1, 2, 3, 4, 6];
+    const BUDGET: u32 = 192;
+    for noise in [0, 2, 5] {
+        for policy in ["round-robin", "cheapest", "information-per-cost"] {
+            let mut exact = [0; 6];
+            let mut coverage = 0usize;
+            let mut correct = 0usize;
+            let mut spent = 0u32;
+            let mut observations = 0u32;
+            let mut checks = 0u64;
+            let start = Instant::now();
+            for world in 0..128 {
+                let mut rng = Rng(784_272_919 + world * 147_047);
+                let laws = std::array::from_fn::<_, 6, _>(|_| WorldLaw::draw(&mut rng));
+                let mut m = Metabolism::new(Policy::Frontier);
+                let mut budget = BUDGET;
+                for step in 0..BUDGET as usize {
+                    let pool = std::array::from_fn::<_, 6, _>(|context| {
+                        std::array::from_fn::<_, 12, _>(|_| Experiment {
+                            context: context as u16,
+                            input: rng.next() as u8,
+                            cost: NonZeroU32::new(COSTS[context]).unwrap(),
+                        })
+                    });
+                    let flipped = rng.below(100) < noise;
+                    let offer = match policy {
+                        "information-per-cost" => {
+                            let offers: Vec<_> = pool
+                                .into_iter()
+                                .flatten()
+                                .filter(|o| o.cost.get() <= budget)
+                                .collect();
+                            m.choose_experiment(&offers).unwrap()
+                        }
+                        "cheapest" => pool
+                            .iter()
+                            .map(|p| p[0])
+                            .filter(|o| o.cost.get() <= budget && !m.consolidated(o.context))
+                            .min_by_key(|o| {
+                                (o.cost.get(), (o.context as usize + 6 - step % 6) % 6)
+                            }),
+                        _ => (0..6)
+                            .map(|i| pool[(i + step) % 6][0])
+                            .find(|o| o.cost.get() <= budget && !m.consolidated(o.context)),
+                    };
+                    if let Some(o) = offer {
+                        budget -= o.cost.get();
+                        m.observe(
+                            o.context,
+                            o.input,
+                            laws[o.context as usize].value(o.input) ^ flipped,
+                        )
+                        .unwrap();
+                        observations += 1;
+                    }
+                    // Every arm receives the same passive stream. This also
+                    // gives a pending trial independent validation observations.
+                    if step % 12 == 11 {
+                        for (context, law) in laws.iter().enumerate() {
+                            let x = rng.next() as u8;
+                            m.observe(context as u16, x, law.value(x) ^ (rng.below(100) < noise))
+                                .unwrap();
+                        }
+                    }
+                }
+                spent += BUDGET - budget;
+                checks += m.stats().probe_word_checks;
+                for (context, law) in laws.iter().enumerate() {
+                    let mut n = 0;
+                    for x in 0..=255 {
+                        let prediction = m.predict(context as u16, x);
+                        coverage += usize::from(prediction.is_some());
+                        n += usize::from(prediction == Some(law.value(x)));
+                    }
+                    correct += n;
+                    exact[context] += usize::from(n == 256);
+                }
+            }
+            println!(
+                "{{\"noise\":{noise},\"policy\":\"{policy}\",\"worlds\":128,\"budget_per_world\":{BUDGET},\"spent\":{spent},\"active_observations\":{observations},\"passive_observations\":12288,\"exact_by_context\":{exact:?},\"covered\":{coverage},\"correct\":{correct},\"probe_word_checks\":{checks},\"ms\":{}}}",
+                start.elapsed().as_secs_f64() * 1000.
+            );
+        }
+    }
+}
+
 fn active_test() {
     // A separate pool of laws; active and random receive the same offers
     // and independent-of-choice noise draws. No hidden labels in selection.
