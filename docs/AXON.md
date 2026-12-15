@@ -23,6 +23,9 @@ A seção 14.147 registra esclarecimento de referências e as avaliações exter
 A seção 14.148 registra seleção com fontes, limites da combinação de leitores e transferência de negação.
 
 
+A seção 14.149 registra o ensaio pareado com Qwen3.5-0.8B e a energia na carga relacional.
+
+
 Este e o documento canonico do projeto. README e ui/README sao apenas entradas.
 Base v8 preservada; a secao 14.7 e planejamento; 14.8/14.9/14.10 registram entregas delimitadas.
 Secao 14.11 preserva a proposta; 14.12 registra a primeira entrega e seus limites.
@@ -16769,6 +16772,75 @@ O controle majoritário continua acima dos três. O segundo ensaio muda
 formato e demonstrações em conjunto, portanto não isola suas contribuições.
 Relatório .axon-memory/m1-nan-qwen-few-shot-v1/report.json, SHA256
 4ec72b88b0a5f1e2d5e902f28f24bc64216bf6c4fcc82c9da54c0ced2912debc.
+
+
+
+### 14.149 M1 — comparação com Qwen3.5 compacto (2026-12-15)
+
+AXON no 82750bd comparado com Qwen3-0.6B Q8_0 e Qwen3.5-0.8B
+Q8_0 no mesmo Windows. Os Qwen usaram llama.cpp b13335, quatro threads
+para processamento e geração, temperatura zero, gramática restrita e
+saída sem fase de raciocínio. SHA256 do arquivo Qwen3.5-0.8B-Q8_0.gguf
+49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30,
+conversão ggml-org na revisão 1c0b5292de5ccd62235595d1557c0d70d46c3d9d.
+
+O auditor congelou 104 casos e os prompts antes da medição.
+A negação usou amostragem estratificada de NaN-NLI, com 12 pares
+por classe e três demonstrações de SICK TRAIN nos prompts dos Qwen.
+As 24 relações de bAbI vieram da campanha anterior, com duas
+demonstrações por família para os Qwen. O esclarecimento usou
+24 casos sintéticos novos e decisões equivalentes, com chamadas
+estruturadas no AXON e descrição em texto para os Qwen.
+Os 20 turnos CSV reutilizaram os pedidos reformulados de ensaio
+anterior. As saídas do AXON vieram dos recibos nativos preservados.
+A latência de CSV só foi medida nos Qwen.
+
+| Frente | AXON | Qwen3-0.6B | Qwen3.5-0.8B | Mediana AXON / Qwen3 / Qwen3.5 |
+| --- | ---: | ---: | ---: | --- |
+| Negação | 14/36 | 11/36 | 16/36 | 0,045 / 155,93 / 548,82 ms |
+| Raciocínio relacional | 24/24 | 4/24 | 4/24 | 0,355 / 315,02 / 635,55 ms |
+| Esclarecimento | 24/24 | 15/24 | 15/24 | 0,151 / 220,66 / 466,56 ms |
+| Aritmética sobre CSV | 20/20 | 2/20 | 0/20 | indisponível / 372,25 / 981,09 ms |
+
+Em esclarecimento, os dois Qwen empataram com perfis diferentes. Para
+ambiguidade sem seleção, seleção de fonte e revisão, o Qwen3 fez
+7/8, 7/8 e 1/8. O Qwen3.5 fez 0/8, 7/8 e 8/8. O AXON fez
+8/8 nas três condições, aplicando o contrato explícito da sessão.
+Em negação, o Qwen3.5 classificou 11 dos 12 pares neutros como
+contradição. Somente três pares foram acertados simultaneamente pelo
+AXON e pelo Qwen3.5 nessa amostra; 13 foram acertados apenas pelo
+Qwen3.5 e 11 apenas pelo AXON. Os ensaios têm histórico de treino e
+interfaces diferentes. Estas medidas não estabelecem superioridade geral.
+
+Relatório .axon-memory/m1-qwen-current-v1/report.json, SHA256
+c3cfd11a52af4e8019f9a16cb3ca56eb30cb6b5693f2190b1b3307baeac25d0c.
+Fonte da conversão e licença do modelo:
+https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF
+e https://huggingface.co/Qwen/Qwen3.5-0.8B.
+
+
+
+#### Energia na carga relacional
+
+Três blocos em ordem alternada, com motores aquecidos. O AXON executou
+48 repetições dos mesmos 24 pedidos por bloco. Cada Qwen executou uma
+passagem por bloco. Os blocos AXON reconstruíram cada história e
+acertaram 1152/1152 respostas. Cada bloco Qwen acertou 4/24. O contador
+Intel RAPL registra o pacote da CPU, com atividade de fundo. As durações
+dos blocos diferem, e o ensaio não estima joules absolutos.
+
+| Motor | Mediana de unidades do contador por consulta | Mediana de consultas por segundo |
+| --- | ---: | ---: |
+| AXON | 5354091 | 1166,65 |
+| Qwen3-0.6B Q8_0 | 5648422083 | 3,14 |
+| Qwen3.5-0.8B Q8_0 | 12077409769 | 1,49 |
+
+Neste cenário, a mediana do contador por consulta do Qwen3.5 foi cerca de
+2256 vezes o do AXON, e o AXON processou cerca de 783 vezes mais
+consultas por segundo. Relatório .axon-memory/m1-qwen-current-energy-v1/report.json,
+SHA256 b857f07ff7968c3a80df5822deec34d05f07ed92c7173d6997834e8124f819dd.
+Esta rodada acrescenta os auditores. O motor e os critérios formais
+permanecem na revisão avaliada. O M1 segue em 3/7.
 
 
 
