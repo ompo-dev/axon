@@ -1,5 +1,6 @@
 //! Experimental learned relation proposals, not certified logical entailment.
 //! Explicit order, alignment and polarity features; no external inference.
+use crate::cognitive_pathways::ExpertTracker;
 use crate::{cognitive_angular_tissue::AngularTissue, cognitive_hierarchy::Failure};
 use std::collections::BTreeSet;
 const N: usize = 4096;
@@ -9,6 +10,7 @@ pub enum Mode {
     Lexical,
     Ordered,
     Angular,
+    Aligned,
 }
 impl Mode {
     fn id(self) -> u8 {
@@ -16,6 +18,7 @@ impl Mode {
             Self::Lexical => 0,
             Self::Ordered => 1,
             Self::Angular => 2,
+            Self::Aligned => 3,
         }
     }
 }
@@ -250,12 +253,301 @@ fn features(
             (40, r * jac),
         ]);
     }
+    if mode == Mode::Aligned {
+        alignment(&p, &h, &mut f);
+    }
     Ok(f)
+}
+
+/// Align only unambiguous token identities, then distinguish coherent
+/// movement of a block from changes to the relative order of its anchors.
+/// Repeated tokens are deliberately not given an arbitrary correspondence.
+fn alignment(p: &[String], h: &[String], f: &mut Features) {
+    use std::collections::BTreeMap;
+    fn positions(words: &[String]) -> BTreeMap<&str, Option<usize>> {
+        let mut out = BTreeMap::new();
+        for (i, w) in words.iter().enumerate() {
+            out.entry(w.as_str())
+                .and_modify(|v| *v = None)
+                .or_insert(Some(i));
+        }
+        out
+    }
+    let left = positions(p);
+    let right = positions(h);
+    let mut pairs: Vec<_> = left
+        .iter()
+        .filter_map(|(w, i)| Some(((*i)?, (*right.get(w)?)?)))
+        .collect();
+    pairs.sort_unstable();
+    let n = pairs.len();
+    if n == 0 {
+        return;
+    }
+    let mut ranks: Vec<_> = (0..n).collect();
+    ranks.sort_unstable_by_key(|&i| pairs[i].1);
+    let mut inverse = vec![0; n];
+    for (rank, &i) in ranks.iter().enumerate() {
+        inverse[i] = rank;
+    }
+    let mut inversions = 0;
+    let mut far = 0;
+    let mut moved = 0;
+    let mut max_shift = 0;
+    let mut shift = 0;
+    let mut runs = 1;
+    let mut local = 0;
+    let mut context = 0;
+    for (i, &(x, y)) in pairs.iter().enumerate() {
+        let d = i.abs_diff(inverse[i]);
+        moved += usize::from(d > 0);
+        max_shift = max_shift.max(d);
+        shift += d;
+        if i > 0 && inverse[i] != inverse[i - 1] + 1 {
+            runs += 1;
+        }
+        if i > 0 && x == pairs[i - 1].0 + 1 && y == pairs[i - 1].1 + 1 {
+            local += 1;
+        }
+        let prev = x.checked_sub(1).and_then(|j| p.get(j));
+        let next = p.get(x + 1);
+        let prev_h = y.checked_sub(1).and_then(|j| h.get(j));
+        let next_h = h.get(y + 1);
+        context += usize::from(prev == prev_h) + usize::from(next == next_h);
+        if d > 0 {
+            // Learn which surrounding contexts tend to admit movement. No
+            // fixed semantic verdict is assigned to an inversion.
+            for (prefix, w) in [("move-prev", prev), ("move-next", next)] {
+                if let Some(w) = w {
+                    f.push((hash(prefix, w), 0.25));
+                }
+            }
+            f.push((hash("move-token", &p[x]), 0.25));
+        }
+        for j in i + 1..n {
+            if inverse[i] > inverse[j] {
+                inversions += 1;
+                far += usize::from(j - i > 2);
+            }
+        }
+    }
+    let denom = n.saturating_mul(n.saturating_sub(1)) / 2;
+    let inv = ratio(inversions, denom);
+    let mov = ratio(moved, n);
+    let mean = ratio(shift, n * n);
+    f.extend([
+        (41, ratio(n, p.len())),
+        (42, ratio(n, h.len())),
+        (43, inv),
+        (44, mov),
+        (45, mean),
+        (46, ratio(max_shift, n)),
+        (47, ratio(runs, n)),
+        (48, ratio(local, n.saturating_sub(1))),
+        (49, ratio(context, 2 * n)),
+        (50, ratio(far, denom)),
+        (51, inv * mov),
+        (52, mean * mov),
+        (53, f32::from(inversions == 0)),
+        (54, f32::from(moved == 2)),
+        (55, f32::from(moved > 2)),
+        (56, f32::from(n == p.len() && n == h.len())),
+    ]);
 }
 
 pub struct Learner {
     mode: Mode,
     weights: Vec<[f32; 3]>,
+}
+
+/// Three independent acquired equivalence specialists. The prediction uses
+/// one route; explicit feedback evaluates the two other routes and updates
+/// only selection weights. Specialist checkpoints remain unchanged.
+pub struct RelationCouncil<'a> {
+    models: [&'a Learner; 3],
+    tracker: ExpertTracker,
+    identities: [u64; 3],
+    pending: Option<Pending>,
+}
+struct Pending {
+    ticket: u64,
+    bucket: usize,
+    route: usize,
+    label: Option<u8>,
+    premise: String,
+    hypothesis: String,
+}
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct CouncilPrediction {
+    pub ticket: u64,
+    pub route: usize,
+    pub bucket: usize,
+    pub label: Option<u8>,
+    pub confidence: Option<f32>,
+    pub weights: [f64; 3],
+}
+#[derive(serde::Serialize, Debug, PartialEq)]
+pub struct CouncilFeedback {
+    pub predictions: [Option<u8>; 3],
+    pub correct: [bool; 3],
+}
+impl<'a> RelationCouncil<'a> {
+    pub fn new(models: [&'a Learner; 3], contextual: bool) -> Result<Self, Failure> {
+        if models
+            .iter()
+            .map(|m| m.mode())
+            .ne([Mode::Lexical, Mode::Ordered, Mode::Aligned])
+        {
+            return Err(Failure::Invalid);
+        }
+        let identities = models.map(|m| {
+            m.checkpoint()
+                .into_iter()
+                .fold(14695981039346656037u64, |h, b| {
+                    (h ^ u64::from(b)).wrapping_mul(1099511628211)
+                })
+        });
+        Ok(Self {
+            models,
+            tracker: ExpertTracker::new(contextual),
+            identities,
+            pending: None,
+        })
+    }
+    fn bucket(p: &str, h: &str) -> Result<usize, Failure> {
+        let a = tokenize(p)?;
+        let b = tokenize(h)?;
+        let mut x = a.iter().collect::<Vec<_>>();
+        let mut y = b.iter().collect::<Vec<_>>();
+        x.sort_unstable();
+        y.sort_unstable();
+        let group = if x == y {
+            0
+        } else {
+            x.dedup();
+            y.dedup();
+            let (x, y) = (
+                x.into_iter().collect::<BTreeSet<_>>(),
+                y.into_iter().collect::<BTreeSet<_>>(),
+            );
+            let overlap = x.intersection(&y).count();
+            let union = x.union(&y).count();
+            if overlap * 2 < union {
+                1
+            } else if overlap * 4 < union * 3 {
+                2
+            } else if overlap * 10 < union * 9 {
+                3
+            } else {
+                4
+            }
+        };
+        Ok(1 + group + 5 * usize::from(p.trim_end().ends_with('?') && h.trim_end().ends_with('?')))
+    }
+    fn symmetric(
+        &self,
+        route: usize,
+        p: &str,
+        h: &str,
+    ) -> Result<(Option<u8>, Option<f32>), Failure> {
+        let a = self.models[route].propose(p, h, None)?;
+        let b = self.models[route].propose(h, p, None)?;
+        let prob = std::array::from_fn::<_, 3, _>(|i| {
+            (f64::from(a.probabilities[i]) + f64::from(b.probabilities[i])) / 2.
+        });
+        let label = (0..3)
+            .max_by(|&i, &j| prob[i].total_cmp(&prob[j]).then(j.cmp(&i)))
+            .unwrap();
+        Ok(if label == 2 {
+            (None, None)
+        } else {
+            (Some(label as u8), Some(prob[label] as f32))
+        })
+    }
+    pub fn predict(
+        &mut self,
+        premise: String,
+        hypothesis: String,
+    ) -> Result<CouncilPrediction, Failure> {
+        if self.pending.is_some() {
+            return Err(Failure::Invalid);
+        }
+        let bucket = Self::bucket(&premise, &hypothesis)?;
+        let route = self.tracker.choose(bucket);
+        let (label, confidence) = self.symmetric(route, &premise, &hypothesis)?;
+        let ticket = self.tracker.count().checked_add(1).ok_or(Failure::Budget)?;
+        let weights = self.tracker.weights(bucket);
+        self.pending = Some(Pending {
+            ticket,
+            bucket,
+            route,
+            label,
+            premise,
+            hypothesis,
+        });
+        Ok(CouncilPrediction {
+            ticket,
+            route,
+            bucket,
+            label,
+            confidence,
+            weights,
+        })
+    }
+    pub fn feedback(&mut self, ticket: u64, label: u8) -> Result<CouncilFeedback, Failure> {
+        let p = self.pending.as_ref().ok_or(Failure::Invalid)?;
+        if p.ticket != ticket || label > 1 {
+            return Err(Failure::Invalid);
+        }
+        let mut predictions = [None; 3];
+        for (i, v) in predictions.iter_mut().enumerate() {
+            *v = if i == p.route {
+                p.label
+            } else {
+                self.symmetric(i, &p.premise, &p.hypothesis)?.0
+            };
+        }
+        let correct = predictions.map(|v| v == Some(label));
+        self.tracker.feedback(p.bucket, correct);
+        self.pending = None;
+        Ok(CouncilFeedback {
+            predictions,
+            correct,
+        })
+    }
+    /// Save only after the prediction/feedback transaction is complete.
+    /// Model identity detects accidental checkpoint swaps, not authenticity.
+    pub fn snapshot(&self) -> Result<Vec<u8>, Failure> {
+        if self.pending.is_some() {
+            return Err(Failure::Invalid);
+        }
+        let mut b = b"AXRC0001".to_vec();
+        for h in self.identities {
+            b.extend(h.to_le_bytes());
+        }
+        b.extend(self.tracker.snapshot());
+        Ok(b)
+    }
+    pub fn restore(models: [&'a Learner; 3], contextual: bool, b: &[u8]) -> Result<Self, Failure> {
+        let mut s = Self::new(models, contextual)?;
+        if b.len() < 32
+            || &b[..8] != b"AXRC0001"
+            || b[8..32]
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .zip(s.identities)
+                .any(|(x, y)| u64::from_le_bytes(*x) != y)
+        {
+            return Err(Failure::Invalid);
+        }
+        let tracker = ExpertTracker::restore(&b[32..]).ok_or(Failure::Invalid)?;
+        if tracker.contextual() != contextual {
+            return Err(Failure::Invalid);
+        }
+        s.tracker = tracker;
+        Ok(s)
+    }
 }
 #[derive(serde::Serialize, Debug, PartialEq)]
 pub struct Proposal {
@@ -264,6 +556,9 @@ pub struct Proposal {
     pub probabilities: [f32; 3],
 }
 impl Learner {
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
     pub fn new(mode: Mode) -> Self {
         Self {
             mode,
@@ -340,6 +635,7 @@ impl Learner {
             0 => Mode::Lexical,
             1 => Mode::Ordered,
             2 => Mode::Angular,
+            3 => Mode::Aligned,
             _ => return Err(Failure::Invalid),
         };
         let mut weights = Vec::with_capacity(N);
@@ -358,6 +654,51 @@ impl Learner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn council_feedback_is_bound_to_prediction_and_resumable() {
+        let models = [
+            Learner::new(Mode::Lexical),
+            Learner::new(Mode::Ordered),
+            Learner::new(Mode::Aligned),
+        ];
+        let refs = models.each_ref();
+        let mut c = RelationCouncil::new(refs, true).unwrap();
+        let first = c
+            .predict("Alice sees Bob".into(), "Bob sees Alice".into())
+            .unwrap();
+        assert!(c.snapshot().is_err());
+        assert!(c.feedback(first.ticket + 1, 1).is_err());
+        assert!(c.predict("a".into(), "b".into()).is_err());
+        c.feedback(first.ticket, 1).unwrap();
+        assert!(c.feedback(first.ticket, 1).is_err());
+        let snap = c.snapshot().unwrap();
+        let mut r = RelationCouncil::restore(refs, true, &snap).unwrap();
+        assert_eq!(r.snapshot().unwrap(), snap);
+        assert!(RelationCouncil::restore(refs, false, &snap).is_err());
+        assert_eq!(
+            c.predict("A?".into(), "B?".into()).unwrap(),
+            r.predict("A?".into(), "B?".into()).unwrap()
+        );
+    }
+    #[test]
+    fn aligned_distinguishes_permutation_and_preserves_format() {
+        let feature = |a, b| features(a, b, Mode::Aligned, None).unwrap();
+        let score = |v: &Features, i| v.iter().find(|(j, _)| *j == i).unwrap().1;
+        let same = feature("alice sees bob", "alice sees bob");
+        let swapped = feature("alice sees bob", "bob sees alice");
+        assert_eq!(score(&same, 43), 0.0);
+        assert_eq!(score(&swapped, 43), 1.0);
+        assert_eq!(score(&swapped, 54), 1.0);
+        let repeated = feature("alice sees alice", "alice alice sees");
+        assert_eq!(score(&repeated, 41), 1.0 / 3.0);
+        let mut l = Learner::new(Mode::Aligned);
+        l.learn("alice sees bob", "bob sees alice", 1, None)
+            .unwrap();
+        let b = l.checkpoint();
+        let r = Learner::restore(&b).unwrap();
+        assert_eq!(r.mode(), Mode::Aligned);
+        assert_eq!(r.checkpoint(), b);
+    }
     #[test]
     fn learns_and_preserves_order_signal() {
         let mut l = Learner::new(Mode::Ordered);

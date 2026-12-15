@@ -154,6 +154,9 @@ impl DialogueMemory {
     pub(crate) fn turn(&self, id: &str) -> Option<&Turn> {
         self.ids.get(id).map(|&i| &self.turns[i])
     }
+    pub(crate) fn position(&self, id: &str) -> Option<usize> {
+        self.ids.get(id).copied()
+    }
     pub fn turns(&self) -> &[Turn] {
         &self.turns
     }
@@ -440,12 +443,9 @@ impl DialogueMemory {
     }
     pub(crate) fn scoped_to(&self, session: u32, speaker: &str) -> Self {
         let mut m = Self::default();
-        for (t, &size) in self
-            .turns
-            .iter()
-            .zip(&self.sizes)
-            .filter(|(t, _)| (session == 0 || t.session == session) && (speaker.is_empty() || t.speaker == speaker))
-        {
+        for (t, &size) in self.turns.iter().zip(&self.sizes).filter(|(t, _)| {
+            (session == 0 || t.session == session) && (speaker.is_empty() || t.speaker == speaker)
+        }) {
             m.raw_bytes += raw_size(t);
             m.encoded_bytes += size + usize::from(!m.turns.is_empty());
             m.sizes.push(size);

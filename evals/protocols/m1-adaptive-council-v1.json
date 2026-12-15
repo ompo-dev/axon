@@ -1,0 +1,17 @@
+{
+  "schema": "axon-experiment/v1",
+  "objective": "P0.02/P1.09: sparse inference, verified feedback, adaptive routing and retention across domain changes",
+  "parent_manifest_sha256": "471546c52926852f4580652f4044409db853e641445ad5c43620fb41d4cb0b66",
+  "source": "https://huggingface.co/datasets/nyu-mll/glue",
+  "revision": "bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c",
+  "qqp_validation_sha256": "efd86a539c412d74874ee451573d7bd142f56c47fe36de033b9f367d8bb0fa71",
+  "seed": 821771,
+  "stream": "Six blocks of 512 distinct pairs in PAWS, MRPC, QQP, PAWS, MRPC, QQP order. Select by SHA256(seed:domain:id), not model scores or labels. Deduplicate normalized unordered pairs; remove QQP rows sharing a normalized sentence with all prior PAWS/MRPC splits. Within QQP select at most one pair per normalized sentence. Exclude empty or over-budget inputs before sampling; report exclusions. PAWS and MRPC are consumed diagnostics; QQP is a new labeled online stream, not a zero-shot holdout after feedback.",
+  "models": "Three frozen PAWS artifacts lexical, ordered, aligned, with no specialist weight updates. Same data for all routes.",
+  "policy": "Fixed share with initial weights [0.1,0.1,0.8], multiply incorrect expert weights by 0.75, normalize, mix 1% uniform. Deterministic maximum weight selects one expert (ties prefer later route). Global tracker versus contextual tracker (two question-mark indicators AND, five multiset/Jaccard strata, global fallback for fewer than 8 local feedback events). All three routes scored only after selected prediction, full-information feedback. Count the two additional evaluations as learning cost; no formal randomized-regret claim.",
+  "controls": ["each frozen expert", "majority of three predictions", "fixed-share global", "fixed-share contextual", "post-hoc block oracle, not a deployable baseline"],
+  "persistence": "Compare uninterrupted run and restart every 256 feedback events. Snapshot bound to exact frozen model identities; verify prediction, feedback and snapshot parity. Wrong ticket, duplicate feedback, second pending query and pending snapshot must be rejected.",
+  "metrics": ["correct per block and overall", "routes selected", "feedback cost and query latency", "correctness of post-hoc controls", "checkpoint bytes", "exact resumption"],
+  "promotion": "Experimental learning of route utility, not semantic truth. No M1 gate approval; original contract unchanged. No energy or Qwen superiority inference from this protocol.",
+  "reference": "https://doi.org/10.1023/A:1007424614876"
+}

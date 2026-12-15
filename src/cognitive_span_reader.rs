@@ -438,6 +438,48 @@ pub struct Reader {
     weights: Vec<i32>,
     version: ReaderVersion,
 }
+/// Lazy exact accumulation of post-update weights. Only touched parameters
+/// need bookkeeping; inference uses the existing Reader representation.
+pub struct ReaderAverage {
+    steps: u64,
+    totals: Vec<i64>,
+    last: Vec<u64>,
+}
+impl Default for ReaderAverage {
+    fn default() -> Self {
+        Self {
+            steps: 0,
+            totals: vec![0; BINS],
+            last: vec![0; BINS],
+        }
+    }
+}
+impl ReaderAverage {
+    fn touch(&mut self, i: usize, w: i32) {
+        self.totals[i] += (self.steps - self.last[i]) as i64 * i64::from(w);
+        self.last[i] = self.steps;
+    }
+    pub fn finish(&self, reader: &Reader) -> Result<Reader, Failure> {
+        if self.steps == 0 {
+            return Err(Failure::Invalid);
+        }
+        let weights = reader
+            .weights
+            .iter()
+            .enumerate()
+            .map(|(i, &w)| {
+                let sum = self.totals[i] + (self.steps - self.last[i]) as i64 * i64::from(w);
+                ((sum * 16) as f64 / self.steps as f64)
+                    .round()
+                    .clamp(-100000., 100000.) as i32
+            })
+            .collect();
+        Ok(Reader {
+            weights,
+            version: reader.version,
+        })
+    }
+}
 impl Default for Reader {
     fn default() -> Self {
         Self {
@@ -501,6 +543,29 @@ impl Reader {
         text: &str,
         answer: Option<&str>,
     ) -> Result<bool, Failure> {
+        self.learn_inner(question, history, text, answer, None)
+    }
+    pub fn learn_averaged(
+        &mut self,
+        question: &str,
+        history: &str,
+        text: &str,
+        answer: Option<&str>,
+        average: &mut ReaderAverage,
+    ) -> Result<bool, Failure> {
+        if average.steps >= 10_000_000 {
+            return Err(Failure::Budget);
+        }
+        self.learn_inner(question, history, text, answer, Some(average))
+    }
+    fn learn_inner(
+        &mut self,
+        question: &str,
+        history: &str,
+        text: &str,
+        answer: Option<&str>,
+        mut average: Option<&mut ReaderAverage>,
+    ) -> Result<bool, Failure> {
         let input = Input::build(question, history, text, self.version)?;
         let gold = if let Some(answer) = answer {
             let a = tokens(answer);
@@ -546,9 +611,15 @@ impl Reader {
         if !same {
             for (span, delta) in [(gold, 1), (pred, -1)] {
                 for i in input.features(span) {
+                    if let Some(a) = average.as_deref_mut() {
+                        a.touch(i, self.weights[i]);
+                    }
                     self.weights[i] = (self.weights[i] + delta).clamp(-100_000, 100_000);
                 }
             }
+        }
+        if let Some(a) = average {
+            a.steps += 1;
         }
         Ok(true)
     }
@@ -613,6 +684,35 @@ impl Reader {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn averaged_reader_matches_dense_accumulation() {
+        let mut r = Reader::anchored();
+        let mut a = ReaderAverage::default();
+        let mut sum = vec![0i64; BINS];
+        for answer in [Some("blue"), Some("red"), None, Some("blue"), Some("blue")] {
+            assert!(
+                r.learn_averaged(
+                    "What is the color?",
+                    "",
+                    "The color is blue. The car is red.",
+                    answer,
+                    &mut a
+                )
+                .unwrap()
+            );
+            for (v, w) in sum.iter_mut().zip(&r.weights) {
+                *v += i64::from(*w);
+            }
+        }
+        let avg = a.finish(&r).unwrap();
+        assert_eq!(
+            avg.weights,
+            sum.iter()
+                .map(|x| (*x as f64 * 16. / 5.).round() as i32)
+                .collect::<Vec<_>>()
+        );
+        assert!(Reader::restore(&avg.checkpoint()).is_ok());
+    }
     #[test]
     fn extended_spans_cross_sentences_and_roundtrip() {
         let q = "What happened after unloading?";

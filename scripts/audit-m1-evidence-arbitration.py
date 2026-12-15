@@ -66,6 +66,18 @@ def main():
                     and o['text'].encode()[s['start']:s['end']].decode() == text)
         return matches
 
+    def trace(p, q, speaker='', scope=1, k=1, history=''):
+        before = p.q('snapshot')
+        got = p.q('ask_traced', scope=scope, speaker=speaker, question=q, history=history, k=k)
+        plain = p.q('ask', scope=scope, speaker=speaker, question=q, history=history, k=k)
+        assert got['response'] == plain and p.q('snapshot') == before, got
+        allowed = {t['id'] for t in before['turns'] if (scope == 0 or t['session'] == scope) and (not speaker or t['speaker'] == speaker)}
+        assert all(set(h['observations']) <= allowed for h in got['hypotheses']), got
+        return got
+
+    def witnesses(route, expected):
+        return lambda r: r['response']['kind'] == 'clarification' and {(h['value'], tuple(h['observations'])) for h in r['hypotheses'] if h['route'] == route and h['status'] == 'conflict_witness'} == expected
+
     with ExitStack() as stack:
         def session(snapshot=None):
             p = a.Process(snapshot=snapshot, scope=9999)
@@ -76,32 +88,32 @@ def main():
         q = 'Acme is based in [mask]'
         p.observe('a', 'Acme is based in Porto Alegre.', speaker='alice')
         p.observe('b', 'Acme is based in Recife.', speaker='bob')
-        check('frame conflict beyond top one', p.ask(q, k=1),
-              conflict('conflicting_evidence', {('a',): 'porto alegre', ('b',): 'recife'}))
+        check('frame trace retains contradictory witnesses', trace(p,q), witnesses('frame',{('porto alegre',('a',)),('recife',('b',))}))
         check('frame author isolation', p.ask(q, speaker='alice', k=1),
               lambda r: r['kind'] == 'reported' and r['reports'][0][0] == 'porto alegre')
+        check('trace isolates authors',trace(p,q,speaker='alice'),lambda r:any(h['route']=='frame' and h['value']=='porto alegre' and h['observations']==['a'] for h in r['hypotheses']))
         check('frame historical cutoff', p.q('ask_at', cutoff='a', scope=1, speaker='', question=q, k=1),
               lambda r: r['kind'] == 'reported' and r['reports'][0][1]['id'] == 'a')
         assert p.q('retract', id='a')['ok']
         assert p.q('revise', id='b', text='Acme is based in Pelotas.')['ok']
         check('revision after positional shift', p.ask(q, speaker='bob', k=1),
               lambda r: r['kind'] == 'reported' and r['reports'][0][0] == 'pelotas')
+        check('frame trace after correction and retraction',trace(p,q),lambda r:any(h['value']=='pelotas' and h['observations']==['b'] for h in r['hypotheses']))
         check('empty evidence budget', p.ask(q, k=0), kind('unknown'))
         assert p.q('reset')['ok']
         q = 'What did Evelyn like ?'
         p.observe('c', 'Evelyn liked the clock .', speaker='alice')
         p.observe('d', 'Evelyn liked the cake .', speaker='bob')
-        check('graph conflict beyond top one', p.ask(q, k=1),
-              conflict('conflicting_evidence', {('c',): 'clock', ('d',): 'cake'}))
+        check('graph trace retains contradictory witnesses',trace(p,q),witnesses('graph',{('clock',('c',)),('cake',('d',))}))
         check('graph still wins on anchored evidence', p.ask(q, speaker='bob', k=1),
               lambda r: r['kind'] == 'graph_reported' and r['value'] == 'cake')
+        check('graph trace isolates authors',trace(p,q,speaker='bob'),lambda r:any(h['route']=='graph' and h['value']=='cake' and h['observations']==['d'] for h in r['hypotheses']))
         assert p.q('reset')['ok']
         p.observe('portuguese', 'Rádio. The station code is 720.', speaker='alice')
         p.observe('foreign', 'The station code is 333.', speaker='bob')
         p.observe('other', 'The station code is 444.', session=2, speaker='alice')
         check('byte provenance and strict author filter', p.ask(question, speaker='alice'), span('portuguese', '720'))
-        check('conflicting span requires clarification', p.ask(question),
-              conflict('competing_spans', {('portuguese',): '720', ('foreign',): '333'}))
+        check('span trace retains competing literals',trace(p,question,k=8),witnesses('span',{('720',('portuguese',)),('333',('foreign',))}))
         check('different scope', p.ask(question, scope=2, speaker='alice'), span('other', '444'))
         check('unspecified author cannot access filtered scope', p.ask(question, speaker='charlie'), kind('unknown'))
         before = p.q('snapshot')
@@ -112,10 +124,13 @@ def main():
         save(snapshot, before)
         p = session(snapshot)
         check('span restored', p.ask(question, speaker='alice'), span('portuguese', '720'))
+        check('span trace after restoration',trace(p,question,speaker='alice'),lambda r:any(h['route']=='span' and h['value']=='720' and h['observations']==['portuguese'] for h in r['hypotheses']))
         assert p.q('revise', id='portuguese', text='The station code is 812.')['ok']
         check('span updated', p.ask(question, speaker='alice'), span('portuguese', '812'))
+        check('span trace after revision',trace(p,question,speaker='alice'),lambda r:any(h['route']=='span' and h['value']=='812' and h['observations']==['portuguese'] for h in r['hypotheses']))
         assert p.q('retract', id='portuguese')['ok']
         check('span retracted', p.ask(question, speaker='alice'), kind('unknown'))
+        check('trace contains no retracted observation',trace(p,question,speaker='alice'),lambda r:r['response']['kind']=='unknown')
     receipt = args.output / 'results.json'
     save(receipt, results)
     print(json.dumps(dict(checks=len(results), sha256=hashlib.sha256(receipt.read_bytes()).hexdigest())), flush=True)

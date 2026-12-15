@@ -51,6 +51,14 @@ enum Command {
         question: String,
         k: usize,
     },
+    AskTraced {
+        scope: u32,
+        speaker: String,
+        question: String,
+        #[serde(default)]
+        history: String,
+        k: usize,
+    },
     Snapshot,
     Stats,
     PathStats,
@@ -106,6 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Err(_) => None,
     };
     let arbitration = std::env::var("AXON_EVIDENCE_ARBITRATION").as_deref() == Ok("1");
+    let parallel = std::env::var("AXON_PARALLEL_HYPOTHESES").as_deref() == Ok("1");
     let reader = match std::env::var("AXON_SPAN_READER_PATH") {
         Ok(path) => Some((
             Reader::restore(&read(&path, 1024 * 1024)?).map_err(|_| "span reader")?,
@@ -121,6 +130,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .with_paths(mode);
         if let Some(f) = &frames {
             s = s.with_frames(f);
+            if std::env::var("AXON_INDEXED_FRAMES").as_deref() == Ok("1") {
+                s = s.with_indexed_frames();
+            }
         }
         if let Some(g) = &graphs {
             s = s.with_graphs(g);
@@ -136,6 +148,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         if arbitration {
             s = s.with_evidence_arbitration();
+        }
+        if parallel {
+            s = s.with_parallel_hypotheses();
         }
         if let Some((reader, margin)) = &reader {
             s = s.with_reader(reader, *margin);
@@ -179,6 +194,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 question,
                 k,
             }) => match s.ask_at(&cutoff, scope, &speaker, &question, k) {
+                Ok(v) => serde_json::to_value(v)?,
+                Err(_) => json!({"error":"query rejected"}),
+            },
+            Ok(Command::AskTraced {
+                scope,
+                speaker,
+                question,
+                history,
+                k,
+            }) => match s.ask_traced(scope, &speaker, &question, &history, k) {
                 Ok(v) => serde_json::to_value(v)?,
                 Err(_) => json!({"error":"query rejected"}),
             },

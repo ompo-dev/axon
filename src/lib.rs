@@ -39,6 +39,8 @@ pub mod cognitive_graph_memory;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_parity_growth;
 #[cfg(feature = "curriculum")]
+pub mod cognitive_quadratic_growth;
+#[cfg(feature = "curriculum")]
 pub mod cognitive_realization;
 #[cfg(feature = "curriculum")]
 pub mod cognitive_contextual_tissue;

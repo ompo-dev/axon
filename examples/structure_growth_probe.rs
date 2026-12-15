@@ -14,6 +14,17 @@ impl Random {
     }
 }
 fn main() {
+    if std::env::args().any(|a| a == "--quadratic16") {
+        quadratic16(axon_uic::cognitive_quadratic_growth::Policy::Fixed, false);
+        return;
+    }
+    if std::env::args().any(|a| a == "--quadratic16-fresh") {
+        use axon_uic::cognitive_quadratic_growth::Policy as P;
+        for policy in [P::Fixed, P::EarlyStop, P::Guarded] {
+            quadratic16(policy, true);
+        }
+        return;
+    }
     let fresh_parity = std::env::args().any(|a| a == "--parity16-fresh");
     if fresh_parity || std::env::args().any(|a| a == "--parity16") {
         parity16(fresh_parity);
@@ -151,6 +162,153 @@ fn main() {
                     bytes as f64 / 32.
                 );
             }
+        }
+    }
+}
+
+fn quadratic16(policy: axon_uic::cognitive_quadratic_growth::Policy, fresh: bool) {
+    use axon_uic::cognitive_parity_growth::ParityGrowth;
+    use axon_uic::cognitive_quadratic_growth::QuadraticGrowth;
+    for family in ["affine", "quadratic", "cubic"] {
+        for noise in [0, 2, 5] {
+            let start = Instant::now();
+            let mut exact = 0;
+            let mut refused = 0;
+            let mut wrong = 0;
+            let mut prior_exact = 0;
+            let mut prior_refused = 0;
+            let mut prior_wrong = 0;
+            let mut restores = 0;
+            let mut max_snapshot = 0;
+            let mut interventions = 0;
+            let mut reuses = 0;
+            let mut pre = [0u64; 3];
+            let mut baseline = [0u64; 3];
+            let mut uniform = [0u64; 3];
+            let mut passive_baseline = [0u64; 3];
+            let mut passive_exact = 0;
+            let mut acquire = [0u64; 3];
+            for seed in 0..32u64 {
+                let mut rng = Random(
+                    if fresh { 216_889_357 } else { 8_127_139 } + seed * 92731 + noise * 1459,
+                );
+                let linear = rng.next() as u16;
+                let mut pairs = Vec::new();
+                if family != "affine" {
+                    for i in 0..16 {
+                        for j in i + 1..16 {
+                            if rng.next().is_multiple_of(3) {
+                                pairs.push((1u16 << i) | (1u16 << j));
+                            }
+                        }
+                    }
+                    if pairs.is_empty() {
+                        pairs.push(3);
+                    }
+                }
+                let constant = rng.next().is_multiple_of(2);
+                let cubic = if family == "cubic" { 0x8421u16 ^ 1 } else { 0 };
+                let truth = |x: u16, phase: usize| {
+                    let mut y =
+                        constant ^ (!(linear & x).count_ones().is_multiple_of(2)) ^ (phase == 1);
+                    for &p in &pairs {
+                        y ^= x & p == p;
+                    }
+                    if cubic != 0 {
+                        y ^= x & cubic == cubic;
+                    }
+                    y
+                };
+                let mut g = QuadraticGrowth::new(policy);
+                let mut resumed = QuadraticGrowth::new(policy);
+                let mut prior = ParityGrowth::default();
+                let mut passive_prior = ParityGrowth::default();
+                for (phase, acquisition) in acquire.iter_mut().enumerate() {
+                    let mut first = None;
+                    for step in 0..2048 {
+                        let passive = rng.next() as u16;
+                        let flip = rng.next() % 100 < noise as u32;
+                        let x = g.suggest().unwrap_or(passive);
+                        assert_eq!(g.suggest(), resumed.suggest());
+                        let y = truth(x, phase);
+                        let clean = truth(passive, phase);
+                        for (p, counts) in [
+                            (g.predict(passive), &mut uniform),
+                            (passive_prior.predict(passive), &mut passive_baseline),
+                        ] {
+                            counts[if p == Some(clean) {
+                                0
+                            } else if p.is_some() {
+                                1
+                            } else {
+                                2
+                            }] += 1;
+                        }
+                        let p = g.predict(x);
+                        assert_eq!(p, resumed.predict(x));
+                        pre[if p == Some(y) {
+                            0
+                        } else if p.is_some() {
+                            1
+                        } else {
+                            2
+                        }] += 1;
+                        let q = prior.predict(x);
+                        baseline[if q == Some(y) {
+                            0
+                        } else if q.is_some() {
+                            1
+                        } else {
+                            2
+                        }] += 1;
+                        g.observe(x, y ^ flip).unwrap();
+                        resumed.observe(x, y ^ flip).unwrap();
+                        prior.observe(x, y ^ flip);
+                        passive_prior.observe(passive, clean ^ flip);
+                        if first.is_none()
+                            && g.predict(passive) == Some(truth(passive, phase))
+                            && (0..32).all(|i| {
+                                let v = (i * 2017) as u16;
+                                g.predict(v) == Some(truth(v, phase))
+                            })
+                        {
+                            first = Some(step + 1);
+                        }
+                        if step % 127 == 0 {
+                            let b = resumed.snapshot();
+                            max_snapshot = max_snapshot.max(b.len());
+                            assert_eq!(b, g.snapshot());
+                            resumed = QuadraticGrowth::restore(&b).unwrap();
+                            restores += 1;
+                        }
+                    }
+                    *acquisition += first.unwrap_or(2048) as u64;
+                    assert_eq!(g.snapshot(), resumed.snapshot());
+                    if g.predict(0).is_none() {
+                        refused += 1;
+                    } else if (0..=u16::MAX).all(|x| g.predict(x) == Some(truth(x, phase))) {
+                        exact += 1;
+                    } else {
+                        wrong += 1;
+                    }
+                    if prior.predict(0).is_none() {
+                        prior_refused += 1;
+                    } else if (0..=u16::MAX).all(|x| prior.predict(x) == Some(truth(x, phase))) {
+                        prior_exact += 1;
+                    } else {
+                        prior_wrong += 1;
+                    }
+                    passive_exact += usize::from(
+                        (0..=u16::MAX).all(|x| passive_prior.predict(x) == Some(truth(x, phase))),
+                    );
+                }
+                interventions += g.stats().interventions;
+                reuses += g.stats().reused;
+            }
+            println!(
+                "{{\"policy\":\"{policy:?}\",\"fresh\":{fresh},\"family\":\"{family}\",\"noise\":{noise},\"phases\":96,\"exact\":{exact},\"refused\":{refused},\"wrong\":{wrong},\"prior_exact\":{prior_exact},\"prior_refused\":{prior_refused},\"prior_wrong\":{prior_wrong},\"prequential\":{pre:?},\"prior_prequential\":{baseline:?},\"uniform_prequential\":{uniform:?},\"passive_prior_prequential\":{passive_baseline:?},\"passive_prior_exact\":{passive_exact},\"first_sampled_exact_or_budget_sum\":{acquire:?},\"interventions\":{interventions},\"reuses\":{reuses},\"restores\":{restores},\"max_snapshot\":{max_snapshot},\"ms\":{}}}",
+                start.elapsed().as_secs_f64() * 1000.
+            );
         }
     }
 }

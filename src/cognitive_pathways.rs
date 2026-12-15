@@ -8,6 +8,119 @@ const CAPACITY: usize = 128;
 const PROBATION: usize = 256;
 const MAX_KEY_BYTES: usize = 512;
 
+/// Feedback-driven expert allocation, separate from evidence-cache frequency.
+/// Fixed share retains nonzero weight for each of the three acquired routes.
+/// No truth or authorization follows from a routing weight.
+const ROUTE_CONTEXTS: usize = 11;
+const ROUTE_PRIOR: [f64; 3] = [0.1, 0.1, 0.8];
+#[derive(Clone, Copy)]
+struct RouteState {
+    weights: [f64; 3],
+    n: u64,
+}
+impl Default for RouteState {
+    fn default() -> Self {
+        Self {
+            weights: ROUTE_PRIOR,
+            n: 0,
+        }
+    }
+}
+pub(crate) struct ExpertTracker {
+    contextual: bool,
+    states: [RouteState; ROUTE_CONTEXTS],
+}
+impl ExpertTracker {
+    pub(crate) fn new(contextual: bool) -> Self {
+        Self {
+            contextual,
+            states: [RouteState::default(); ROUTE_CONTEXTS],
+        }
+    }
+    pub(crate) fn count(&self) -> u64 {
+        self.states[0].n
+    }
+    pub(crate) fn contextual(&self) -> bool {
+        self.contextual
+    }
+    pub(crate) fn weights(&self, bucket: usize) -> [f64; 3] {
+        if self.contextual && self.states[bucket].n >= 8 {
+            self.states[bucket].weights
+        } else {
+            self.states[0].weights
+        }
+    }
+    pub(crate) fn choose(&self, bucket: usize) -> usize {
+        let w = self.weights(bucket);
+        (0..3)
+            .max_by(|&i, &j| w[i].total_cmp(&w[j]).then(i.cmp(&j)))
+            .unwrap()
+    }
+    pub(crate) fn feedback(&mut self, bucket: usize, correct: [bool; 3]) {
+        fn update(state: &mut RouteState, correct: [bool; 3]) {
+            let mut w = state.weights;
+            for (i, v) in w.iter_mut().enumerate() {
+                if !correct[i] {
+                    *v *= 0.75;
+                }
+            }
+            let sum = w.iter().sum::<f64>();
+            for v in &mut w {
+                *v = 0.99 * (*v / sum) + 0.01 / 3.0;
+            }
+            state.weights = w;
+            state.n = state.n.saturating_add(1);
+        }
+        update(&mut self.states[0], correct);
+        if self.contextual {
+            update(&mut self.states[bucket], correct);
+        }
+    }
+    pub(crate) fn snapshot(&self) -> Vec<u8> {
+        let mut b = vec![u8::from(self.contextual)];
+        for s in self.states {
+            b.extend(s.n.to_le_bytes());
+            for v in s.weights {
+                b.extend(v.to_le_bytes());
+            }
+        }
+        b
+    }
+    pub(crate) fn restore(b: &[u8]) -> Option<Self> {
+        if b.len() != 1 + ROUTE_CONTEXTS * 32 || b[0] > 1 {
+            return None;
+        }
+        let mut s = Self::new(b[0] == 1);
+        for (state, row) in s.states.iter_mut().zip(b[1..].as_chunks::<32>().0) {
+            state.n = u64::from_le_bytes(row[..8].try_into().ok()?);
+            state.weights = std::array::from_fn(|i| {
+                f64::from_le_bytes(row[8 + i * 8..16 + i * 8].try_into().unwrap())
+            });
+            if state
+                .weights
+                .iter()
+                .any(|v| !v.is_finite() || *v < 0.003 || *v > 1.0)
+                || (state.weights.iter().sum::<f64>() - 1.0).abs() > 1e-12
+            {
+                return None;
+            }
+        }
+        let n = s.count();
+        let total = s.states[1..]
+            .iter()
+            .try_fold(0u64, |a, x| a.checked_add(x.n))?;
+        if n >= u64::MAX - 1
+            || total != if s.contextual { n } else { 0 }
+            || s.states
+                .iter()
+                .any(|x| x.n == 0 && x.weights != ROUTE_PRIOR)
+        {
+            return None;
+        }
+        Some(s)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PathMode {
     #[default]

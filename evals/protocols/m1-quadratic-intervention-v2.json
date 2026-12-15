@@ -1,0 +1,11 @@
+{
+  "schema":"axon-experiment/v1",
+  "parent":"evals/protocols/m1-quadratic-intervention-v1.json",
+  "reason":"V1 admitted three out-of-class cubic phases; theoretical repeat-noise analysis suggested early termination without changing nine-vote majority and stronger validation within the same phase budget.",
+  "seed":"216889357 + world*92731 + noise*1459; fresh relative to v1",
+  "policies":{"Fixed":"9 queries/point, 256 validation, <=23 errors","EarlyStop":"stop a point on five identical votes, otherwise up to nine, 256 validation, <=23 errors","Guarded":"same early stop, 768 validation, <=69 errors"},
+  "comparison":"Identical generated world, uniform passive probe and flip per step across policies; policy-dependent intervention is the only difference. All use 2048 observations per phase. Compare passive affine control on uniform probe and same-input affine control separately. Uniform prequential evaluation never provides feedback on an unrequested observation to the quadratic learner.",
+  "metrics":"Same as v1 plus uniform-probe prequential correct/wrong/refused and passive baseline. Report final exact law and refusal separately, never treat refusal as success on representable laws. Out-of-class false admissions fail the negative control.",
+  "constraints":"No change to M1 gates; requires host-controlled independent noise and validation inputs. No proof of arbitrary-environment discovery. Fresh family seeds, not new family classes.",
+  "references":"See parent and independently computed binomial tails in theory script. For fixed nine votes, once either label reaches five, the winner is immutable under any remaining votes. Therefore early stop preserves point majority conditional on identical sample prefix, even for non-iid sequences; probabilistic noise bounds require iid flips."
+}
